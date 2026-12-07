@@ -53,7 +53,8 @@ const EVERY_VIEW: Destination[] = [
   { view: 'song-edit', params: { id: '4', back: 'setlist-edit', setlist: '7' } },
   { view: 'correction', params: { id: '4' } },
   { view: 'setlist-edit', params: { id: '7' } },
-  { view: 'setlist-play', params: { id: '7', index: '3' } },
+  { view: 'setlist-play', params: { id: '7', index: '3', entry: '27' } },
+  { view: 'song-edit', params: { id: '4', back: 'setlist-play', setlist: '7', index: '3', entry: '27' } },
   { view: 'setlist-play', params: { id: 'local_9', local: '1' } },
 ];
 
@@ -88,4 +89,9 @@ it('replaces the hash without adding a history entry', () => {
   replaceHash('');
   expect(location.hash).toBe('');
   expect(history.length).toBe(entries);
+});
+
+it('reads an explicit entry in direct and editor-return playback links', () => {
+  expect(parsePlayHash('#setlist/7/play/3?entry=27')).toEqual({ id: '7', index: 3, entry: '27' });
+  expect(routeHash('setlist-play', { id: '7', index: '3', entry: '27' })).toBe('#setlist/7/play/3?entry=27');
 });

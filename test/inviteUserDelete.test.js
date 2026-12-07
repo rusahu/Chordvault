@@ -15,6 +15,7 @@ test('deleting a user who joined with an invite keeps the used invite', async t 
   invite('used-by-member', owner.id, member.id);
   const res = await request(`/api/admin/users/${member.id}`, { ...owner, method: 'DELETE' });
   assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { success: true, username: 'invite-delete-member' });
   assert.deepEqual([inviteRow('used-by-member').used_by, inviteRow('used-by-member').used_at], [null, '2026-10-16 10:00:00']);
   const listed = await (await request('/api/admin/invites', owner)).json();
   assert.ok(listed.some(i => i.code === 'used-by-member'));

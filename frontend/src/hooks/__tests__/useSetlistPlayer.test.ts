@@ -24,6 +24,7 @@ vi.mock('../../lib/notifications', () => ({
 vi.mock('../../lib/storage', async () => {
   const actual = await vi.importActual<typeof import('../../lib/storage')>('../../lib/storage');
   return {
+    ...actual,
     getSetlistOverrides: vi.fn(),
     saveSetlistOverride: vi.fn(),
     getLocalSetlists: vi.fn(() => []),

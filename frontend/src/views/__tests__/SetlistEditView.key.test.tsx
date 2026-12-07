@@ -58,6 +58,6 @@ describe('SetlistEditView key buttons', () => {
     render(<SetlistEditView setlistId={1} navigate={navigate} />);
     await waitFor(() => expect(screen.getByText('S')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'setlist.play' }));
-    expect(navigate).toHaveBeenLastCalledWith('setlist-play', { id: '1' });
+    expect(navigate).toHaveBeenLastCalledWith('setlist-play', { id: '1', entry: '1' }, { playback: setlist });
   });
 });

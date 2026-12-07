@@ -2,9 +2,11 @@ import { timeoutSignal } from './util';
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  readonly code?: string;
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -17,7 +19,7 @@ export const authHeaders = (token?: string | null): Record<string, string> =>
 export async function responseError(res: Response, fallback: string): Promise<ApiError> {
   try {
     const data = await res.json();
-    if (data?.error) return new ApiError(data.error, res.status);
+    if (data?.error) return new ApiError(data.error, res.status, data.code);
   } catch {
     /* non-JSON error body */
   }

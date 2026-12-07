@@ -1,20 +1,21 @@
 import 'fake-indexeddb/auto';
 import { renderHook } from '@testing-library/react';
 import { useLibraryRead } from '../useLibraryRead';
+import { failedWrite } from '../../lib/offlineChanges';
 import { ApiError } from '../../lib/api';
 import { offlineLibrary } from '../../lib/offlineLibrary';
 
 const { call, auth } = vi.hoisted(() => ({ call: vi.fn(), auth: { user: null as { id: number; token: string } | null } }));
 vi.mock('../useApi', () => ({ useApi: () => call }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
-const offline = vi.hoisted(() => ({ saveWaiting: vi.fn(() => false), reportSource: vi.fn() }));
+const offline = vi.hoisted(() => ({ reportSource: vi.fn(), refresh: vi.fn() }));
 const context = vi.hoisted(() => ({ value: null as unknown }));
 vi.mock('../../context/OfflineContext', () => ({ useOffline: () => context.value ?? offline }));
 
 const sunday = { id: 5, name: 'Sunday', entries: [] };
 beforeEach(() => {
   call.mockReset(); auth.user = { id: 1, token: 't' };
-  offline.saveWaiting.mockReturnValue(false); offline.reportSource.mockClear(); context.value = null;
+  offline.reportSource.mockClear(); offline.refresh.mockClear(); context.value = null;
   localStorage.setItem('cv_user', JSON.stringify(auth.user));
 });
 afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); });
@@ -24,6 +25,7 @@ it.each([403, 404])('falls back to the public setlist when the own read answers 
   const { result } = renderHook(() => useLibraryRead());
   await expect(result.current.getSetlistForViewer(5)).resolves.toBe(sunday);
   expect(call).toHaveBeenLastCalledWith('GET', '/api/setlists/public/5');
+  expect(offline.reportSource).toHaveBeenCalledWith(false);
 });
 
 it('rethrows other refusals without trying the public copy', async () => {
@@ -57,14 +59,14 @@ it('reads from the server right after a save in the same tick', async () => {
   call.mockResolvedValue({ ...amazing, title: 'Saved' });
   const { result } = renderHook(() => useLibraryRead());
   const { getSong } = result.current;
-  offline.saveWaiting.mockReturnValue(true);
+  vi.mocked(offlineLibrary.getSong).mockRejectedValue(new Error('pending song'));
   await expect(getSong(3)).resolves.toMatchObject({ title: 'Saved' });
   expect(call).toHaveBeenCalledExactlyOnceWith('GET', '/api/songs/3');
 });
 
 it('does not fall back to the old copy while a save is waiting', async () => {
   downloaded();
-  offline.saveWaiting.mockReturnValue(true);
+  vi.mocked(offlineLibrary.getSong).mockRejectedValue(new Error('pending song'));
   call.mockRejectedValue(new TypeError('Failed to fetch'));
   const { result } = renderHook(() => useLibraryRead());
   await expect(result.current.getSong(3)).rejects.toThrow();
@@ -99,8 +101,76 @@ it('loads the setlist editor from the server', async () => {
 it('keeps readers stable when offline state changes', () => {
   const { result, rerender } = renderHook(() => useLibraryRead());
   const first = result.current;
-  offline.saveWaiting.mockReturnValue(true);
   context.value = { ...offline, usingDownload: true, readOnly: true, state: { revision: '"r2"' } };
   rerender();
   for (const key of Object.keys(first) as (keyof typeof first)[]) expect(result.current[key]).toBe(first[key]);
+});
+
+it('does not try the public endpoint after an account-wide denial', async () => {
+  call.mockRejectedValue(new ApiError('Account is disabled', 403, 'ACCOUNT_DISABLED'));
+  const { result } = renderHook(() => useLibraryRead());
+  await expect(result.current.getSetlistForViewer(5, { fresh: true })).rejects.toThrow('Account is disabled');
+  expect(call).toHaveBeenCalledOnce();
+});
+
+const currentDownload = () => vi.spyOn(offlineLibrary, 'state').mockResolvedValue({
+  accountId: 1, enabled: true, revision: 'download', epoch: 'first', localRevision: 0,
+} as Awaited<ReturnType<typeof offlineLibrary.state>>);
+
+it('keeps a readable pending correction when it has no active versions', async () => {
+  currentDownload();
+  const change = vi.spyOn(offlineLibrary, 'change').mockResolvedValue(true);
+  const denied = new ApiError('Song not found', 404);
+  call.mockRejectedValue(denied);
+  const { result } = renderHook(() => useLibraryRead());
+  await expect(result.current.getVersions(7)).rejects.toBe(denied);
+  expect(change).not.toHaveBeenCalled();
+});
+
+it('withdraws open shared setlists when both the owner and public reads are denied', async () => {
+  currentDownload();
+  const change = vi.spyOn(offlineLibrary, 'change').mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  const denied = new ApiError('Setlist not found', 404);
+  call.mockRejectedValue(denied);
+  const { result } = renderHook(() => useLibraryRead());
+  await expect(result.current.getSetlistForViewer(5, { fresh: true })).rejects.toBe(denied);
+  expect(change).toHaveBeenLastCalledWith(1, { kind: 'setlist', id: 5, remove: true, publicDenied: true }, expect.objectContaining({ epoch: 'first' }));
+  expect(offline.refresh).toHaveBeenCalledOnce();
+});
+
+it('preserves a denial and bypasses the download when recording an eviction fails', async () => {
+  currentDownload();
+  vi.spyOn(offlineLibrary, 'change').mockRejectedValue(new Error('Could not write'));
+  const denied = new ApiError('Song not found', 404);
+  call.mockRejectedValue(denied);
+  const { result } = renderHook(() => useLibraryRead());
+  await expect(result.current.getSong(7)).rejects.toBe(denied);
+  expect(failedWrite(1)).toBeTruthy();
+  expect(offline.refresh).toHaveBeenCalledWith(true);
+});
+
+it('ignores a former session’s setlist denial before public fallback or eviction', async () => {
+  currentDownload();
+  const change = vi.spyOn(offlineLibrary, 'change');
+  const denied = new ApiError('Setlist not found', 404);
+  call.mockImplementationOnce(() => {
+    localStorage.setItem('cv_user', JSON.stringify({ id: 1, token: 'replacement' }));
+    return Promise.reject(denied);
+  });
+  const { result } = renderHook(() => useLibraryRead());
+  await expect(result.current.getSetlistForViewer(5, { fresh: true })).rejects.toBe(denied);
+  expect(call).toHaveBeenCalledOnce();
+  expect(change).not.toHaveBeenCalled();
+  expect(failedWrite(1)).toBeFalsy();
+});
+
+it('acknowledges a new public authorization after losing ownership', async () => {
+  currentDownload();
+  const acknowledge = vi.spyOn(offlineLibrary, 'acknowledgeAccess').mockResolvedValue();
+  vi.spyOn(offlineLibrary, 'change').mockResolvedValue(false);
+  call.mockRejectedValueOnce(new ApiError('Not yours', 404)).mockResolvedValueOnce(sunday);
+  const { result } = renderHook(() => useLibraryRead());
+  await expect(result.current.getSetlistForViewer(5, { fresh: true })).resolves.toBe(sunday);
+  expect(acknowledge).toHaveBeenCalledExactlyOnceWith(1, { kind: 'setlist', id: 5, remove: true, publicDenied: true },
+    expect.objectContaining({ epoch: 'first' }), expect.any(Function));
 });

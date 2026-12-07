@@ -138,6 +138,7 @@ test('API responses match the recorded contract', async t => {
   await call('alice', `/api/songs/${aliceFix}`);
   await call('bob', `/api/corrections/${pending}/approve`, { method: 'PUT' });
   await call('alice', `/api/corrections/${pending}/approve`, { method: 'PUT' });
+  await call('alice', `/api/corrections/${pending}/approve`, { method: 'PUT', body: { target_id: grace } });
   await call('alice', `/api/corrections/${pending}/approve`, { method: 'PUT' });
   await call('alice', `/api/songs/${grace}`);
   await call('admin', '/api/songs/import', { method: 'POST', body: { songs: [{ content: '{title: Imp}\n[C]a', visibility: 'private' }, { content: '{title: Imp}\n[C]a  ' }, 'bad', { content: 'no title [C]' }, { content: '{title: V}\n[C]x', visibility: 'odd' }] } });

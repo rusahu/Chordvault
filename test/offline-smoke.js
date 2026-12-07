@@ -13,6 +13,17 @@ const { launchBrowser } = require('../scripts/lib/browser.mjs');
 const { createHash } = require('node:crypto');
 const jwt = require('jsonwebtoken');
 
+function forwardTo(port) {
+  return (request, response) => {
+    const upstream = proxyRequest({ hostname: '127.0.0.1', port, method: request.method, path: request.url, headers: request.headers }, result => {
+      response.writeHead(result.statusCode, result.headers);
+      result.pipe(response);
+    });
+    upstream.on('error', () => { response.writeHead(502); response.end(); });
+    request.pipe(upstream);
+  };
+}
+
 async function run() {
   const directory = mkdtempSync(join(tmpdir(), 'chordvault-offline-'));
   process.env.DB_PATH = join(directory, 'library.db');
@@ -46,6 +57,8 @@ async function run() {
   server.stderr.on('data', data => { serverLog += data; });
   let base = `http://127.0.0.1:${port}`;
   let tlsServer;
+  let previousServer;
+  let servePrevious = !!process.env.OFFLINE_PREVIOUS_PUBLIC;
   const htmlPath = join(__dirname, '../public/index.html');
   const workerPath = join(__dirname, '../public/sw.js');
   const originalHtml = readFileSync(htmlPath, 'utf8');
@@ -58,18 +71,22 @@ async function run() {
       try { if ((await fetch(`${base}/api/auth/config`)).ok) break; } catch { /* starting */ }
       await sleep(250);
     }
+    if (servePrevious) {
+      const express = require('express');
+      const previous = express.static(process.env.OFFLINE_PREVIOUS_PUBLIC);
+      const proxy = express();
+      proxy.use((req, res, next) => servePrevious ? previous(req, res, next) : next());
+      proxy.use(forwardTo(port));
+      previousServer = await new Promise(resolve => {
+        const listener = proxy.listen(0, '127.0.0.1', () => resolve(listener));
+      });
+      base = `http://127.0.0.1:${previousServer.address().port}`;
+    }
     if (process.env.OFFLINE_BROWSER === 'webkit') {
       const key = join(directory, 'localhost.key');
       const cert = join(directory, 'localhost.crt');
       execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=localhost', '-keyout', key, '-out', cert, '-days', '1', '-addext', 'subjectAltName=IP:127.0.0.1,DNS:localhost'], { stdio: 'ignore' });
-      tlsServer = createHttpsServer({ key: readFileSync(key), cert: readFileSync(cert) }, (request, response) => {
-        const upstream = proxyRequest({ hostname: '127.0.0.1', port, method: request.method, path: request.url, headers: request.headers }, result => {
-          response.writeHead(result.statusCode, result.headers);
-          result.pipe(response);
-        });
-        upstream.on('error', () => { response.writeHead(502); response.end(); });
-        request.pipe(upstream);
-      });
+      tlsServer = createHttpsServer({ key: readFileSync(key), cert: readFileSync(cert) }, forwardTo(previousServer?.address().port || port));
       await new Promise(resolve => tlsServer.listen(0, '127.0.0.1', resolve));
       base = `https://127.0.0.1:${tlsServer.address().port}`;
     }
@@ -92,7 +109,13 @@ async function run() {
       }
     }
     browser = await (process.env.OFFLINE_BROWSER === 'webkit' ? webkit.launch() : launchBrowser(process.env.PLAYWRIGHT_CHANNEL));
-    const context = await browser.newContext({ viewport: { width: 768, height: 1024 }, acceptDownloads: true, ignoreHTTPSErrors: true });
+    const context = await browser.newContext({
+      viewport: { width: 768, height: 1024 }, acceptDownloads: true, ignoreHTTPSErrors: true,
+      storageState: { cookies: [], origins: [{ origin: base, localStorage: [
+        { name: 'cv_user', value: JSON.stringify(user) },
+        { name: 'cv_local_setlists', value: JSON.stringify([{ id: 'local_offline', name: 'Local practice', entries: [{ song_id: 125, title: 'Practice 125' }, { song_id: 999, title: 'Missing fixture' }, { song_id: 126, title: '喜樂 測試' }] }]) },
+      ] }] },
+    });
     const tlsPort = tlsServer?.address().port;
     const setDisconnected = async offline => {
       if (!tlsServer) return context.setOffline(offline);
@@ -111,11 +134,7 @@ async function run() {
     });
     page.on('pageerror', e => { errors.push(e.message); console.error('Page error:', e.message); });
     await page.goto(base);
-    await page.evaluate(user => {
-      localStorage.setItem('cv_user', JSON.stringify(user));
-      localStorage.setItem('cv_local_setlists', JSON.stringify([{ id: 'local_offline', name: 'Local practice', entries: [{ song_id: 125, title: 'Practice 125' }, { song_id: 999, title: 'Missing fixture' }, { song_id: 126, title: '喜樂 測試' }] }]));
-    }, user);
-    await page.reload();
+
     await page.getByRole('button', { name: 'Account menu' }).click();
     await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
     await page.getByRole('switch', { name: 'Keep my library offline' }).click();
@@ -123,6 +142,39 @@ async function run() {
     assert.equal(await page.evaluate(async () => (await caches.keys()).length > 0), true);
     mkdirSync('test-results/offline', { recursive: true });
     await page.screenshot({ path: 'test-results/offline/settings.png', fullPage: true });
+    if (servePrevious) {
+      const oldScript = await page.locator('script[type="module"][src]').getAttribute('src');
+      await page.goto(`${base}/#setlist/1`);
+      const name = page.locator('#setlist-name-input');
+      await name.fill('Saved before upgrade');
+      const saved = page.waitForResponse(r => r.url().endsWith('/api/setlists/1') && r.request().method() === 'PUT');
+      await name.press('Enter');
+      assert.equal((await saved).ok(), true);
+      await page.goto(`${base}/#settings`);
+      await page.getByRole('button', { name: 'Refresh now' }).click();
+      await page.waitForFunction(() => new Promise(resolve => {
+        const open = indexedDB.open('chordvault-offline');
+        open.onsuccess = () => {
+          const db = open.result;
+          const request = db.transaction('setlists').objectStore('setlists').get(1);
+          request.onsuccess = () => { resolve(request.result?.name === 'Saved before upgrade'); db.close(); };
+        };
+      }));
+      servePrevious = false;
+      await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
+      const loaded = page.waitForEvent('load');
+      await page.getByRole('button', { name: 'Reload', exact: true }).click();
+      await loaded;
+      assert.notEqual(await page.locator('script[type="module"][src]').getAttribute('src'), oldScript);
+      await setDisconnected(true);
+      await page.goto(`${base}/#setlist/1`);
+      await page.getByRole('heading', { name: 'Saved before upgrade' }).waitFor();
+      console.log('Previous build upgrade kept the saved setlist and its download offline.');
+    }
+    const { checkPlaybackSelection, checkPlaybackEviction } = require('./helpers/offline-playback');
+    await checkPlaybackSelection({ page, base, db, setDisconnected });
+    await checkPlaybackEviction({ page, base, db, account });
+    await require('./helpers/offline-edits').checkOfflineEdits({ page, base, db, setDisconnected });
     await page.close();
     await setDisconnected(true);
     page = await context.newPage();
@@ -151,7 +203,7 @@ async function run() {
     await setDisconnected(false);
     await page.evaluate(() => window.dispatchEvent(new Event('focus')));
     assert.equal(await page.locator('h1').textContent(), title);
-    assert.ok(page.url().endsWith('/play/1'));
+    assert.ok(page.url().endsWith('/play/1?entry=74'));
     await setDisconnected(true);
     await page.goto(`${base}/#setlist/local_offline/play/1`);
     await page.getByRole('heading', { name: 'Missing fixture (not downloaded)' }).waitFor();
@@ -186,6 +238,18 @@ async function run() {
       await page.locator('h1').waitFor();
       const second = await context.newPage();
       await second.goto(base);
+      const edit = await context.newPage();
+      const discard = await context.newPage();
+      const drafts = [[edit, 125, 'Saved across update'], [discard, 123, 'Discarded across update']];
+      for (const [tab, id, title] of drafts) {
+        await tab.goto(`${base}/#song/${id}/edit`);
+        const input = tab.getByLabel('Title *');
+        await tab.locator(`input[value="Practice ${id}"]`).waitFor();
+        await input.fill(title);
+        await tab.getByText('Unsaved changes', { exact: true }).waitFor();
+      }
+      const draftLoads = new Map(drafts.map(([tab]) => [tab, 0]));
+      for (const [tab] of drafts) tab.on('load', () => draftLoads.set(tab, draftLoads.get(tab) + 1));
       const htmlB = originalHtml.replace('</head>', '<meta name="offline-build" content="B"></head>');
       const revision = createHash('md5').update(htmlB).digest('hex');
       writeFileSync(htmlPath, htmlB);
@@ -207,13 +271,39 @@ async function run() {
       for (const p of [page, second]) assert.equal(await p.locator('meta[name="offline-build"]').getAttribute('content'), 'B');
       assert.ok(page.url().endsWith('#setlist/25/play'));
       await page.locator('h1').waitFor();
+      for (const [tab, , title] of drafts) {
+        assert.equal(await tab.getByLabel('Title *').inputValue(), title);
+        assert.equal(await tab.locator('meta[name="offline-build"]').count(), 0);
+        assert.equal(draftLoads.get(tab), 0);
+      }
+      await setDisconnected(false);
+      await edit.route('**/api/songs/125', route => route.request().method() === 'PUT'
+        ? route.fulfill({ status: 409, json: { error: 'Please retry this save' } }) : route.continue());
+      await edit.getByRole('button', { name: 'Save', exact: true }).click();
+      await edit.getByText('Please retry this save', { exact: true }).waitFor();
+      assert.equal(await edit.getByLabel('Title *').inputValue(), 'Saved across update');
+      assert.equal(draftLoads.get(edit), 0);
+      await edit.unroute('**/api/songs/125');
+      for (const [tab, action, id] of [[edit, 'Save', 125], [discard, 'Cancel', 123]]) {
+        const loaded = tab.waitForEvent('load');
+        await tab.getByRole('button', { name: action, exact: true }).click();
+        await loaded;
+        await tab.getByRole('heading', { name: id === 125 ? 'Saved across update' : 'Practice 123', exact: true }).waitFor();
+        assert.equal(await tab.locator('meta[name="offline-build"]').getAttribute('content'), 'B');
+        assert.ok(tab.url().endsWith(`#song/${id}`));
+        assert.equal(draftLoads.get(tab), 1);
+        await tab.close();
+      }
+      assert.equal(db.prepare('SELECT title FROM songs WHERE id=125').get().title, 'Saved across update');
+      assert.equal(db.prepare('SELECT title FROM songs WHERE id=123').get().title, 'Practice 123');
+      await setDisconnected(true);
       await second.close();
       await page.getByRole('button', { name: 'More display options' }).click();
       const download = page.waitForEvent('download');
       await page.getByRole('menuitem', { name: 'Export PDF' }).click();
       assert.equal(await (await download).failure(), null);
       await page.goto(base);
-      console.log('App update: B waited for Reload (hidden during playback, old PDF export intact), then one tap reloaded both tabs into B offline.');
+      console.log('App update: clean tabs reloaded offline, both drafts survived, and retrying Save or choosing Cancel loaded B exactly once.');
     }
     if (process.env.OFFLINE_SCALE === '1') {
       await setDisconnected(false);
@@ -251,18 +341,63 @@ async function run() {
       const longTasks = await page.evaluate(() => { window.offlineObserver?.disconnect(); return window.offlineLongTasks; });
       console.log(JSON.stringify({ scaleSongs: 10000, snapshotBytes, refreshMs, searchMs, detailMs: Date.now() - detailStart, longTasks, hardware: `${process.platform}/${process.arch} ${require('node:os').cpus()[0]?.model}` }));
     }
+    // The draft test saved a chart used in setlist 25. Download that save before opening it offline.
+    await setDisconnected(false);
+    await page.goto(base + '/#settings');
+    await page.getByRole('button', { name: 'Refresh now' }).click();
+    await page.waitForFunction(() => new Promise(resolve => {
+      const open = indexedDB.open('chordvault-offline');
+      open.onsuccess = () => {
+        const db = open.result;
+        const request = db.transaction('state').objectStore('state').get('current');
+        request.onsuccess = () => {
+          const state = request.result;
+          resolve(state?.checkedAt && !state.pending?.length && !state.fullRefresh);
+          db.close();
+        };
+      };
+    }));
+    await setDisconnected(true);
     const privateTab = await context.newPage();
     await privateTab.goto(`${base}/#song/124`);
     await privateTab.getByRole('heading', { name: 'Practice 124', exact: true }).waitFor();
+    const directPlay = await context.newPage();
+    await directPlay.goto(`${base}/#setlist/25/play?entry=74`);
+    await directPlay.getByRole('heading', { name: '喜樂 測試', exact: true }).waitFor();
+    const selectedPlay = await context.newPage();
+    await selectedPlay.goto(`${base}/#setlist/25`);
+    await selectedPlay.locator('.setlist-song-item').first().click();
+    await selectedPlay.locator('.chord-sheet-wrap').filter({ hasText: 'Setlist override' }).waitFor();
     await page.getByRole('button', { name: 'Account menu' }).click();
     await page.getByRole('menuitem', { name: 'Sign out', exact: true }).click();
     await privateTab.getByRole('heading', { name: 'Practice 124', exact: true }).waitFor({ state: 'hidden' });
+    for (const player of [directPlay, selectedPlay]) {
+      await player.getByRole('button', { name: 'Back to setlists', exact: true }).waitFor();
+      assert.equal(await player.locator('.chord-sheet-wrap').count(), 0);
+      await player.close();
+    }
     await privateTab.close();
     await page.waitForFunction(() => localStorage.getItem('cv_user') === null);
     await page.waitForFunction(() => new Promise(resolve => {
       const open = indexedDB.open('chordvault-offline');
       open.onsuccess = () => { const db = open.result; const request = db.transaction('songs').objectStore('songs').count(); request.onsuccess = () => { resolve(request.result === 0); db.close(); }; };
     }));
+    await setDisconnected(false);
+    db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(require('bcryptjs').hashSync('offline-test-password', 4), other);
+    await page.goto(base + '/#auth');
+    await page.getByLabel('Username', { exact: true }).fill('other-musician');
+    await page.getByLabel('Password', { exact: true }).fill('offline-test-password');
+    await page.locator('form button[type="submit"]').click();
+    await page.getByRole('button', { name: 'Account menu' }).click();
+    await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+    await page.getByRole('switch', { name: 'Keep my library offline' }).click();
+    await page.getByText(/0 setlists.*Last downloaded/).waitFor();
+    await setDisconnected(true);
+    await page.goto(base + '/#song/128');
+    await page.getByRole('heading', { name: 'Denied private song' }).waitFor();
+    await page.goto(base + '/#song/124');
+    await page.getByText('Song unavailable', { exact: true }).waitFor();
+    console.log('Switching accounts downloaded the new musician’s private chart and withheld the previous musician’s private chart offline.');
     assert.deepEqual(errors, []);
     console.log('Offline browser: cold starts, 127 songs, 25 setlists, versions, Chinese/pinyin, PDF, playback, placeholders, read-only UI and logout passed.');
     await context.close();
@@ -275,6 +410,8 @@ async function run() {
     await browser?.close();
     tlsServer?.closeAllConnections();
     if (tlsServer) await new Promise(resolve => tlsServer.close(resolve));
+    previousServer?.closeAllConnections();
+    if (previousServer) await new Promise(resolve => previousServer.close(resolve));
     server.kill('SIGTERM');
     await new Promise(resolve => server.exitCode !== null ? resolve() : server.once('exit', resolve));
     db.close();

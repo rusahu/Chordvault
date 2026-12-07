@@ -1,3 +1,4 @@
+import { useEditorSave } from '../hooks/useEditorSave';
 import { useOffline, useOfflineActivity } from '../context/OfflineContext';
 import { Button, Group, Title, Text, Paper } from '@mantine/core';
 import { BackButton } from '../components/BackButton';
@@ -20,25 +21,31 @@ export function CorrectionView({ songId, navigate }: CorrectionViewProps) {
   const { readOnly } = useOffline();
   useOfflineActivity(true);
   const [content, setContent] = useState('');
+  const [original, setOriginal] = useState('');
+  const { saving, saveAndLeave } = useEditorSave(content !== original);
 
   useEffect(() => {
     apiCall<Song>('GET', `/api/songs/${songId}`)
-      .then((s) => setContent(s.content))
+      .then((s) => {
+        const text = s.content.replace(/\r\n?/g, '\n');
+        setOriginal(text);
+        setContent(text);
+      })
       .catch((e) => { notifyError(e); navigate('browse', {}, { leave: true }); });
   }, [songId, apiCall, navigate]);
 
-  const submit = async () => {
+  const submit = () => {
     if (readOnly) return;
-    try {
+    return saveAndLeave(async () => {
       const prepared = requirePreparedSong(content, { requireLanguage: false });
       await apiCall('POST', `/api/songs/${songId}/correction`, { content: prepared.content });
       toast('Correction submitted for review', 'success');
       navigate('song-view', { id: String(songId) }, { leave: true });
-    } catch (e) { notifyError(e); }
+    });
   };
 
   return (
-    <>
+    <div inert={saving}>
       <Group mb="lg">
         <BackButton onClick={() => navigate('song-view', { id: String(songId) }, { leave: true })}>Cancel</BackButton>
         <Title order={2} size="h3" flex="1 1 160px">Submit Correction</Title>
@@ -54,6 +61,6 @@ export function CorrectionView({ songId, navigate }: CorrectionViewProps) {
             placeholder="Corrected chord sheet..."
           />
       </Paper>
-    </>
+    </div>
   );
 }

@@ -8,7 +8,7 @@ import { useReloadOnUpdate } from '../hooks/useReloadOnUpdate';
 
 const UPDATE_CHECK_MS = 60 * 60 * 1000;
 
-function Registration() {
+function Registration({ draft }: { draft: boolean }) {
   const { t } = useI18n();
   const { setShellReady, setShellError, activity } = useOffline();
   const [registration, setRegistration] = useState<ServiceWorkerRegistration>();
@@ -31,7 +31,7 @@ function Registration() {
   useInterval(() => {
     if (registration && !registration.installing && navigator.onLine) void registration.update().catch(() => {});
   }, UPDATE_CHECK_MS, { autoInvoke: true });
-  return needRefresh && !activity ? <Alert withCloseButton onClose={() => setNeedRefresh(false)}>
+  return needRefresh && !activity && !draft ? <Alert withCloseButton onClose={() => setNeedRefresh(false)}>
     <Group justify="space-between" gap="xs">
       {t('offline.updateReady', 'A new version of ChordVault is ready.')}
       <Button size="xs" onClick={() => void updateServiceWorker()}>{t('offline.reload', 'Reload')}</Button>
@@ -42,9 +42,9 @@ function Registration() {
 export function OfflinePwa() {
   const { enabled } = useOffline();
   const [existing, setExisting] = useState(false);
-  useReloadOnUpdate();
+  const draft = useReloadOnUpdate();
   useEffect(() => {
     if ('serviceWorker' in navigator) void navigator.serviceWorker.getRegistration().then(reg => setExisting(!!reg)).catch(() => {});
   }, []);
-  return import.meta.env.PROD && (enabled || existing) ? <Registration /> : null;
+  return import.meta.env.PROD && (enabled || existing) ? <Registration draft={draft} /> : null;
 }

@@ -76,8 +76,9 @@ function createAdminRouter() {
   });
 
   router.delete('/admin/users/:id', blockInDemo, (req, res) => {
-    User.delete(resolveAdminTarget(req).targetId);
-    res.json({ success: true });
+    const { targetId, target } = resolveAdminTarget(req);
+    requireChanged(User.delete(targetId), 'User not found');
+    res.json({ success: true, username: target.username });
   });
 
   router.delete('/admin/songs/:id', (req, res) => {

@@ -1,57 +1,79 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLibraryRead } from './useLibraryRead';
+import { useSetlistEvictions } from './useSetlistEvictions';
 import { showStatusNotification as toast } from '../lib/notifications';
-import { errorMessage, notifyError } from '../lib/errors';
+import { errorMessage } from '../lib/errors';
 import { getLocalSetlists } from '../lib/storage';
-import { applyStoredOverrides, enrichLocalSetlistSongs, localSetlistToSetlist } from '../lib/setlists';
+import { applyStoredOverrides, enrichLocalSetlistSongs, localSetlistToSetlist, maskRemovedSongs } from '../lib/setlists';
 import type { Setlist } from '../types';
 import type { Navigate } from '../lib/routes';
 
 interface SetlistLoaderOptions {
   setlistId: number | string;
   isLocal?: boolean;
+  playback?: Setlist;
+  entryId?: string;
   navigate: Navigate;
 }
 
-/** Loads a local or online setlist with the browser's stored key overrides applied. */
-export function useSetlistLoader({ setlistId, isLocal, navigate }: SetlistLoaderOptions) {
+export function useSetlistLoader({ setlistId, isLocal, playback, entryId, navigate }: SetlistLoaderOptions) {
   const { getSong, getSetlistForViewer } = useLibraryRead();
+  const { revocation, removedSongs } = useSetlistEvictions(setlistId);
   const [loadError, setLoadError] = useState('');
-  const [setlist, setSetlist] = useState<Setlist | null>(null);
+  const [loaded, setSetlist] = useState<Setlist | null>(null);
+  const [loadedAfterRemoval, setLoadedAfterRemoval] = useState('');
   const [savedTargetKeys, setSavedTargetKeys] = useState<Record<string, string | null>>({});
+  const [checkedEntry, setCheckedEntry] = useState<string>();
+
+  const accept = useCallback((sl: Setlist) => {
+    const merged = applyStoredOverrides(sl.id, sl.entries);
+    setSetlist({ ...sl, entries: merged.entries });
+    setSavedTargetKeys(merged.targetKeys);
+    setLoadedAfterRemoval(revocation);
+    setLoadError('');
+  }, [revocation]);
 
   useEffect(() => {
-    if (isLocal) {
-      const sl = getLocalSetlists().find((s) => s.id === setlistId);
-      if (!sl) {
-        toast('Local setlist not found', 'error');
-        navigate('setlists', {}, { leave: true });
-        return;
-      }
-      enrichLocalSetlistSongs(sl.entries, getSong)
-        .then((entries) => {
-          const merged = applyStoredOverrides(sl.id, entries);
-          setSetlist(localSetlistToSetlist(sl, merged.entries));
-          setSavedTargetKeys(merged.targetKeys);
-        })
-        .catch((err) => {
-          notifyError(err);
+    let active = true;
+    async function load() {
+      if (isLocal) {
+        const local = getLocalSetlists().find(s => s.id === setlistId);
+        if (!local) {
+          toast('Local setlist not found', 'error');
           navigate('setlists', {}, { leave: true });
-        });
-      return;
+          return;
+        }
+        return localSetlistToSetlist(local, await enrichLocalSetlistSongs(local.entries, getSong));
+      }
+      if (!revocation && playback?.id === setlistId) return playback;
+      return getSetlistForViewer(Number(setlistId), { fresh: !!revocation });
     }
+    load().then(sl => { if (active && sl) accept(sl); }).catch(error => {
+      if (active) setLoadError(errorMessage(error));
+    });
+    return () => { active = false; };
+  }, [setlistId, isLocal, playback, revocation, getSong, getSetlistForViewer, navigate, accept]);
 
-    getSetlistForViewer(Number(setlistId))
-      .then((sl) => {
-        const merged = applyStoredOverrides(sl.id, sl.entries);
-        setSetlist({ ...sl, entries: merged.entries });
-        setSavedTargetKeys(merged.targetKeys);
-      })
-      .catch((e) => setLoadError(errorMessage(e)));
-  }, [setlistId, getSong, getSetlistForViewer, isLocal, navigate]);
+  // A denied owned setlist stays hidden until a fresh read authorizes a replacement.
+  const visible = loadedAfterRemoval === revocation ? loaded : null;
+  const setlist = useMemo(() => visible && ({
+    ...visible, entries: maskRemovedSongs(visible.entries, removedSongs),
+  }), [visible, removedSongs]);
+
+  const absent = setlist && entryId && !setlist.entries.some(e => String(e.entry_id) === entryId) ? entryId : undefined;
+  useEffect(() => {
+    if (!absent || navigator.onLine === false) return;
+    let active = true;
+    getSetlistForViewer(Number(setlistId), { fresh: true }).then(sl => {
+      if (active) accept(sl);
+    }).catch(() => {}).finally(() => { if (active) setCheckedEntry(absent); });
+    return () => { active = false; };
+  }, [absent, setlistId, getSetlistForViewer, accept]);
+
+  const missingEntry = !!absent && (checkedEntry === absent || navigator.onLine === false);
 
   const markSaved = useCallback((entryId: number | string, key: string | null) =>
-    setSavedTargetKeys((prev) => ({ ...prev, [String(entryId)]: key })), []);
+    setSavedTargetKeys(prev => ({ ...prev, [String(entryId)]: key })), []);
 
-  return { setlist, setSetlist, loadError, savedTargetKeys, markSaved };
+  return { setlist, setSetlist, loadError, missingEntry, savedTargetKeys, markSaved };
 }

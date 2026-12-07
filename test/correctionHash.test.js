@@ -15,7 +15,7 @@ function fixture(suffix) {
 }
 test('approval updates hash and deduplication atomically without changing metadata',()=>{
   const f=fixture('approve');
-  Song.approveCorrection(f.correction,f.id,f.updated);
+  Song.approveCorrection(f.correction,{id:owner,role:'user'});
   const row=Song.findById(f.id);
   assert.equal(row.content_hash,computeSongHash(f.updated));
   assert.equal(row.content,f.updated);
@@ -30,7 +30,7 @@ test('a failed correction deletion rolls content and hash back',()=>{
   const before=Song.findById(f.id);
   db.exec(`CREATE TRIGGER fail_delete BEFORE DELETE ON songs WHEN OLD.id = ${f.correction} BEGIN SELECT RAISE(ABORT,'fixture failure'); END`);
   try {
-    assert.throws(()=>Song.approveCorrection(f.correction,f.id,f.updated));
+    assert.throws(()=>Song.approveCorrection(f.correction,{id:owner,role:'user'}));
     assert.deepEqual(Song.findById(f.id),before);
     assert.ok(Song.findById(f.correction));
   } finally {db.exec('DROP TRIGGER fail_delete');}

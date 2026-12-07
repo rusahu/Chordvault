@@ -2178,7 +2178,15 @@ exports[`API responses match the recorded contract 1`] = `
         "content": "{title: Grace}\\n{key: G}\\n[G]Amazing Grace",
         "youtube_url": null,
         "created_at": "<time>",
-        "username": "bob"
+        "username": "bob",
+        "needs_target": true,
+        "targets": [
+          {
+            "id": 1,
+            "title": "Grace",
+            "username": "alice"
+          }
+        ]
       }
     ]
   },
@@ -2198,7 +2206,20 @@ exports[`API responses match the recorded contract 1`] = `
         "content": "{title: Grace}\\n{key: G}\\n[G]Amazing Grace",
         "youtube_url": null,
         "created_at": "<time>",
-        "username": "bob"
+        "username": "bob",
+        "needs_target": true,
+        "targets": [
+          {
+            "id": 1,
+            "title": "Grace",
+            "username": "alice"
+          },
+          {
+            "id": 3,
+            "title": "Grace Live",
+            "username": "bob"
+          }
+        ]
       }
     ]
   },
@@ -2211,7 +2232,20 @@ exports[`API responses match the recorded contract 1`] = `
         "content": "{title: Grace}\\n{key: G}\\n[G]Amazing Grace",
         "youtube_url": null,
         "created_at": "<time>",
-        "username": "bob"
+        "username": "bob",
+        "needs_target": true,
+        "targets": [
+          {
+            "id": 1,
+            "title": "Grace",
+            "username": "alice"
+          },
+          {
+            "id": 3,
+            "title": "Grace Live",
+            "username": "bob"
+          }
+        ]
       }
     ]
   },
@@ -2232,41 +2266,17 @@ exports[`API responses match the recorded contract 1`] = `
   {
     "call": "GET /api/songs/3/corrections as bob",
     "status": 200,
-    "body": [
-      {
-        "id": 7,
-        "content": "{title: Grace}\\n{key: G}\\n[G]Amazing Grace",
-        "youtube_url": null,
-        "created_at": "<time>",
-        "username": "bob"
-      }
-    ]
+    "body": []
   },
   {
     "call": "GET /api/songs/3/corrections as admin",
     "status": 200,
-    "body": [
-      {
-        "id": 7,
-        "content": "{title: Grace}\\n{key: G}\\n[G]Amazing Grace",
-        "youtube_url": null,
-        "created_at": "<time>",
-        "username": "bob"
-      }
-    ]
+    "body": []
   },
   {
     "call": "GET /api/songs/3/corrections as owner",
     "status": 200,
-    "body": [
-      {
-        "id": 7,
-        "content": "{title: Grace}\\n{key: G}\\n[G]Amazing Grace",
-        "youtube_url": null,
-        "created_at": "<time>",
-        "username": "bob"
-      }
-    ]
+    "body": []
   },
   {
     "call": "GET /api/songs/export as anon",
@@ -4133,7 +4143,8 @@ exports[`API responses match the recorded contract 1`] = `
         "title": "Grace",
         "created_at": "<time>",
         "parent_id": 1,
-        "submitter": "bob"
+        "submitter": "bob",
+        "needs_target": true
       }
     ]
   },
@@ -4146,7 +4157,8 @@ exports[`API responses match the recorded contract 1`] = `
         "title": "Grace",
         "created_at": "<time>",
         "parent_id": 1,
-        "submitter": "bob"
+        "submitter": "bob",
+        "needs_target": true
       }
     ]
   },
@@ -5824,7 +5836,8 @@ exports[`API responses match the recorded contract 2`] = `
         "content": "{title: Morning}\\n[C]better",
         "youtube_url": null,
         "created_at": "<time>",
-        "username": "alice"
+        "username": "alice",
+        "needs_target": false
       }
     ]
   },
@@ -5862,9 +5875,17 @@ exports[`API responses match the recorded contract 2`] = `
   },
   {
     "call": "PUT /api/corrections/7/approve as alice",
+    "status": 409,
+    "body": {
+      "error": "Select the arrangement for this earlier correction"
+    }
+  },
+  {
+    "call": "PUT /api/corrections/7/approve as alice",
     "status": 200,
     "body": {
-      "success": true
+      "success": true,
+      "target_id": 1
     }
   },
   {
@@ -6893,7 +6914,8 @@ exports[`API responses match the recorded contract 3`] = `
     "call": "DELETE /api/admin/users/5 as admin",
     "status": 200,
     "body": {
-      "success": true
+      "success": true,
+      "username": "carol"
     }
   },
   {

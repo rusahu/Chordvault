@@ -34,12 +34,11 @@ export interface SongListItem {
 }
 
 export interface Correction {
+  needs_target: boolean;
+  targets?: Pick<SongVersion, 'id' | 'title' | 'username'>[];
   id: number;
-  title: string;
   content: string;
   username: string;
-  submitter: string;
-  parent_id: number;
   created_at: string;
 }
 

@@ -4,6 +4,7 @@ import { useDocumentVisibility, useNetwork, useWindowEvent } from '@mantine/hook
 import { useActiveRef } from '../hooks/useActiveRef';
 import { useAuth } from './AuthContext';
 import { offlineLibrary } from '../lib/offlineLibrary';
+import { flagFailedWrite, type LibraryChange } from '../lib/offlineChanges';
 import { downloadOfflineLibrary } from '../lib/offlineDownload';
 import { usePersistentStorage } from '../hooks/usePersistentStorage';
 import { getStoredUser, USER_STORAGE_KEY } from '../lib/storage';
@@ -20,7 +21,7 @@ const OfflineContext = createContext({
   refresh: async (_force = false) => {}, enable: async () => {}, disable: async () => {},
   reportSource: (_downloaded: boolean) => {}, setShellReady: (_ready: boolean) => {},
   setShellError: (_message: string) => {}, holdRefresh: (_hold: boolean) => noop,
-  markLibraryChanged: noop, saveWaiting: (): boolean => false,
+  markLibraryChanged: async (_change: LibraryChange) => {},
 });
 
 export function OfflineProvider({ children }: { children: ReactNode }) {
@@ -38,9 +39,8 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const holds = useRef(0);
   // Stale: the next sync skips the 5-minute check (true at start, after a save, after a failed sync).
   const stale = useRef(true);
-  // Saves since start, and how many of them a finished sync has picked up.
+  // A concurrent local save schedules another refresh after this one.
   const writeSerial = useRef(0);
-  const syncedSerial = useRef(0);
   const account = useRef<number | undefined>(undefined);
   const mountedRef = useActiveRef();
   const readState = useCallback(async () => {
@@ -53,41 +53,50 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const { persisted, request: requestPersistence } = usePersistentStorage(enabled);
   const refresh = useCallback(async (force = false) => {
     if (!mountedRef.current || !user || navigator.onLine === false || controller.current || (!force && holds.current)) return;
-    if (getStoredUser()?.id !== user.id) return;
+    const currentSession = () => {
+      const stored = getStoredUser();
+      return stored?.id === user.id && stored.token === user.token;
+    };
+    if (!currentSession()) return;
     const abort = new AbortController();
     controller.current = abort;
     const serial = writeSerial.current;
+    let initialRevision: number | undefined;
     let ran = false;
     let hasDownload = false;
     try {
       const current = await offlineLibrary.state();
-      if (abort.signal.aborted || !mountedRef.current || getStoredUser()?.id !== user.id ||
+      if (abort.signal.aborted || !mountedRef.current || !currentSession() ||
           !current?.enabled || current.accountId !== user.id || (!force && holds.current)) return;
-      if (!force && !stale.current && current.checkedAt && Date.now() - current.checkedAt < 300_000) return;
+      if (!force && !stale.current && !current.fullRefresh && !current.pending?.length && current.checkedAt && Date.now() - current.checkedAt < 300_000) return;
       ran = true;
+      initialRevision = current.localRevision;
       // status() drops the revision when rows are missing, so only a usable download locks editing.
       hasDownload = !!(await offlineLibrary.status())?.revision;
+      if (abort.signal.aborted || !currentSession()) return;
       setBusy(true);
       setError('');
-      const updated = await downloadOfflineLibrary(user, offlineLibrary, anySignal([abort.signal, timeoutSignal(60_000)]));
-      if (updated && !abort.signal.aborted) {
+      const updated = await downloadOfflineLibrary(user, offlineLibrary, anySignal([abort.signal, timeoutSignal(60_000)]),
+        currentSession);
+      if (updated && !abort.signal.aborted && currentSession()) {
         setUsingDownload(false);
-        syncedSerial.current = serial;
         if (serial === writeSerial.current) stale.current = false;
       }
     } catch (err) {
-      if (!abort.signal.aborted && mountedRef.current) {
+      if (!abort.signal.aborted && mountedRef.current && currentSession()) {
         setError(errorMessage(err, 'Could not download library'));
         stale.current = true;
         if (hasDownload && isServerUnreachable(err)) setUsingDownload(true);
-        if (err instanceof ApiError && err.status === 401) logout();
+        if (err instanceof ApiError && (err.status === 401 || err.code === 'ACCOUNT_DISABLED')) logout();
       }
     } finally {
       if (controller.current === abort) {
         controller.current = null;
-        if (mountedRef.current) { setBusy(false); await readState().catch(() => {}); }
+        if (mountedRef.current) setBusy(false);
+        const latest = mountedRef.current ? await readState().catch(() => undefined) : undefined;
         // A save landed while this sync ran: its snapshot predates the save.
-        if (ran && !abort.signal.aborted && writeSerial.current !== serial) void refreshRef.current();
+        if (ran && !abort.signal.aborted && (writeSerial.current !== serial ||
+            (latest?.pending?.length && latest.localRevision !== initialRevision))) void refreshRef.current();
       }
     }
   }, [user, logout, readState, mountedRef]);
@@ -99,13 +108,18 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     setActivity(true);
     return () => { holds.current--; setActivity(holds.current > 0); if (!holds.current) void refreshRef.current(); };
   }, []);
-  /** Called synchronously after a save, before the caller reads again, so reads skip the stale download. */
-  const markLibraryChanged = useCallback(() => {
+  const markLibraryChanged = useCallback(async (change: LibraryChange) => {
+    if (!user || getStoredUser()?.token !== user.token) return;
     writeSerial.current++;
     stale.current = true;
+    try {
+      await offlineLibrary.change(user.id, change);
+    } catch {
+      flagFailedWrite(user.id);
+      setError('Saved to the server. Refresh your offline library before going offline.');
+    }
     void refreshRef.current();
-  }, []);
-  const saveWaiting = useCallback(() => writeSerial.current !== syncedSerial.current, []);
+  }, [user]);
   const enable = useCallback(async () => {
     if (!user || getStoredUser()?.id !== user.id) return;
     setError('');
@@ -147,7 +161,6 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     // A new token for the same account keeps a waiting save and viewing-only mode.
     if (account.current !== user?.id) {
       account.current = user?.id;
-      syncedSerial.current = writeSerial.current;
       setUsingDownload(false);
     }
     void readState().then(async current => {
@@ -167,8 +180,8 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const value = useMemo(() => ({ state: state?.accountId === user?.id ? state : undefined,
     activity, busy, error, shellError, shellReady, enabled, persisted, requestPersistence, usingDownload, online: network.online,
     readOnly: !network.online || usingDownload, refresh, enable, disable, reportSource,
-    setShellReady, setShellError, holdRefresh, markLibraryChanged, saveWaiting,
-  }), [activity, state, user?.id, busy, error, shellError, shellReady, enabled, persisted, requestPersistence, usingDownload, network.online, refresh, enable, disable, reportSource, holdRefresh, markLibraryChanged, saveWaiting]);
+    setShellReady, setShellError, holdRefresh, markLibraryChanged,
+  }), [activity, state, user?.id, busy, error, shellError, shellReady, enabled, persisted, requestPersistence, usingDownload, network.online, refresh, enable, disable, reportSource, holdRefresh, markLibraryChanged]);
   return <OfflineContext.Provider value={value}>{children}</OfflineContext.Provider>;
 }
 

@@ -1,12 +1,14 @@
 import { songEditReturn, type Destination } from './songEditRoute';
 
+import type { Setlist } from '../types';
+
 const LOCAL_PREFIX = 'local_';
 const SETLIST_ID = 'local_\\w+|\\d+';
 const SONG_RE = /^#song\/(\d+)(?:\/(edit|correct))?$/;
 const SETLIST_RE = new RegExp(`^#setlist\\/(${SETLIST_ID})$`);
 const PLAY_RE = new RegExp(`^#setlist\\/(${SETLIST_ID})\\/play(?:\\/(\\d+))?$`);
 const NEW_SONG = '#song/new';
-const EDIT_RETURN_KEYS = ['back', 'setlist', 'index'];
+const EDIT_RETURN_KEYS = ['back', 'setlist', 'index', 'entry'];
 
 /** Views whose address is just their name, e.g. `#settings`. Browse lives at the bare root. */
 export const PAGE_VIEWS: readonly string[] = ['my-songs', 'setlists', 'public-setlists', 'settings', 'admin', 'about', 'auth'];
@@ -14,7 +16,7 @@ export const PAGE_VIEWS: readonly string[] = ['my-songs', 'setlists', 'public-se
 export const WRITE_LOCKED_VIEWS: readonly string[] = ['song-edit', 'correction', 'admin', 'auth'];
 
 /** `leave` moves off the current page for good (save, cancel, back, redirect) rather than adding a history step. */
-export type Navigate = (view: string, params?: Record<string, string>, options?: { leave?: boolean }) => void;
+export type Navigate = (view: string, params?: Record<string, string>, options?: { leave?: boolean; playback?: Setlist }) => void;
 
 export const isLocalSetlistId = (id: number | string): id is string => typeof id === 'string' && id.startsWith(LOCAL_PREFIX);
 export const parseSetlistId = (id: string): number | string => (isLocalSetlistId(id) ? id : parseInt(id));
@@ -22,15 +24,26 @@ export const newLocalSetlistId = () => `${LOCAL_PREFIX}${Date.now()}`;
 
 export const songHash = (id: number | string) => `#song/${id}`;
 export const setlistHash = (id: number | string) => `#setlist/${id}`;
-export const setlistPlayHash = (id: number | string, index = 0) => `${setlistHash(id)}/play${index > 0 ? `/${index}` : ''}`;
-
-export function setlistPlayParams(id: number | string, index = 0): Record<string, string> {
-  return { id: String(id), ...(isLocalSetlistId(id) ? { local: '1' } : {}), ...(index > 0 ? { index: String(index) } : {}) };
+function serverEntry(id: number | string, value?: number | string | null) {
+  return !isLocalSetlistId(id) && value != null && /^\d+$/.test(String(value)) ? String(value) : undefined;
 }
 
-export function parsePlayHash(hash: string): { id: string; index: number } | null {
-  const match = hash.match(PLAY_RE);
-  return match ? { id: match[1], index: match[2] ? parseInt(match[2]) : 0 } : null;
+export function setlistPlayHash(id: number | string, index = 0, entryId?: number | string) {
+  const entry = serverEntry(id, entryId);
+  return `${setlistHash(id)}/play${index > 0 ? `/${index}` : ''}${entry ? `?entry=${entry}` : ''}`;
+}
+
+export function setlistPlayParams(id: number | string, index = 0, entryId?: number | string): Record<string, string> {
+  const entry = serverEntry(id, entryId);
+  return { id: String(id), ...(isLocalSetlistId(id) ? { local: '1' } : {}), ...(index > 0 ? { index: String(index) } : {}), ...(entry ? { entry } : {}) };
+}
+
+export function parsePlayHash(hash: string): { id: string; index: number; entry?: string } | null {
+  const [path, query] = hash.split('?');
+  const match = path.match(PLAY_RE);
+  if (!match) return null;
+  const entry = serverEntry(match[1], new URLSearchParams(query).get('entry'));
+  return { id: match[1], index: Number(match[2] || 0), ...(entry ? { entry } : {}) };
 }
 
 export function parseHash(hash: string): Destination {
@@ -41,8 +54,8 @@ export function parseHash(hash: string): Destination {
     if (song[2] === 'edit') return { view: 'song-edit', params: { id: song[1], ...editReturnParams(new URLSearchParams(query)) } };
     return { view: song[2] === 'correct' ? 'correction' : 'song-view', params: { id: song[1] } };
   }
-  const play = parsePlayHash(path);
-  if (play) return { view: 'setlist-play', params: setlistPlayParams(play.id, play.index) };
+  const play = parsePlayHash(hash);
+  if (play) return { view: 'setlist-play', params: setlistPlayParams(play.id, play.index, play.entry) };
   const setlist = path.match(SETLIST_RE);
   if (setlist) return { view: 'setlist-edit', params: { id: setlist[1] } };
   const page = path.slice(1);
@@ -54,6 +67,7 @@ function editReturnParams(query: URLSearchParams): Record<string, string> {
   const params = Object.fromEntries(EDIT_RETURN_KEYS.flatMap(key => (query.get(key) ? [[key, query.get(key)!]] : [])));
   if (!songEditReturn(params) || !new RegExp(`^(${SETLIST_ID})$`).test(params.setlist)) return {};
   if (params.index && !/^\d+$/.test(params.index)) delete params.index;
+  if (params.back !== 'setlist-play' || !serverEntry(params.setlist, params.entry)) delete params.entry;
   return params;
 }
 
@@ -70,7 +84,7 @@ export function routeHash(view: string, params: Record<string, string>): string 
   if (view === 'song-view') return songHash(params.id);
   if (view === 'correction') return `${songHash(params.id)}/correct`;
   if (view === 'setlist-edit') return setlistHash(params.id);
-  if (view === 'setlist-play') return setlistPlayHash(params.id, Number(params.index) || 0);
+  if (view === 'setlist-play') return setlistPlayHash(params.id, Number(params.index) || 0, params.entry);
   return null;
 }
 

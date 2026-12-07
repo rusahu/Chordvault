@@ -38,7 +38,7 @@ export function BrowseView({ navigate }: BrowseViewProps) {
   const hasFilters = Boolean(langFilter || tagFilter.length);
   const [showFilters, toggleFilters] = useSessionToggle(searchKey('browse', 'show_filters'));
   const { items: songs, page, totalPages, loaded, loadError, search, refine, clear, goToPage } = usePaginatedSearch({
-    reloadKey: offlineState?.revision,
+    reloadKey: `${offlineState?.revision ?? ''}/${offlineState?.localRevision ?? 0}`,
     pageKey: searchKey('browse', 'page'), listKey: 'songs', fetchPage: querySongs,
     filters, setQuery,
     persist: ({ q = '', language = '', tags = [] }) => { saveQuery(q); saveLangFilter(language); saveTagFilter(tags.join(',')); },
