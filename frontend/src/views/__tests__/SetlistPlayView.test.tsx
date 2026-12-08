@@ -96,7 +96,7 @@ describe('SetlistPlayView edit song', () => {
     fireEvent.click(screen.getByRole('button', { name: 'More display options' }));
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit song' }));
 
-    expect(navigate).toHaveBeenCalledWith('song-edit', { id: '42', back: 'setlist-play', setlist: '4', index: '2' });
+    expect(navigate).toHaveBeenCalledWith('song-edit', { id: '42', back: 'setlist-play', setlist: '4', index: '2', entry: '1' });
   });
 });
 

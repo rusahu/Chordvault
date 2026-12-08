@@ -92,7 +92,7 @@ function ImportContent({ busy, setBusy, onClose }: Omit<ImportModalProps, 'opene
 
       for (const batch of batches) {
         const res = await postBatchWithRetry(batch);
-        if (res.imported > 0) markLibraryChanged();
+        if (res.imported > 0) await markLibraryChanged({ kind: 'songs' });
         if (!active.current) return;
         agg.imported += res.imported;
         for (const s of res.skipped) agg.skipped.push({ filename: files[offset + s.index].name });

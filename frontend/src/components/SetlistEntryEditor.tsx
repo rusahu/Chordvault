@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useApi } from '../hooks/useApi';
 import { useI18n } from '../context/I18nContext';
 import { showStatusNotification as toast } from '../lib/notifications';
-import { notifyError } from '../lib/errors';
+import { useEditorSave } from '../hooks/useEditorSave';
 import { createSongVersion } from '../lib/songSubmit';
 import { entryContent } from '../lib/setlistKeys';
 import type { SetlistEntry } from '../types';
@@ -22,31 +22,29 @@ interface SetlistEntryEditorProps {
 export function SetlistEntryEditor({ setlistId, entry, onSaved, onCancel }: SetlistEntryEditorProps) {
   const apiCall = useApi();
   const { t } = useI18n();
-  const [content, setContent] = useState(() => entryContent(entry));
+  const [original] = useState(() => entryContent(entry).replace(/\r\n?/g, '\n'));
+  const [content, setContent] = useState(original);
+  const { saving, saveAndLeave } = useEditorSave(content !== original);
   const [editorView, setEditorView] = useState<EditorView | null>(null);
   const [mode, setMode] = useState<'text' | 'move'>('text');
 
   const saveOverride = (override: string) => apiCall('PUT', `/api/setlists/${setlistId}/entries/${entry.entry_id}`, { content_override: override });
 
-  const saveToSetlist = async () => {
-    try {
-      await saveOverride(content);
-      onSaved(content);
-      toast(t('setlist.editSaved'), 'success');
-    } catch (e) { notifyError(e); }
-  };
+  const saveToSetlist = () => saveAndLeave(async () => {
+    await saveOverride(content);
+    onSaved(content);
+    toast(t('setlist.editSaved'), 'success');
+  });
 
-  const saveAsVersion = async () => {
-    try {
-      const { content: saved } = await createSongVersion(apiCall, entry.song_id, content, { requireLanguage: false });
-      await saveOverride(saved);
-      onSaved(saved);
-      toast(t('setlist.versionCreated'), 'success');
-    } catch (e) { notifyError(e); }
-  };
+  const saveAsVersion = () => saveAndLeave(async () => {
+    const { content: saved } = await createSongVersion(apiCall, entry.song_id, content, { requireLanguage: false });
+    await saveOverride(saved);
+    onSaved(saved);
+    toast(t('setlist.versionCreated'), 'success');
+  });
 
   return (
-    <Stack gap="sm">
+    <Stack gap="sm" inert={saving}>
       <SegmentedControl size="xs" value={mode} onChange={(v) => setMode(v as 'text' | 'move')}
         data={[{ value: 'text', label: t('moveChords.text') }, { value: 'move', label: t('moveChords.mode') }]} />
       <Paper withBorder radius="md" style={{ overflow: 'clip' }}>

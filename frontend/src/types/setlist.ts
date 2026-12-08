@@ -1,8 +1,12 @@
 export interface SetlistEntry {
   entry_id: number | string;
+  position?: number;
   song_id: number;
   title: string;
   artist: string;
+  username?: string;
+  key?: string | null;
+  tags?: string | null;
   content: string;
   content_override: string | null;
   target_key: string | null;

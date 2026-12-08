@@ -38,7 +38,7 @@ export function SetlistsView({ navigate }: SetlistsViewProps) {
 
   const { query, setQuery, dateFrom, dateTo, setDates, showDates, toggleDates, search: searchOptions } = useSetlistSearchFilters('setlists');
   const { items: setlists, page, totalPages, loaded, loadError, search, refine, clear, goToPage } = usePaginatedSearch({
-    reloadKey: offlineState?.revision,
+    reloadKey: `${offlineState?.revision ?? ''}/${offlineState?.localRevision ?? 0}`,
     ...searchOptions, listKey: 'setlists', fetchPage: querySetlists, enabled: activeTab === 'cloud',
   });
 

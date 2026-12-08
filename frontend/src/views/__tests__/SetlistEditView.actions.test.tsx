@@ -1,4 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useReloadOnUpdate } from '../../hooks/useReloadOnUpdate';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { offlineLibrary } from '../../lib/offlineLibrary';
 import { SetlistEditView } from '../SetlistEditView';
 
@@ -71,6 +72,52 @@ describe('cloud setlist', () => {
     await open(1, 'Sunday');
     rename('Sunday', 'Easter');
     await waitFor(() => expect(api).toHaveBeenCalledWith('PUT', '/api/setlists/1', { name: 'Easter', visibility: 'private', event_date: '' }));
+  });
+
+  it.each(['Second draft', 'Sunday'])('protects a rename before blur and while an older rename finishes (%s)', async nextName => {
+    const reload = vi.fn();
+    const sw = Object.assign(new EventTarget(), { controller: {}, getRegistration: async () => ({ active: {} }) });
+    vi.stubGlobal('location', { ...location, reload });
+    Object.defineProperty(navigator, 'serviceWorker', { value: sw, configurable: true });
+    try {
+      await open(1, 'Sunday');
+      renderHook(() => useReloadOnUpdate());
+      const input = screen.getByDisplayValue('Sunday');
+      fireEvent.change(input, { target: { value: 'First draft' } });
+      sw.dispatchEvent(new Event('controllerchange'));
+      expect(reload).not.toHaveBeenCalled();
+      let finish!: () => void;
+      api.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+      fireEvent.blur(input);
+      await waitFor(() => expect(finish).toBeTypeOf('function'));
+      fireEvent.change(input, { target: { value: nextName } });
+      await act(async () => finish());
+      expect(input).toHaveValue(nextName);
+      expect(reload).not.toHaveBeenCalled();
+      fireEvent.blur(input);
+      await waitFor(() => expect(reload).toHaveBeenCalledTimes(1));
+    } finally { Reflect.deleteProperty(navigator, 'serviceWorker'); vi.unstubAllGlobals(); }
+  });
+
+  it.each([true, false])('waits for the blur save before playing the selected card (save succeeds: %s)', async success => {
+    const navigate = await open(1, 'Sunday');
+    let finish!: () => void;
+    api.mockImplementationOnce(() => new Promise<void>((resolve, reject) => {
+      finish = () => success ? resolve() : reject(new Error('Rename failed'));
+    }));
+    rename('Sunday', 'Christmas');
+    fireEvent.click(screen.getByText('Grace'));
+    await waitFor(() => expect(finish).toBeTypeOf('function'));
+    expect(navigate).not.toHaveBeenCalled();
+    await act(async () => finish());
+    if (success) {
+      expect(navigate).toHaveBeenCalledWith('setlist-play', { id: '1', entry: '11' },
+        { playback: expect.objectContaining({ name: 'Christmas' }) });
+    } else {
+      expect(screen.getByDisplayValue('Christmas')).toBeInTheDocument();
+      expect(navigate).not.toHaveBeenCalled();
+      expect(toast).toHaveBeenCalledWith('Rename failed', 'error');
+    }
   });
 
   it('deletes after confirming and returns to My Setlists', async () => {

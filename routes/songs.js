@@ -51,16 +51,6 @@ function findSong(rawId) {
   return requireFound(Song.findById(requireId(rawId, 'Invalid song ID')), 'Song not found');
 }
 
-function resolveCorrectionWithAuth(req) {
-  const correction = Song.findById(requireId(req.params.id, 'Invalid correction ID'));
-  if (correction?.status !== STATUS.PENDING) throw new AppError('Pending correction not found', 404);
-  const originalId = correction.parent_id;
-  if (!originalId) throw new AppError('Correction has no parent song', 400);
-  const original = requireFound(Song.findById(originalId), 'Original song not found');
-  assertManagesCorrections(req.user, original.user_id, 'manage');
-  return { correction, original, originalId };
-}
-
 function createSongsRouter() {
   const router = express.Router();
   router.use(validateObjectBody);
@@ -109,7 +99,8 @@ function createSongsRouter() {
     if (!canViewSongVisibility(req.user, song)) throw new AppError('Song not found', 404);
     // Include version_count for single song view
     const versionCount = Song.getVersionCount(song.parent_id, song.id, viewerId(req));
-    res.json({ ...song, version_count: versionCount });
+    const { correction_target_verified: _, ...detail } = song;
+    res.json({ ...detail, version_count: versionCount });
   });
 
   router.post('/songs', requireAuth, (req, res) => {
@@ -200,25 +191,24 @@ function createSongsRouter() {
     if (!canViewSongVisibility(req.user, original)) throw new AppError('Cannot submit corrections on private songs', 403);
     const { content } = req.body;
     const { meta } = requireSongSave({ content });
-    const parentId = familyRootId(original);
-    const result = Song.createCorrection(req.user.id, parentId, meta, content);
+    const result = Song.createCorrection(req.user.id, original.id, meta, content);
     res.json({ id: result.lastInsertRowid });
   });
 
   router.get('/songs/:id/corrections', requireAuth, (req, res) => {
     const song = findSong(req.params.id);
     assertManagesCorrections(req.user, song.user_id, 'view');
-    res.json(Song.getCorrections(familyRootId(song)));
+    res.json(Song.getCorrections(song.id, req.user));
   });
 
   router.put('/corrections/:id/approve', requireAuth, (req, res) => {
-    const { correction, originalId } = resolveCorrectionWithAuth(req);
-    Song.approveCorrection(correction.id, originalId, correction.content);
-    res.json({ success: true });
+    const id = requireId(req.params.id, 'Invalid correction ID');
+    const targetId = req.body.target_id == null ? null : requireId(req.body.target_id, 'Invalid arrangement ID');
+    res.json(Song.approveCorrection(id, req.user, targetId));
   });
 
   router.delete('/corrections/:id', requireAuth, (req, res) => {
-    Song.deleteCorrection(resolveCorrectionWithAuth(req).correction.id);
+    Song.deleteCorrection(requireId(req.params.id, 'Invalid correction ID'), req.user);
     res.json({ success: true });
   });
 

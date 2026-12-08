@@ -1,3 +1,4 @@
+import { useEditorSave } from '../hooks/useEditorSave';
 import { useOffline, useOfflineActivity } from '../context/OfflineContext';
 import { useDisclosure } from '@mantine/hooks';
 import { Badge, Tabs, Switch, Button, TextInput, SegmentedControl, SimpleGrid, Stack, Group, Text, Box, Input, NumberInput } from '@mantine/core';
@@ -87,21 +88,19 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
     navigate(dest.view, dest.params, { leave: true });
   };
 
-  const save = async () => {
-    try {
-      const prepared = requirePreparedSong(state.content);
-      const body = { content: prepared.content, format_detected: prepared.format, visibility };
-      if (song) {
-        await apiCall('PUT', `/api/songs/${song.id}`, body);
-        toast(t('songEdit.saved'), 'success');
-        leave('song-view', { id: String(song.id) });
-      } else {
-        const result = await apiCall<{ id: number }>('POST', '/api/songs', body);
-        toast(t('songEdit.created'), 'success');
-        navigate('song-view', { id: String(result.id) }, { leave: true });
-      }
-    } catch (e) { notifyError(e); }
-  };
+  const save = () => saveAndLeave(async () => {
+    const prepared = requirePreparedSong(state.content);
+    const body = { content: prepared.content, format_detected: prepared.format, visibility };
+    if (song) {
+      await apiCall('PUT', `/api/songs/${song.id}`, body);
+      toast(t('songEdit.saved'), 'success');
+      leave('song-view', { id: String(song.id) });
+    } else {
+      const result = await apiCall<{ id: number }>('POST', '/api/songs', body);
+      toast(t('songEdit.created'), 'success');
+      navigate('song-view', { id: String(result.id) }, { leave: true });
+    }
+  });
 
   const deleteSong = () => {
     if (!song) return;
@@ -119,22 +118,23 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
 
   const isOwner = !song || (user && song && user.id === song.user_id);
 
-  const saveAsVersion = async () => {
+  const saveAsVersion = () => {
     const targetId = songId || (song?.id);
     if (!targetId) return;
-    try {
+    return saveAndLeave(async () => {
       const result = await createSongVersion(apiCall, targetId, state.content);
       toast(t('setlist.versionCreated'), 'success');
       leave('song-view', { id: String(result.id) });
-    } catch (e) { notifyError(e); }
+    });
   };
 
   const dirty = state.content !== saved.content || visibility !== saved.visibility;
-  useOfflineActivity(dirty);
+  const { saving, saveAndLeave } = useEditorSave(dirty);
+  useOfflineActivity(dirty || saving);
   const title = songId ? (isOwner ? t('songEdit.editSong') : t('songEdit.createVersion')) : t('songEdit.newSong');
 
   return (
-    <>
+    <div inert={saving}>
       <EditorActionBar
         title={title}
         dirty={dirty}
@@ -202,6 +202,6 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
         }}
         onClose={ocr.close}
       />
-    </>
+    </div>
   );
 }

@@ -177,6 +177,7 @@
   "offline.playbackStatus": "Offline library · viewing only",
   "offline.downloaded": "Downloaded library",
   "offline.disconnected": "Offline",
+  "offline.pending": "Recent changes are waiting for a library refresh.",
   "offline.viewing": "Viewing only.",
   "offline.onlyDownloaded": "Only downloaded songs are available.",
   "offline.connectToEdit": "Connect to make changes.",

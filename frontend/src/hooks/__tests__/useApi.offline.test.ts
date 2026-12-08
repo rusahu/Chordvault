@@ -5,6 +5,7 @@ const { offline, user, logout } = vi.hoisted(() => ({ offline: { readOnly: false
 vi.mock('../../context/OfflineContext', () => ({ useOffline: () => offline }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user, logout }) }));
 vi.mock('../../lib/api', async original => ({ ...await original<typeof import('../../lib/api')>(), api: vi.fn(async () => ({})) }));
+beforeEach(() => localStorage.setItem('cv_user', JSON.stringify(user)));
 afterEach(() => { offline.readOnly = false; vi.restoreAllMocks(); vi.clearAllMocks(); });
 it('keeps the reader callback stable and rejects writes in downloaded mode', async () => {
   const hook = renderHook(() => useApi());
@@ -40,4 +41,14 @@ it('does not report reads or failed saves', async () => {
   vi.mocked(api).mockRejectedValueOnce(new ApiError('down', 500));
   await expect(hook.result.current('POST', '/api/songs', {})).rejects.toThrow('down');
   expect(offline.markLibraryChanged).not.toHaveBeenCalled();
+});
+
+it('does not mark a settings write as pending or log out a newer session on a late rejection', async () => {
+  const hook = renderHook(() => useApi());
+  await hook.result.current('PUT', '/api/settings/languages', {});
+  expect(offline.markLibraryChanged).not.toHaveBeenCalled();
+  localStorage.setItem('cv_user', JSON.stringify({ id: 2, token: 'new' }));
+  vi.mocked(api).mockRejectedValueOnce(new ApiError('Expired', 401));
+  await expect(hook.result.current('GET', '/api/setlists')).rejects.toThrow('Expired');
+  expect(logout).not.toHaveBeenCalled();
 });

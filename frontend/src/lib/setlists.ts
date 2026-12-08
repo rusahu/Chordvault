@@ -3,6 +3,16 @@ import { getSetlistOverrides, migrateOverride, saveSetlistOverride } from './sto
 import { VISIBILITY } from './constants';
 import type { LocalSetlist, LocalSetlistEntry, Setlist, SetlistEntry, SetlistListItem, Song } from '../types';
 
+export function privateSetlistEntry({ entry_id, song_id, position }: SetlistEntry): SetlistEntry {
+  return { entry_id, song_id, position, title: '[Private Song]', artist: '', content: '', content_override: null,
+    target_key: null, nashville: 0, bpm: null, youtube_url: null, language: '', key: '', tags: null, username: '', is_private_placeholder: true };
+}
+
+export function maskRemovedSongs(entries: SetlistEntry[], removedSongs: ReadonlySet<number>) {
+  if (!removedSongs.size) return entries;
+  return entries.map(entry => removedSongs.has(entry.song_id) ? privateSetlistEntry(entry) : entry);
+}
+
 /**
  * Format a minimal local setlist entry from storage into a SetlistEntry.
  * Used for listing and metadata views where song contents are not yet loaded.
@@ -102,6 +112,7 @@ export function applyStoredOverrides(setlistId: number | string, entries: Setlis
   const overrides = getSetlistOverrides(setlistId);
   const targetKeys: Record<string, string | null> = {};
   const merged = entries.map((en) => {
+    if (en.is_private_placeholder) return en;
     const raw = overrides[String(en.entry_id)];
     const ov = raw ? migrateOverride(raw, entryContent(en)) : undefined;
     if (raw && raw.transpose !== undefined) {

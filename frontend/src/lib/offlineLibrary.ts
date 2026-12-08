@@ -1,6 +1,8 @@
 import Dexie, { type Table } from 'dexie';
 import type { Setlist, SongListItem } from '../types';
 import type { CatalogSong, LibraryQuery, OfflineSnapshot, OfflineSong, OfflineState, RefreshTicket } from '../types/offline';
+import { failedWrite, type LibraryChange } from './offlineChanges';
+import { privateSetlistEntry } from './setlists';
 import { splitTags } from './tagName';
 import { STATUS, VISIBILITY } from './constants';
 import { pageMeta, pageOffset } from '../../../shared/paging.mjs';
@@ -47,6 +49,64 @@ function validateSnapshot(value: unknown, accountId: number): asserts value is O
   }
 }
 
+function collectVisibleEntries(setlists: Setlist[], ids: Set<number>) {
+  for (const setlist of setlists) {
+    for (const entry of setlist.entries) {
+      if (!entry.is_private_placeholder) ids.add(entry.song_id);
+    }
+  }
+  return ids;
+}
+
+async function snapshotRemovals(db: Database, current: OfflineState, snapshot: OfflineSnapshot) {
+  const oldSetlists = await db.setlists.toArray();
+  const oldSongs = new Set([...(current.removedSongs ?? []), ...await db.songs.toCollection().primaryKeys()]);
+  collectVisibleEntries(oldSetlists, oldSongs);
+  const nextSongs = collectVisibleEntries(snapshot.setlists, new Set(snapshot.songs.map(song => song.id)));
+  const oldSets = new Set([...(current.removedSetlists ?? []), ...oldSetlists.map(sl => Number(sl.id))]);
+  const nextSets = new Set(snapshot.setlists.map(sl => Number(sl.id)));
+  return {
+    removedSongs: [...oldSongs].filter(id => !nextSongs.has(id)),
+    removedSetlists: [...oldSets].filter(id => !nextSets.has(id)),
+  };
+}
+
+async function changeSongs(db: Database, current: OfflineState, mutation: Exclude<LibraryChange, { kind: 'setlist' }>,
+  pending: Set<string>, removed: Set<number>) {
+  pending.add('songs');
+  if (mutation.kind === 'songs') return;
+  const ids = mutation.kind === 'user' ? await db.catalog.where('user_id').equals(mutation.id).primaryKeys() : [mutation.id];
+  const removing = mutation.kind === 'user' || mutation.remove === true;
+  const affected = new Set(ids);
+  for (const song of await db.songs.bulkGet(ids)) {
+    if (song) pending.add(`family/${song.familyId}`);
+  }
+  if (mutation.kind === 'song' && mutation.parentId) {
+    const parent = await db.songs.get(mutation.parentId);
+    pending.add(`family/${parent?.familyId ?? mutation.parentId}`);
+  }
+  for (const id of ids) pending.add(`song/${id}`);
+  if (removing) {
+    current.songCount -= await db.songs.where('id').anyOf(ids).delete();
+    await db.catalog.bulkDelete(ids);
+    for (const id of ids) removed.add(id);
+    current.fullRefresh = true;
+  }
+  const matchesEntry = (entry: Setlist['entries'][number]) => affected.has(entry.song_id) ||
+    (mutation.kind === 'user' && !!mutation.username && entry.username === mutation.username);
+  for (const sl of await db.setlists.toArray()) {
+    if (!sl.entries.some(matchesEntry)) continue;
+    if (removing) {
+      sl.entries = sl.entries.map(entry => {
+        if (!matchesEntry(entry)) return entry;
+        removed.add(entry.song_id);
+        return privateSetlistEntry(entry);
+      });
+      await db.setlists.put(sl);
+    } else pending.add(`setlist/${sl.id}`);
+  }
+}
+
 /** One page of rows with the server's paging fields. */
 function page<T>(rows: T[], query: LibraryQuery) {
   const meta = pageMeta(rows.length, query.page || 1, query.limit || 20);
@@ -68,12 +128,74 @@ export function createOfflineLibrary(name = 'chordvault-offline') {
       await db.state.put(freshState(accountId));
     });
   }
-  async function invalidate(accountId: number, disable = false, ticket?: RefreshTicket) {
-    await db.transaction('rw', tables, async () => {
+  async function invalidate(accountId: number, disable = false, ticket?: RefreshTicket, currentSession = () => true) {
+    return db.transaction('rw', tables, async () => {
       const current = await state();
-      if (current?.accountId !== accountId || (ticket && !matches(current, ticket))) return;
+      if (!currentSession() || current?.accountId !== accountId || (ticket && !matches(current, ticket))) return false;
       await clearRows();
       await db.state.put({ ...freshState(accountId), enabled: !disable && current.enabled });
+      return true;
+    });
+  }
+  async function acknowledgeAccess(accountId: number, item: Extract<LibraryChange, { kind: 'song' | 'setlist' }>,
+    before: OfflineState, currentSession: () => boolean) {
+    const { kind, id } = item;
+    const key = `${kind}/${id}`;
+    const wasDenied = kind === 'song' ? before.removedSongs?.includes(id) : item.publicDenied && before.publicSetlistDenials?.[id]?.denied;
+    if (!wasDenied) return;
+    await db.transaction('rw', db.state, async () => {
+      const current = await state();
+      if (!currentSession() || current?.accountId !== accountId || current.epoch !== before.epoch ||
+          current.revision !== before.revision || current.itemChanges?.[key] !== before.itemChanges?.[key]) return;
+      const revision = (current.localRevision ?? 0) + 1;
+      if (kind === 'song') {
+        if (!current.removedSongs?.includes(id)) return;
+        current.removedSongs = current.removedSongs.filter(removed => removed !== id);
+      } else {
+        const denial = current.publicSetlistDenials?.[id];
+        if (!denial?.denied || denial.revision !== before.publicSetlistDenials?.[id]?.revision) return;
+        current.publicSetlistDenials = { ...current.publicSetlistDenials, [id]: { ...denial, denied: false } };
+      }
+      await db.state.put({ ...current, localRevision: revision, itemChanges: { ...current.itemChanges, [key]: revision } });
+    });
+  }
+  /** Record changes and invalidate in-flight snapshots atomically across all tabs. */
+  async function change(accountId: number, mutation: LibraryChange, expected?: Pick<OfflineState, 'epoch' | 'localRevision' | 'revision'>) {
+    return db.transaction('rw', tables, async () => {
+      const current = await state();
+      if (!current?.enabled || current.accountId !== accountId || (expected && (expected.epoch !== current.epoch ||
+          expected.revision !== current.revision))) return false;
+      if (expected && mutation.kind === 'setlist') {
+        if (mutation.publicDenied) {
+          if (current.publicSetlistDenials?.[mutation.id]?.denied) return false;
+        } else if (current.removedSetlists?.includes(mutation.id) || !await db.setlists.get(mutation.id)) return false;
+      }
+      if (expected && (mutation.kind === 'song' || mutation.kind === 'setlist') &&
+          (current.itemChanges?.[`${mutation.kind}/${mutation.id}`] ?? 0) > (expected.localRevision ?? 0)) return false;
+      if (expected && mutation.kind === 'song' && current.removedSongs?.includes(mutation.id)) return false;
+      const pending = new Set(current.pending);
+      const removedSongs = new Set(current.removedSongs);
+      const removedSetlists = new Set(current.removedSetlists);
+      if (mutation.kind === 'setlist') {
+        pending.add('setlists');
+        pending.add(`setlist/${mutation.id}`);
+        if (mutation.remove) {
+          current.setlistCount -= await db.setlists.where('id').equals(mutation.id).delete();
+          removedSetlists.add(mutation.id);
+          current.fullRefresh = true;
+        }
+      } else await changeSongs(db, current, mutation, pending, removedSongs);
+      const localRevision = (current.localRevision ?? 0) + 1;
+      if (mutation.kind === 'setlist' && mutation.publicDenied) {
+        current.publicSetlistDenials = { ...current.publicSetlistDenials, [mutation.id]: { revision: localRevision, denied: true } };
+      }
+      const itemChanges = { ...current.itemChanges };
+      if (mutation.kind === 'song' || mutation.kind === 'setlist') itemChanges[`${mutation.kind}/${mutation.id}`] = localRevision;
+      await db.state.put({ ...current, pending: [...pending],
+        removedSongs: [...removedSongs], removedSetlists: [...removedSetlists],
+        localRevision, itemChanges, requestSerial: current.requestSerial + 1,
+        checkedAt: null });
+      return true;
     });
   }
   async function beginRefresh(accountId: number): Promise<RefreshTicket | null> {
@@ -90,13 +212,15 @@ export function createOfflineLibrary(name = 'chordvault-offline') {
     if (!revision) throw new Error('Missing offline library revision');
     return db.transaction('rw', tables, async () => {
       const current = await state();
-      if (!matches(current, ticket)) return false;
+      if (!current || !matches(current, ticket)) return false;
+      const removals = await snapshotRemovals(db, current, snapshot);
       await clearRows();
       await db.songs.bulkPut(snapshot.songs);
       await db.catalog.bulkPut(snapshot.catalog);
       await db.setlists.bulkPut(snapshot.setlists);
       const now = Date.now();
-      await db.state.put({ ...current!, revision, contractVersion: 1, downloadedAt: now, checkedAt: now,
+      await db.state.put({ ...current, revision, contractVersion: 1, downloadedAt: now, checkedAt: now,
+        pending: [], fullRefresh: false, itemChanges: {}, ...removals,
         songCount: snapshot.songs.length, setlistCount: snapshot.setlists.length });
       return true;
     });
@@ -104,8 +228,8 @@ export function createOfflineLibrary(name = 'chordvault-offline') {
   async function markChecked(ticket: RefreshTicket, revision: string) {
     return db.transaction('rw', tables, async () => {
       const current = await state();
-      if (!current || !matches(current, ticket) || current.revision !== revision || !await complete(current)) return false;
-      await db.state.put({ ...current, checkedAt: Date.now() });
+      if (!current || !matches(current, ticket) || current.fullRefresh || current.revision !== revision || !await complete(current)) return false;
+      await db.state.put({ ...current, pending: [], checkedAt: Date.now() });
       return true;
     });
   }
@@ -119,11 +243,13 @@ export function createOfflineLibrary(name = 'chordvault-offline') {
       return current?.revision && !await complete(current) ? { ...current, revision: null, downloadedAt: null } : current;
     });
   }
-  async function read<T>(accountId: number, callback: () => Promise<T>): Promise<T> {
+  async function read<T>(accountId: number, key: string | null, callback: (current: OfflineState) => Promise<T>): Promise<T> {
     return db.transaction('r', tables, async () => {
       const current = await state();
       if (!current?.enabled || current.accountId !== accountId || !current.revision || !await complete(current)) throw unavailable();
-      return callback();
+      if (failedWrite(accountId)) throw unavailable();
+      if (key && current.pending?.includes(key)) throw new Error('Could not load your latest changes. Connect and refresh your library.');
+      return callback(current);
     });
   }
   async function need<T>(table: Table<T, number>, id: number) {
@@ -131,13 +257,14 @@ export function createOfflineLibrary(name = 'chordvault-offline') {
     if (!row) throw unavailable();
     return row;
   }
-  const getSong = (accountId: number, id: number) => read(accountId, () => need(db.songs, id));
-  const getVersions = (accountId: number, id: number) => read(accountId, async () => {
+  const getSong = (accountId: number, id: number) => read(accountId, `song/${id}`, () => need(db.songs, id));
+  const getVersions = (accountId: number, id: number) => read(accountId, null, async current => {
     const song = await need(db.songs, id);
+    if (current.pending?.includes(`family/${song.familyId}`)) throw unavailable();
     return db.songs.where('familyId').equals(song.familyId).sortBy('created_at');
   });
-  const getSetlist = (accountId: number, id: number) => read(accountId, () => need(db.setlists, id));
-  const querySongs = (accountId: number, query: LibraryQuery) => read(accountId, async () => {
+  const getSetlist = (accountId: number, id: number) => read(accountId, `setlist/${id}`, () => need(db.setlists, id));
+  const querySongs = (accountId: number, query: LibraryQuery, allowStale = false) => read(accountId, allowStale ? null : 'songs', async () => {
     const terms = (query.q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
     const pinyin = pinyinKey(query.q || '');
     const tags = query.tags ?? [];
@@ -168,7 +295,7 @@ export function createOfflineLibrary(name = 'chordvault-offline') {
     });
     return { ...meta, songs };
   });
-  const querySetlists = (accountId: number, query: LibraryQuery) => read(accountId, async () => {
+  const querySetlists = (accountId: number, query: LibraryQuery, allowStale = false) => read(accountId, allowStale ? null : 'setlists', async () => {
     const q = normalizeSearchText(query.q || '');
     const day = (s: Setlist) => s.event_date || (s.created_at || '').slice(0, 10);
     const rows = (await db.setlists.toArray()).filter(s => (!q || (s.search ?? [s.name.toLowerCase()]).some(form => form.includes(q))) &&
@@ -177,7 +304,7 @@ export function createOfflineLibrary(name = 'chordvault-offline') {
     const { meta, rows: shown } = page(rows, query);
     return { ...meta, setlists: shown.map(({ entries, search: _, ...s }) => ({ ...s, song_count: entries.length })) };
   });
-  return { db, state, status, enable, invalidate, disable: (accountId: number, ticket?: RefreshTicket) => invalidate(accountId, true, ticket), beginRefresh,
+  return { db, state, status, enable, change, acknowledgeAccess, invalidate, disable: (accountId: number, ticket?: RefreshTicket, currentSession?: () => boolean) => invalidate(accountId, true, ticket, currentSession), beginRefresh,
     replaceDownload, markChecked, getSong, getVersions, getSetlist, querySongs, querySetlists };
 }
 

@@ -1,12 +1,16 @@
+import { useDraftReloadGuard, withReloadHeld } from '../hooks/useReloadOnUpdate';
 import { useLibraryRead } from '../hooks/useLibraryRead';
 import { useOffline } from '../context/OfflineContext';
+import { useSetlistEvictions } from '../hooks/useSetlistEvictions';
+import { useActiveRef } from '../hooks/useActiveRef';
+import { shallowEqual } from '@mantine/hooks';
 import { useWriteLock } from '../hooks/useWriteLock';
 import { IconMusic } from '@tabler/icons-react';
 import { BackButton } from '../components/BackButton';
 import { Switch, Button, TextInput, Group, Box, Text, Title, Stack, Center } from '@mantine/core';
 import { useCopyNotification } from '../hooks/useCopyNotification';
 import { useForm } from '@mantine/form';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { confirmAction, notifyError } from '../lib/errors';
 import { stepKey } from '../lib/keys';
 import { entryStartKey } from '../lib/setlistKeys';
@@ -14,7 +18,7 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import { showStatusNotification as toast } from '../lib/notifications';
 import { useSetlistStore } from '../hooks/useSetlistStore';
-import { formatLocalEntry, localSetlistToSetlist } from '../lib/setlists';
+import { formatLocalEntry, localSetlistToSetlist, maskRemovedSongs } from '../lib/setlists';
 import { SongPicker } from '../components/SongPicker';
 import { Loading } from '../components/Loading';
 import { EmptyState } from '../components/EmptyState';
@@ -30,9 +34,14 @@ interface SetlistEditViewProps {
   navigate: Navigate;
 }
 
+function setlistMetadata({ name, visibility, event_date }: { name: string; visibility: boolean; event_date: string }) {
+  return { name: name.trim(), visibility: visibility ? VISIBILITY.PUBLIC : VISIBILITY.PRIVATE, event_date };
+}
+
 export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   const { getSetlistForViewer } = useLibraryRead();
   const { readOnly } = useOffline();
+  const { removedSongs } = useSetlistEvictions(setlistId);
   const isWriteLocked = useWriteLock();
   const { user } = useAuth();
   const { t } = useI18n();
@@ -45,6 +54,13 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   const [pickerOpen, setPickerOpen] = useState(false);
   const metadata = useForm({ initialValues: { name: '', visibility: false, event_date: '' } });
   const { setValues: setMetadata } = metadata;
+  const active = useActiveRef();
+  const saves = useRef<Promise<ReturnType<typeof setlistMetadata> | null>>(Promise.resolve(null));
+  const [pendingSaves, setPendingSaves] = useState(0);
+  const dirty = !!setlist && (metadata.values.name !== setlist.name ||
+    (!isLocal && (metadata.values.visibility !== (setlist.visibility === VISIBILITY.PUBLIC) ||
+      metadata.values.event_date !== (setlist.event_date || ''))));
+  useDraftReloadGuard(dirty || pendingSaves > 0);
 
   const load = useCallback(async () => {
     if (isLocal) {
@@ -57,18 +73,20 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
 
     try {
       const sl = await getSetlistForViewer(Number(setlistId), { fresh: true });
+      if (!active.current) return;
       setMetadata({ name: sl.name, visibility: sl.visibility === VISIBILITY.PUBLIC, event_date: sl.event_date || '' });
       setSetlist(sl);
     } catch (e) {
+      if (!active.current) return;
       notifyError(e);
       navigate(user ? 'setlists' : 'public-setlists', {}, { leave: true });
     }
-  }, [getSetlistForViewer, navigate, setlistId, user, isLocal, getOne, setMetadata]);
+  }, [getSetlistForViewer, navigate, setlistId, user, isLocal, getOne, setMetadata, active]);
 
   useEffect(() => { load(); }, [load]);
 
   const {
-    items: reorderedEntries,
+    items: orderedEntries,
     dragProps,
     handleProps,
     draggedIdx,
@@ -85,16 +103,27 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
       }
     }
   );
+  const reorderedEntries = maskRemovedSongs(orderedEntries, removedSongs);
 
   const saveMeta = async (values = metadata.values) => {
     if (isWriteLocked() || !setlist) return;
-    const name = values.name.trim();
+    const meta = setlistMetadata(values);
+    const { name } = meta;
     if (!name || (isLocal && name.length > MAX_SETLIST_NAME_LENGTH)) return;
-    const meta = { name, visibility: values.visibility ? VISIBILITY.PUBLIC : VISIBILITY.PRIVATE, event_date: values.event_date };
-    try {
-      await store.saveMeta(id, meta);
-      setSetlist((prev) => prev && (isLocal ? { ...prev, name } : { ...prev, ...meta }));
-    } catch (e) { notifyError(e); }
+    // Blur, date and visibility saves must reach the server in the order the user made them.
+    setPendingSaves(count => count + 1);
+    const previous = saves.current;
+    saves.current = withReloadHeld(async () => {
+      await previous;
+      try {
+        await store.saveMeta(id, meta);
+        setSetlist(prev => prev?.id === setlist.id ? { ...prev, ...(isLocal ? { name } : meta) } : prev);
+        if (name !== values.name && metadata.getValues().name === values.name) metadata.setFieldValue('name', name);
+        return meta;
+      } catch (e) { notifyError(e); return null; }
+      finally { setPendingSaves(count => count - 1); }
+    });
+    await saves.current;
   };
 
   const deleteSetlist = () => {
@@ -136,14 +165,30 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
     } catch (e) { notifyError(e); }
   };
 
-  const play = (idx: number) => {
-    if (isLocal && !getOne(String(setlistId))?.entries.length) return;
-    navigate('setlist-play', setlistPlayParams(setlistId, idx));
+  const leaveWithMetadata = (leave: (sl: Setlist) => void) => {
+    if (!setlist) return;
+    if (!dirty && !pendingSaves) { leave(setlist); return; }
+    const saving = saves.current;
+    void withReloadHeld(async () => {
+      const saved = await saving;
+      if (active.current && saving === saves.current && saved && shallowEqual(saved, setlistMetadata(metadata.getValues()))) {
+        leave({ ...setlist, ...saved });
+      }
+    });
   };
 
-  const editSong = (idx: number) => {
+  const play = (idx: number) => leaveWithMetadata(sl => {
+    if (isLocal) {
+      if (getOne(String(setlistId))?.entries.length) navigate('setlist-play', setlistPlayParams(setlistId, idx));
+    } else if (reorderedEntries[idx]) {
+      navigate('setlist-play', setlistPlayParams(setlistId, idx, reorderedEntries[idx].entry_id),
+        { playback: { ...sl, entries: reorderedEntries } });
+    }
+  });
+
+  const editSong = (idx: number) => leaveWithMetadata(() => {
     navigate('song-edit', songEditFromSetlist(reorderedEntries[idx].song_id, 'setlist-edit', setlistId));
-  };
+  });
 
   const copyShareLink = () => {
     const url = window.location.origin + window.location.pathname + setlistHash(setlistId);

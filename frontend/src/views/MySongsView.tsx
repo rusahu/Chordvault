@@ -29,7 +29,7 @@ export function MySongsView({ navigate }: MySongsViewProps) {
   const [query, setQuery, saveQuery] = useSessionField(searchKey('mysongs', 'query'));
   const fetchOwnSongs = useCallback((filters: LibraryQuery) => querySongs({ ...filters, q: filters.q?.trim(), own: true }), [querySongs]);
   const { items: songs, page, totalPages, loaded, loadError, search, clear, goToPage } = usePaginatedSearch({
-    reloadKey: offlineState?.revision,
+    reloadKey: `${offlineState?.revision ?? ''}/${offlineState?.localRevision ?? 0}`,
     pageKey: searchKey('mysongs', 'page'), listKey: 'songs', fetchPage: fetchOwnSongs,
     filters: { q: query }, setQuery,
     persist: ({ q = '' }) => saveQuery(q),

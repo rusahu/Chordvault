@@ -2,6 +2,7 @@ import 'fake-indexeddb/auto';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { OfflineProvider, useOffline, useOfflineActivity } from './OfflineContext';
 import { offlineLibrary } from '../lib/offlineLibrary';
+import { ApiError } from '../lib/api';
 import { downloadOfflineLibrary } from '../lib/offlineDownload';
 
 const { user, auth, logout } = vi.hoisted(() => {
@@ -14,14 +15,14 @@ function View({ playing }: { playing: boolean }) {
   useOfflineActivity(playing);
   const offline = useOffline();
   return <><span>{offline.readOnly ? 'read only' : 'online'}</span><button onClick={() => void offline.refresh(true)}>Refresh</button>
-    <button onClick={offline.markLibraryChanged}>Changed</button><span>{offline.saveWaiting() ? 'save waiting' : 'saved'}</span></>;
+    <button onClick={() => void offline.markLibraryChanged({ kind: 'songs' })}>Changed</button><span>{offline.state?.pending?.length ? 'save waiting' : 'saved'}</span></>;
 }
 beforeEach(async () => {
   vi.clearAllMocks();
   localStorage.setItem('cv_user', JSON.stringify(user));
   await offlineLibrary.db.open();
   await offlineLibrary.enable(user.id);
-  vi.mocked(downloadOfflineLibrary).mockImplementation(async () => { await offlineLibrary.db.state.update('current', { checkedAt: Date.now() }); return true; });
+  vi.mocked(downloadOfflineLibrary).mockImplementation(freshCheck);
 });
 afterEach(async () => { await offlineLibrary.db.delete(); localStorage.clear(); vi.restoreAllMocks(); auth.user = user; });
 it('defers automatic downloads throughout playback, then checks after leaving', async () => {
@@ -51,7 +52,7 @@ async function installDownload() {
   const ticket = await offlineLibrary.beginRefresh(user.id);
   await offlineLibrary.replaceDownload(ticket!, { schemaVersion: 1, accountId: user.id, songs: [], catalog: [], setlists: [] }, '"r1"');
 }
-const freshCheck = async () => { await offlineLibrary.db.state.update('current', { checkedAt: Date.now() }); return true; };
+async function freshCheck() { await offlineLibrary.db.state.update('current', { checkedAt: Date.now(), pending: [] }); return true; }
 
 it('checks the download on start even when it was checked moments ago', async () => {
   await offlineLibrary.db.state.update('current', { checkedAt: Date.now() });
@@ -63,13 +64,14 @@ it('syncs after a change once the editor lets go', async () => {
   await waitFor(() => expect(downloadOfflineLibrary).toHaveBeenCalledOnce());
   view.rerender(<OfflineProvider><View playing /></OfflineProvider>);
   await act(async () => { screen.getByText('Changed').click(); });
+  await screen.findByText('save waiting');
   view.rerender(<OfflineProvider><View playing /></OfflineProvider>);
   expect(downloadOfflineLibrary).toHaveBeenCalledOnce();
   expect(screen.getByText('save waiting')).toBeInTheDocument();
   view.rerender(<OfflineProvider><View playing={false} /></OfflineProvider>);
   await waitFor(() => expect(downloadOfflineLibrary).toHaveBeenCalledTimes(2));
   view.rerender(<OfflineProvider><View playing={false} /></OfflineProvider>);
-  expect(screen.getByText('saved')).toBeInTheDocument();
+  expect(await screen.findByText('saved')).toBeInTheDocument();
 });
 it('syncs again when a change lands during a sync', async () => {
   let finishFirst!: (value: boolean) => void;
@@ -80,13 +82,14 @@ it('syncs again when a change lands during a sync', async () => {
   const view = render(<OfflineProvider><View playing={false} /></OfflineProvider>);
   await waitFor(() => expect(downloadOfflineLibrary).toHaveBeenCalledOnce());
   await act(async () => { screen.getByText('Changed').click(); });
+  await screen.findByText('save waiting');
   await act(async () => finishFirst(true));
   await waitFor(() => expect(downloadOfflineLibrary).toHaveBeenCalledTimes(2));
   view.rerender(<OfflineProvider><View playing={false} /></OfflineProvider>);
   expect(screen.getByText('save waiting')).toBeInTheDocument();
-  await act(async () => finishSecond(true));
+  await act(async () => { await freshCheck(); finishSecond(true); });
   view.rerender(<OfflineProvider><View playing={false} /></OfflineProvider>);
-  expect(screen.getByText('saved')).toBeInTheDocument();
+  expect(await screen.findByText('saved')).toBeInTheDocument();
 });
 it('shows viewing only when a sync cannot reach the server', async () => {
   await installDownload();
@@ -106,15 +109,17 @@ it('forgets a waiting save and viewing only when the account changes', async () 
   const view = render(<OfflineProvider><View playing={false} /></OfflineProvider>);
   await screen.findByText('read only');
   await act(async () => { screen.getByText('Changed').click(); });
+  await screen.findByText('save waiting');
   auth.user = { ...user, id: 8 };
   localStorage.setItem('cv_user', JSON.stringify(auth.user));
   view.rerender(<OfflineProvider><View playing={false} /></OfflineProvider>);
   expect(await screen.findByText('online')).toBeInTheDocument();
-  expect(screen.getByText('saved')).toBeInTheDocument();
+  expect(await screen.findByText('saved')).toBeInTheDocument();
 });
 it('keeps a waiting save when the same account gets a new token', async () => {
   const view = render(<OfflineProvider><View playing /></OfflineProvider>);
   await act(async () => { screen.getByText('Changed').click(); });
+  await screen.findByText('save waiting');
   auth.user = { ...user, token: 'renewed' };
   view.rerender(<OfflineProvider><View playing /></OfflineProvider>);
   await act(async () => {});
@@ -137,4 +142,33 @@ it('stays editable when the download is missing rows', async () => {
   await waitFor(() => expect(downloadOfflineLibrary).toHaveBeenCalled());
   await act(async () => {});
   expect(screen.getByText('online')).toBeInTheDocument();
+});
+
+
+it.each([
+  new ApiError('Account is disabled', 403, 'ACCOUNT_DISABLED'),
+  new ApiError('Session expired', 401),
+])('signs out the current session after a background rejection: %s', async error => {
+  vi.mocked(downloadOfflineLibrary).mockRejectedValue(error);
+  render(<OfflineProvider><View playing={false} /></OfflineProvider>);
+  await waitFor(() => expect(logout).toHaveBeenCalledOnce());
+});
+
+it('keeps a renewed same-account session on an older download rejection', async () => {
+  let reject!: (reason: unknown) => void;
+  vi.mocked(downloadOfflineLibrary).mockImplementation(() => new Promise((_resolve, no) => { reject = no; }));
+  render(<OfflineProvider><View playing={false} /></OfflineProvider>);
+  await waitFor(() => expect(downloadOfflineLibrary).toHaveBeenCalledOnce());
+  localStorage.setItem('cv_user', JSON.stringify({ ...user, token: 'renewed' }));
+  await act(async () => reject(new ApiError('Account is disabled', 403, 'ACCOUNT_DISABLED')));
+  expect(logout).not.toHaveBeenCalled();
+});
+
+it('does not start a new download with a token another tab has replaced', async () => {
+  await installDownload();
+  localStorage.setItem('cv_user', JSON.stringify({ ...user, token: 'renewed' }));
+  render(<OfflineProvider><View playing={false} /></OfflineProvider>);
+  await act(async () => { screen.getByText('Refresh').click(); window.dispatchEvent(new Event('focus')); });
+  await waitFor(() => expect(screen.getByText('online')).toBeInTheDocument());
+  expect(downloadOfflineLibrary).not.toHaveBeenCalled();
 });

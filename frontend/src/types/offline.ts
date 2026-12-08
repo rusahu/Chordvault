@@ -18,6 +18,13 @@ export interface OfflineState {
   enabled: boolean;
   epoch: string;
   requestSerial: number;
+  localRevision?: number;
+  pending?: string[];
+  itemChanges?: Record<string, number>;
+  fullRefresh?: boolean;
+  removedSongs?: number[];
+  removedSetlists?: number[];
+  publicSetlistDenials?: Record<string, { revision: number; denied: boolean }>;
   revision: string | null;
   contractVersion: number | null;
   downloadedAt: number | null;

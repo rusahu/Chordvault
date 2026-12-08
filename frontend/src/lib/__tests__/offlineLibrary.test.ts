@@ -202,3 +202,110 @@ it('ranks a pinyin hit above short words that only appear inside newer lyrics', 
   await save(data);
   expect((await library.querySongs(1, { q: 'xi le' })).songs.map(s => s.id)).toEqual([3, 4]);
 });
+
+it('keeps unrelated charts across a setlist deletion and rejects a snapshot already in flight', async () => {
+  await save();
+  const older = await library.beginRefresh(1);
+  await library.change(1, { kind: 'setlist', id: 1, remove: true });
+  expect(await library.replaceDownload(older!, snapshot(), 'old')).toBe(false);
+  expect((await library.getSong(1, 3)).title).toBe('喜樂');
+  await expect(library.getSetlist(1, 1)).rejects.toThrow();
+  expect((await library.status())?.revision).toBe('A');
+  const ticket = (await library.beginRefresh(1))!;
+  expect(await library.markChecked(ticket, 'A')).toBe(false);
+});
+
+it('tracks a renamed setlist across tabs without blocking unrelated songs', async () => {
+  await save();
+  const second = createOfflineLibrary(library.db.name);
+  try {
+    await second.change(1, { kind: 'setlist', id: 1 });
+    await expect(library.getSetlist(1, 1)).rejects.toThrow('latest changes');
+    expect((await library.querySetlists(1, {}, true)).setlists).toHaveLength(1);
+    expect((await library.getSong(1, 2)).content).toBe('[C]Sing');
+  } finally { second.db.close(); }
+});
+
+it('removes a denied chart from every downloaded occurrence and preserves the other entries', async () => {
+  const data = snapshot();
+  const entry = (id: number, songId: number) => ({
+    entry_id: id, song_id: songId, title: 'Practice', artist: 'me', content: '[C]music',
+    content_override: '[D]practice', target_key: 'D', nashville: 0, bpm: 100, youtube_url: null, language: 'en',
+  });
+  data.setlists[0].entries = [entry(11, 1), entry(12, 2), entry(13, 1)];
+  await save(data);
+  const before = (await library.state())!;
+  await library.change(1, { kind: 'song', id: 1, remove: true }, before);
+  const rows = (await library.getSetlist(1, 1)).entries;
+  expect(rows[0]).toMatchObject({ title: '[Private Song]', content: '', content_override: null, target_key: null });
+  expect(rows[2]).toEqual({ ...rows[0], entry_id: 13 });
+  expect(rows[1]).toEqual(data.setlists[0].entries[1]);
+  expect(await library.db.catalog.get(1)).toBeUndefined();
+  expect((await library.status())?.songCount).toBe(2);
+  expect(await library.change(1, { kind: 'song', id: 2, remove: true }, before)).toBe(true);
+  expect(await library.db.songs.get(2)).toBeUndefined();
+});
+
+it('drops a late 304 from another tab after a write and clears pending records on the next valid response', async () => {
+  await save();
+  const stale = (await library.beginRefresh(1))!;
+  await library.change(1, { kind: 'setlist', id: 1 });
+  expect(await library.markChecked(stale, 'A')).toBe(false);
+  await expect(library.getSetlist(1, 1)).rejects.toThrow('latest changes');
+  const next = (await library.beginRefresh(1))!;
+  expect(await library.markChecked(next, 'A')).toBe(true);
+  expect((await library.getSetlist(1, 1)).name).toBe('Worship');
+});
+
+
+it('withdraws previously visible charts and setlists when a refresh first observes the removal', async () => {
+  const original = snapshot();
+  const embedded = { entry_id: 1, song_id: 77, title: 'Private arrangement', language: 'en', youtube_url: null, bpm: null, content: '[C]Sensitive', artist: '', target_key: null, nashville: 0, content_override: null };
+  original.setlists[0].entries = [embedded];
+  await save(original);
+  const updated = snapshot();
+  updated.songs = updated.songs.slice(1);
+  updated.catalog = updated.catalog.slice(1);
+  updated.setlists = [];
+  await save(updated, 'B');
+  const state = await library.state();
+  expect(state?.removedSongs).toEqual(expect.arrayContaining([1, 77]));
+  expect(state?.removedSetlists).toEqual([1]);
+  await save(original, 'C');
+  expect((await library.state())?.removedSongs).toEqual([]);
+  expect((await library.state())?.removedSetlists).toEqual([]);
+});
+
+it('publishes each new refusal of a reauthorized shared setlist and keeps its owned copy evicted', async () => {
+  await save();
+  const owner = { kind: 'setlist', id: 1, remove: true } as const;
+  const shared = { ...owner, publicDenied: true };
+  expect(await library.change(1, owner, await library.state())).toBe(true);
+  expect(await library.change(1, shared, await library.state())).toBe(true);
+  const first = (await library.state())!;
+  expect(first.publicSetlistDenials?.[1].denied).toBe(true);
+  expect(await library.change(1, shared, first)).toBe(false);
+  await library.acknowledgeAccess(1, shared, first, () => true);
+  const authorized = (await library.state())!;
+  expect(authorized.removedSetlists).toContain(1);
+  expect(authorized.publicSetlistDenials?.[1]).toEqual({ ...first.publicSetlistDenials![1], denied: false });
+  expect(await library.change(1, shared, first)).toBe(false);
+  expect(await library.change(1, shared, authorized)).toBe(true);
+  await library.acknowledgeAccess(1, shared, first, () => true);
+  const last = (await library.state())!.publicSetlistDenials![1];
+  expect(last.denied).toBe(true);
+  expect(last.revision).toBeGreaterThan(first.publicSetlistDenials![1].revision);
+});
+
+it('reauthorizes the exact online song only in the same session and rejects older denials', async () => {
+  await save();
+  const song = { kind: 'song', id: 8, remove: true } as const;
+  expect(await library.change(1, song, await library.state())).toBe(true);
+  const held = (await library.state())!;
+  await library.acknowledgeAccess(1, song, held, () => false);
+  expect((await library.state())?.removedSongs).toContain(8);
+  await library.acknowledgeAccess(1, song, held, () => true);
+  expect((await library.state())?.removedSongs).not.toContain(8);
+  expect(await library.change(1, song, held)).toBe(false);
+  expect(await library.change(1, song, await library.state())).toBe(true);
+});

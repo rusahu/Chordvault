@@ -37,7 +37,43 @@ it('ignores a late rejection from before the user re-enabled downloads', async (
   await library.enable(1);
   const epoch = (await library.state())!.epoch;
   respond(new Response('{}', { status: 403 }));
-  await expect(pending).rejects.toThrow();
+  await expect(pending).resolves.toBe(false);
   expect((await library.state())?.enabled).toBe(true);
   expect((await library.state())?.epoch).toBe(epoch);
+});
+
+
+it('preserves the disabled-account error code and clears the current download', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ error: 'Account is disabled', code: 'ACCOUNT_DISABLED' }, { status: 403 })));
+  await expect(downloadOfflineLibrary(user, library)).rejects.toMatchObject({ status: 403, code: 'ACCOUNT_DISABLED', message: 'Account is disabled' });
+  expect((await library.state())?.enabled).toBe(false);
+});
+
+it('keeps the renewed session when another tab signs in while the rejection body is being read', async () => {
+  const response = new Response(null, { status: 401 });
+  let current = true;
+  vi.spyOn(response, 'json').mockImplementation(async () => { current = false; return { error: 'Expired' }; });
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+  await expect(downloadOfflineLibrary(user, library, undefined, () => current)).resolves.toBe(false);
+  expect((await library.state())?.enabled).toBe(true);
+});
+
+
+it('checks the session inside the purge transaction when storage was busy', async () => {
+  const response = Response.json({ error: 'Expired' }, { status: 401 });
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response));
+  let current = true;
+  const disable = library.disable;
+  vi.spyOn(library, 'disable').mockImplementation((...args) => {
+    current = false;
+    return disable(...args);
+  });
+  await expect(downloadOfflineLibrary(user, library, undefined, () => current)).resolves.toBe(false);
+  expect((await library.state())?.enabled).toBe(true);
+});
+
+it('preserves a confirmed session rejection if the download purge fails', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ error: 'Account is disabled', code: 'ACCOUNT_DISABLED' }, { status: 403 })));
+  vi.spyOn(library, 'disable').mockRejectedValue(new Error('Storage unavailable'));
+  await expect(downloadOfflineLibrary(user, library)).rejects.toMatchObject({ status: 403, code: 'ACCOUNT_DISABLED' });
 });

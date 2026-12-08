@@ -11,7 +11,8 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import { showStatusNotification as toast } from '../lib/notifications';
 import { Loading } from '../components/Loading';
-import type { AdminStats, AdminUser, Correction } from '../types';
+import type { AdminStats, AdminUser } from '../types';
+import type { PendingCorrectionSummary } from '../types/PendingCorrectionSummary';
 import { languageName } from '../lib/languages';
 import { PageTitle } from '../components/PageTitle';
 import { AdminTags } from '../components/AdminTags';
@@ -33,7 +34,7 @@ export function AdminView({ navigate }: AdminViewProps) {
   const { t, tReplace } = useI18n();
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
-  const [corrections, setCorrections] = useState<Correction[]>([]);
+  const [corrections, setCorrections] = useState<PendingCorrectionSummary[]>([]);
   const { busy, run: runAction } = useBusyAction();
 
   const load = useCallback(async () => {
@@ -41,7 +42,7 @@ export function AdminView({ navigate }: AdminViewProps) {
       const [s, u, c] = await Promise.all([
         apiCall<AdminStats>('GET', '/api/admin/stats'),
         apiCall<AdminUser[]>('GET', '/api/admin/users'),
-        apiCall<Correction[]>('GET', '/api/admin/corrections'),
+        apiCall<PendingCorrectionSummary[]>('GET', '/api/admin/corrections'),
       ]);
       setStats(s); setUsers(u); setCorrections(c);
     } catch (e) { notifyError(e); navigate('my-songs', {}, { leave: true }); }
@@ -142,7 +143,7 @@ export function AdminView({ navigate }: AdminViewProps) {
                 title={c.title}
                 meta={<>by @{c.submitter} &middot; {formatDbDate(c.created_at)}</>}
                 onClick={() => navigate('song-view', { id: String(c.parent_id) })}
-                actions={<Badge color="yellow">pending</Badge>}
+                actions={<Badge color="yellow">{c.needs_target ? 'Select arrangement' : 'Pending'}</Badge>}
               />
             ))}
           </CardGrid>

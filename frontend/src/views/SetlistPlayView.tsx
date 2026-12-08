@@ -28,16 +28,19 @@ import { stepKey } from '../lib/keys';
 import { entryContent, entryStartKey } from '../lib/setlistKeys';
 import { songEditFromSetlist } from '../lib/songEditRoute';
 import { usePdfExport } from '../hooks/usePdfExport';
+import type { Setlist } from '../types';
 import type { Navigate } from '../lib/routes';
 
 interface SetlistPlayViewProps {
   setlistId: number | string;
   isLocal?: boolean;
   initialIndex?: number;
+  initialEntry?: string;
+  playback?: Setlist;
   navigate: Navigate;
 }
 
-export function SetlistPlayView({ setlistId, isLocal: _isLocal, initialIndex, navigate }: SetlistPlayViewProps) {
+export function SetlistPlayView({ setlistId, isLocal: _isLocal, initialIndex, initialEntry, playback, navigate }: SetlistPlayViewProps) {
   const { t } = useI18n();
 
   const { readOnly } = useOffline();
@@ -50,10 +53,10 @@ export function SetlistPlayView({ setlistId, isLocal: _isLocal, initialIndex, na
   const twoColState = useTwoCol();
   const layout = usePlaybackLayout();
 
-  const { loadError, setlist, entry, index, total, prev, next, exit, updateEntry, isModified, saveOnline, saveLocal } = useSetlistPlayer({
+  const { loadError, missingEntry, setlist, entry, index, total, prev, next, exit, updateEntry, isModified, saveOnline, saveLocal } = useSetlistPlayer({
     setlistId,
     isLocal: _isLocal,
-    initialIndex,
+    initialIndex, initialEntry, playback,
     navigate,
     onNavigate: () => {
       setEditing(false);
@@ -119,7 +122,7 @@ export function SetlistPlayView({ setlistId, isLocal: _isLocal, initialIndex, na
 
   // Inline editor
   const openEditor = useCallback(() => {
-    if (readOnly || !entry || setlist?.isLocal) return;
+    if (readOnly || !entry || entry.is_private_placeholder || setlist?.isLocal) return;
     setEditing(true);
   }, [entry, setlist, readOnly]);
 
@@ -164,7 +167,10 @@ export function SetlistPlayView({ setlistId, isLocal: _isLocal, initialIndex, na
   };
 
   if (loadError) return <Alert title="Setlist unavailable" color="red">{loadError}<Button mt="sm" display="block" onClick={() => navigate('setlists')}>Back to setlists</Button></Alert>;
-  if (!setlist) return <Loading />;
+  if (missingEntry) return <Alert title="Entry unavailable">This entry is unavailable in this setlist.
+    <Button mt="sm" display="block" onClick={exit}>Back to setlist</Button>
+  </Alert>;
+  if (!setlist || (index === -1 && !entry)) return <Loading />;
   if (!entry) return <EmptyState text={t('setlist.noSongsYet')} />;
 
   const resetEntryLayout = () => { if (entry) updateEntry({ _font: null, _twoCol: null }); };
@@ -205,7 +211,7 @@ export function SetlistPlayView({ setlistId, isLocal: _isLocal, initialIndex, na
     canReset,
   };
   const editSong = user && !readOnly && !entry.is_private_placeholder
-    ? () => navigate('song-edit', songEditFromSetlist(entry.song_id, 'setlist-play', setlistId, index))
+    ? () => navigate('song-edit', songEditFromSetlist(entry.song_id, 'setlist-play', setlistId, index, setlist.isLocal ? undefined : entry.entry_id))
     : undefined;
   const nav: PlaybackNav = { onPrev: prev, onNext: next, hasPrev: index > 0, hasNext: index < total - 1 };
   const more = (
@@ -221,7 +227,7 @@ export function SetlistPlayView({ setlistId, isLocal: _isLocal, initialIndex, na
         bpm={entry.bpm} youtubeUrl={hideYt ? null : entry.youtube_url} onEdit={editSong} />
 
 
-      {editing ? (
+      {editing && !entry.is_private_placeholder ? (
         <SetlistEntryEditor setlistId={setlist.id} entry={entry}
           onSaved={(saved) => { updateEntry({ content_override: saved }); setEditing(false); }}
           onCancel={() => setEditing(false)} />

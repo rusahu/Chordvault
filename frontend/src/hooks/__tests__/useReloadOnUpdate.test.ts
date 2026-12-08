@@ -1,5 +1,5 @@
-import { renderHook } from '@testing-library/react';
-import { useReloadOnUpdate } from '../useReloadOnUpdate';
+import { act, renderHook } from '@testing-library/react';
+import { useDraftReloadGuard, useReloadOnUpdate, withReloadHeld } from '../useReloadOnUpdate';
 
 function stubServiceWorker(controller: object | null, active: object | null = controller) {
   const sw = Object.assign(new EventTarget(), { controller, getRegistration: () => Promise.resolve(active ? { active } : undefined) });
@@ -43,6 +43,34 @@ describe('useReloadOnUpdate', () => {
     sw.dispatchEvent(new Event('controllerchange'));
     expect(reload).not.toHaveBeenCalled();
     sw.dispatchEvent(new Event('controllerchange'));
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps drafts through repeated updates and reloads once after the last draft closes', async () => {
+    const sw = stubServiceWorker({});
+    await mount();
+    const draft = renderHook(({ dirty }) => useDraftReloadGuard(dirty), { initialProps: { dirty: true } });
+    const other = renderHook(() => useDraftReloadGuard(true));
+    sw.dispatchEvent(new Event('controllerchange'));
+    sw.dispatchEvent(new Event('controllerchange'));
+    expect(reload).not.toHaveBeenCalled();
+    draft.rerender({ dirty: false });
+    await act(async () => {});
+    expect(reload).not.toHaveBeenCalled();
+    other.unmount();
+    await act(async () => {});
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('finishes a save even when its editor unmounts before the request settles', async () => {
+    const sw = stubServiceWorker({});
+    await mount();
+    await act(async () => {
+      await withReloadHeld(async () => {
+        sw.dispatchEvent(new Event('controllerchange'));
+        expect(reload).not.toHaveBeenCalled();
+      });
+    });
     expect(reload).toHaveBeenCalledTimes(1);
   });
 

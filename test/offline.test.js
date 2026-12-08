@@ -1,10 +1,16 @@
-process.env.DB_PATH = ':memory:';
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const Database = require('better-sqlite3');
+const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'offline-library-'));
+process.env.DB_PATH = path.join(directory, 'songs.db');
 process.env.JWT_SECRET = 'offline-test-only';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const { db } = require('../lib/db');
+const Offline = require('../lib/models/offline');
 const { createOfflineRouter } = require('../routes/offline');
 
 const addUser = (name, role = 'user') => Number(db.prepare('INSERT INTO users (username, password_hash, role) VALUES (?, ?, ?)').run(name, 'secret-hash', role).lastInsertRowid);
@@ -23,11 +29,16 @@ db.prepare('INSERT INTO setlists (user_id, name) VALUES (?, ?)').run(other, 'Not
 const addEntry = db.prepare('INSERT INTO setlist_songs (setlist_id, song_id, position, target_key, content_override) VALUES (?, ?, ?, ?, ?)');
 addEntry.run(setlist, publicSong, 2, 'D', '[D]Override');
 addEntry.run(setlist, denied, 1, 'F', 'Private override');
+const buildSnapshot = test.mock.fn(Offline.snapshot);
 const app = express();
-app.use('/api', createOfflineRouter());
+app.use('/api', createOfflineRouter(buildSnapshot));
 const server = app.listen(0);
 server.unref();
-test.after(() => server.close());
+test.after(() => {
+  server.close();
+  db.close();
+  fs.rmSync(directory, { recursive: true });
+});
 function request(user = owner, headers = {}) {
   return fetch(`http://127.0.0.1:${server.address().port}/api/offline-library`, {
     headers: { ...(user ? { authorization: `Bearer ${jwt.sign({ id: user }, process.env.JWT_SECRET)}` } : {}), ...headers },
@@ -107,4 +118,43 @@ test('own setlists carry Traditional and Simplified name search forms', async ()
   } finally {
     db.prepare('UPDATE setlists SET name = ? WHERE id = ?').run('Offline worship', setlist);
   }
+});
+
+test('warm conditional requests skip snapshot builds until either connection writes', async () => {
+  buildSnapshot.mock.resetCalls();
+  const first = await request();
+  const headers = { 'if-none-match': first.headers.get('etag') };
+  assert.equal(buildSnapshot.mock.callCount(), 1);
+  for (let i = 0; i < 3; i++) {
+    const hit = await request(owner, headers);
+    assert.equal(hit.status, 304);
+    for (const key of ['cache-control', 'vary', 'etag']) assert.equal(hit.headers.get(key), first.headers.get(key));
+  }
+  assert.equal(buildSnapshot.mock.callCount(), 1);
+  const coldBuild = test.mock.fn(Offline.snapshot);
+  const restarted = Offline.createSnapshotReader(coldBuild);
+  const viewer = { id: owner, username: 'owner', role: 'user' };
+  assert.deepEqual(restarted(viewer, headers['if-none-match']), { etag: headers['if-none-match'], body: undefined });
+  assert.equal(coldBuild.mock.callCount(), 1);
+  assert.equal((await request(other, headers)).status, 200);
+  assert.equal(buildSnapshot.mock.callCount(), 2);
+  assert.equal((await request(owner, headers)).status, 304);
+  assert.equal(buildSnapshot.mock.callCount(), 2);
+  const writer = new Database(process.env.DB_PATH);
+  try {
+    writer.prepare('UPDATE setlists SET name = ? WHERE id = ?').run('Other connection', setlist);
+  } finally { writer.close(); }
+  const changed = await request(owner, headers);
+  assert.equal(changed.status, 200);
+  assert.equal((await changed.json()).setlists[0].name, 'Other connection');
+  assert.equal(buildSnapshot.mock.callCount(), 3);
+  headers['if-none-match'] = changed.headers.get('etag');
+  db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(owner);
+  const promoted = await request(owner, headers);
+  assert.equal(promoted.status, 200);
+  assert.equal((await promoted.json()).setlists[0].entries.find(e => e.song_id === denied).content_override, 'Private override');
+  assert.equal(buildSnapshot.mock.callCount(), 4);
+  db.prepare('UPDATE users SET disabled=1 WHERE id=?').run(owner);
+  assert.equal((await request(owner, { 'if-none-match': promoted.headers.get('etag') })).status, 403);
+  assert.equal(buildSnapshot.mock.callCount(), 4);
 });
