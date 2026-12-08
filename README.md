@@ -71,7 +71,7 @@ Offline access needs HTTPS (or localhost). The app and fonts take about 22 MB be
 - **Rich chord editor:** CodeMirror 6 with ChordPro syntax highlighting (chords, sections, and directives each colored distinctly) + live preview side-by-side on desktop, tabbed on mobile
 - **Advanced search:** find songs by title, artist, or **lyrics** using SQLite FTS5 (full-text search). Powered by a `trigram` tokenizer for excellent CJK (Chinese, Japanese, Korean) support. Search your own library on the "My Songs" page or browse public songs.
 - **Multi-format input:** paste ChordPro, chords-over-lyrics, or Ultimate Guitar. Auto-detected on save.
-- **OCR (image/PDF → chord sheet):** snap a photo, pick an image, or upload a PDF. Gemini Flash extracts the text, then you review the result and use conversational refinement to fix any mistakes before saving (e.g. "move the G chord to the next word", "verse 2 should be Am not Em"). Choose your preferred Gemini model in Settings or per-extraction in the OCR modal. Works with CJK languages (Chinese, Japanese, Korean) and other non-Latin scripts.
+- **OCR (image/PDF → chord sheet):** snap a photo, pick an image, or upload a PDF. Gemini 4 Hydrogen extracts the text by default, then you review the result and use conversational refinement to fix any mistakes before saving (e.g. "move the G chord to the next word", "verse 2 should be Am not Em"). Choose your preferred Gemini model in Settings or per-extraction in the OCR modal. Works with CJK languages (Chinese, Japanese, Korean) and other non-Latin scripts.
 - **Key picker:** tap the current key to see all 12 keys, tap any key to transpose instantly
 - **Number notation:** toggle to convert chords to numbers (1, 4, 5), independent of key
 - **Song versioning:** multiple arrangements per song, each optionally linked to a YouTube video
@@ -275,7 +275,7 @@ C                G
 When I find myself in times of trouble
 ```
 
-**Image or PDF (via OCR):** Use the "Import from image or PDF" button in the song editor to extract text from a photo or PDF of a chord sheet. After extraction, use the built-in chat to refine the result: describe what's wrong and Gemini will fix it. Requires a Gemini Flash API key (configured in Settings). Max file size: 18MB.
+**Image or PDF (via OCR):** Use the "Import from image or PDF" button in the song editor to extract text from a photo or PDF of a chord sheet. After extraction, use the built-in chat to refine the result: describe what's wrong and Gemini will fix it. Requires a Gemini API key (configured in Settings). Max file size: 18MB.
 
 A live format badge in the editor shows which format was detected. The editor itself is CodeMirror 6 with ChordPro syntax highlighting, and the right pane shows a live rendered preview that updates as you type.
 
@@ -372,7 +372,7 @@ A live format badge in the editor shows which format was detected. The editor it
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| POST | `/api/ocr/gemini` | Yes | Extract text from image/PDF via Gemini Flash |
+| POST | `/api/ocr/gemini` | Yes | Extract text from image/PDF via Gemini |
 | POST | `/api/ocr/gemini/refine` | Yes | Refine OCR result via multi-turn conversation |
 
 ### Settings

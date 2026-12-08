@@ -12,7 +12,7 @@
     "MAX_TAG_LENGTH": 30,
     "PASSWORD_MIN": 6
   },
-  "DEFAULT_GEMINI_MODEL": "gemini-3.8-flash",
+  "DEFAULT_GEMINI_MODEL": "gemini-4-hydrogen",
   "DEMO_ACCOUNT": { "username": "demo", "password": "demopass123" },
   "DEFAULT_TAGS": [
     "worship",

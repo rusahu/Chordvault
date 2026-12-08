@@ -50,5 +50,5 @@ test('loadGeminiCredentials picks the requested model, then the saved one, then 
   assert.equal(loadGeminiCredentials(account.id).model, DEFAULT_GEMINI_MODEL);
   User.updateGeminiModel(account.id, 'gemini-3.6-flash');
   assert.equal(loadGeminiCredentials(account.id, 'not-a-model').model, 'gemini-3.6-flash');
-  assert.equal(loadGeminiCredentials(account.id, 'gemini-3.7-flash').model, 'gemini-3.7-flash');
+  assert.equal(loadGeminiCredentials(account.id, 'gemini-4-hydrogen').model, 'gemini-4-hydrogen');
 });
