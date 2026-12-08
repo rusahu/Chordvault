@@ -2,7 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { GEMINI_MODELS, DEFAULT_GEMINI_MODEL, isValidGeminiModel, resolveGeminiModel } = require('../lib/constants');
 
-test('default model is one of the listed models', () => {
+test('Gemini 4 Hydrogen is the default and first option', () => {
+  assert.equal(DEFAULT_GEMINI_MODEL, 'gemini-4-hydrogen');
+  assert.equal(GEMINI_MODELS[0].id, DEFAULT_GEMINI_MODEL);
   assert.ok(isValidGeminiModel(DEFAULT_GEMINI_MODEL));
 });
 
@@ -26,21 +28,24 @@ test('resolves to the default when nothing is stored', () => {
 });
 
 test('a stored preference for a delisted model falls back to the default', () => {
-  assert.equal(resolveGeminiModel(undefined, 'gemini-3-flash-preview'), DEFAULT_GEMINI_MODEL);
-  assert.equal(resolveGeminiModel(undefined, 'gemini-2.5-flash-lite'), DEFAULT_GEMINI_MODEL);
+  for (const id of ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-3.1-flash-lite',
+    'gemini-3.1-flash-lite-preview', 'gemini-3.5-flash', 'gemini-3.7-flash', 'gemini-3-flash-preview']) {
+    assert.equal(isValidGeminiModel(id), false, id);
+    assert.equal(resolveGeminiModel(undefined, id), DEFAULT_GEMINI_MODEL, id);
+  }
 });
 
 test('a stored preference for a listed model is respected', () => {
-  assert.equal(resolveGeminiModel(undefined, 'gemini-2.5-flash'), 'gemini-2.5-flash');
+  assert.equal(resolveGeminiModel(undefined, 'gemini-3.8-flash'), 'gemini-3.8-flash');
 });
 
 test('request body takes precedence over the stored preference', () => {
-  assert.equal(resolveGeminiModel('gemini-3.8-flash', 'gemini-2.5-flash'), 'gemini-3.8-flash');
-  assert.equal(resolveGeminiModel('gemini-3.7-flash', 'gemini-3.6-flash'), 'gemini-3.7-flash');
+  assert.equal(resolveGeminiModel('gemini-4-hydrogen', 'gemini-3.8-flash'), 'gemini-4-hydrogen');
+  assert.equal(resolveGeminiModel('gemini-3.5-flash-lite', 'gemini-3.6-flash'), 'gemini-3.5-flash-lite');
 });
 
 test('an invalid request body falls back to a valid stored preference', () => {
-  assert.equal(resolveGeminiModel('bogus', 'gemini-2.5-flash'), 'gemini-2.5-flash');
+  assert.equal(resolveGeminiModel('bogus', 'gemini-3.8-flash'), 'gemini-3.8-flash');
 });
 
 test('when every candidate is invalid the default wins', () => {

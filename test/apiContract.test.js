@@ -258,7 +258,7 @@ test('API responses match the recorded contract', async t => {
   await call('alice', '/api/settings/languages', { method: 'PUT', body: { languages: ['en', 'zh'] } });
   await call('alice', '/api/settings/languages', { method: 'PUT', body: { languages: ['qq'] } });
   await call('alice', '/api/settings/languages');
-  await call('alice', '/api/settings/ocr-model', { method: 'PUT', body: { model: 'nope' } });
+  await call('alice', '/api/settings/ocr-model', { method: 'PUT', body: { model: 'gemini-3.8-flash' } });
   await call('alice', '/api/settings/ocr-model', { method: 'PUT', body: { model: 'gemini-2.5-flash' } });
   await call('alice', '/api/settings/ocr-prompt', { method: 'PUT', body: { prompt: '  Read it  ' } });
   await call('alice', '/api/settings/ocr-prompt');
