@@ -36,7 +36,7 @@
 ## Local Development
 
 ### Prerequisites
-- Node.js >= 24 (Docker and CI use Node.js 24)
+- Node.js >= 26 (Docker and CI use Node.js 26)
 - npm
 
 ### Setup
@@ -130,7 +130,7 @@ Offline content is an explicitly downloaded local copy. Server permission change
 
 ### Shared code
 - `shared/` contains runtime-neutral music keys, language data and public limits.
-- Node 24 loads the synchronous `.mjs` helpers from CommonJS; Vite bundles them for the browser. Keep shared modules free of server/browser globals and top-level await.
+- Node loads the synchronous `.mjs` helpers from CommonJS; Vite bundles them for the browser. Keep shared modules free of server/browser globals and top-level await.
 - Frontend and backend adapters retain their own responsibilities, including backend-only German key acceptance and browser transposition.
 - Docker copies shared sources into both the frontend build stage and final server image. Verify development imports as well as production builds when changing them.
 
