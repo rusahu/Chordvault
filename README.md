@@ -6,7 +6,7 @@
 
 <p align="center">A self-hosted chord sheet web app for musicians.</p> Store, transpose, and perform your chord sheets from any device on your local network.
 
-![Node.js](https://img.shields.io/badge/Node.js-24-green) ![SQLite](https://img.shields.io/badge/Database-SQLite-blue) ![Docker](https://img.shields.io/badge/Docker-Ready-blue) ![License](https://img.shields.io/badge/License-AGPL--3.0-blue)
+![Node.js](https://img.shields.io/badge/Node.js-26-green) ![SQLite](https://img.shields.io/badge/Database-SQLite-blue) ![Docker](https://img.shields.io/badge/Docker-Ready-blue) ![License](https://img.shields.io/badge/License-AGPL--3.0-blue)
 
 **[Try the live demo](https://demochordvault.rudysam.com)**: log in as `demo` / `demopass123` (resets every 6 hours)
 
@@ -155,7 +155,7 @@ docker compose up -d
 
 ### Build from source
 
-Requires Node.js 24 or newer. The Docker image and CI use Node.js 24.
+Requires Node.js 26 or newer. The Docker image and CI use Node.js 26.
 
 ```bash
 git clone https://github.com/rusahu/chordvault.git
