@@ -6,7 +6,7 @@ import { privateSetlistEntry } from './setlists';
 import { splitTags } from './tagName';
 import { STATUS, VISIBILITY } from './constants';
 import { pageMeta, pageOffset } from '../../../shared/paging.mjs';
-import { normalizeSearchText, pinyinKey } from '../../../shared/search.mjs';
+import { normalizeSearchText, songQuery, SEARCH_SCORE } from '../../../shared/search.mjs';
 
 type Database = Dexie & {
   songs: Table<OfflineSong, number>;
@@ -265,8 +265,7 @@ export function createOfflineLibrary(name = 'chordvault-offline') {
   });
   const getSetlist = (accountId: number, id: number) => read(accountId, `setlist/${id}`, () => need(db.setlists, id));
   const querySongs = (accountId: number, query: LibraryQuery, allowStale = false) => read(accountId, allowStale ? null : 'songs', async () => {
-    const terms = (query.q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const pinyin = pinyinKey(query.q || '');
+    const { terms, pinyin } = songQuery(query.q || '');
     const tags = query.tags ?? [];
     const groups = new Map<number, { row: CatalogSong; score: number; familyUpdated: string }>();
     const counts = new Map<number, number>();
@@ -277,9 +276,10 @@ export function createOfflineLibrary(name = 'chordvault-offline') {
       if (tags.length && !splitTags(row.tags).some(tag => tags.includes(tag))) return;
       const fieldMatch = (forms: string[]) => terms.every(term => forms.some(form => form.includes(term)));
       const { title, artist, lyrics } = row.search;
-      if (terms.length && !fieldMatch([...title, ...artist, ...lyrics]) && !row.search.pinyin.includes(pinyin)) return;
-      // Same ranking as the server: title > artist > pinyin > lyrics only.
-      const score = terms.length ? (fieldMatch(title) ? 3 : fieldMatch(artist) ? 2 : row.search.pinyin.includes(pinyin) ? 1 : 0) : 0;
+      const romanized = terms.length > 0 && row.search.pinyin.includes(pinyin);
+      if (terms.length && !romanized && !fieldMatch([...title, ...artist, ...lyrics])) return;
+      const score = !terms.length ? 0 : fieldMatch(title) ? SEARCH_SCORE.title : fieldMatch(artist) ? SEARCH_SCORE.artist
+        : romanized ? SEARCH_SCORE.pinyin : SEARCH_SCORE.lyrics;
       const previous = groups.get(row.familyId);
       const familyUpdated = previous && previous.familyUpdated > row.updated_at ? previous.familyUpdated : row.updated_at;
       if (!previous || score > previous.score || (score === previous.score &&
@@ -298,7 +298,7 @@ export function createOfflineLibrary(name = 'chordvault-offline') {
   const querySetlists = (accountId: number, query: LibraryQuery, allowStale = false) => read(accountId, allowStale ? null : 'setlists', async () => {
     const q = normalizeSearchText(query.q || '');
     const day = (s: Setlist) => s.event_date || (s.created_at || '').slice(0, 10);
-    const rows = (await db.setlists.toArray()).filter(s => (!q || (s.search ?? [s.name.toLowerCase()]).some(form => form.includes(q))) &&
+    const rows = (await db.setlists.toArray()).filter(s => (!q || (s.search ?? [normalizeSearchText(s.name)]).some(form => form.includes(q))) &&
       (!query.dateFrom || day(s) >= query.dateFrom) && (!query.dateTo || (!!day(s) && day(s) <= query.dateTo)))
       .sort((a, b) => (b.event_date || '').localeCompare(a.event_date || '') || (b.updated_at || '').localeCompare(a.updated_at || '') || Number(a.id) - Number(b.id));
     const { meta, rows: shown } = page(rows, query);
