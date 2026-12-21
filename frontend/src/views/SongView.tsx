@@ -14,12 +14,11 @@ import { useChordRenderer } from '../hooks/useChordRenderer';
 import { useFontScale } from '../hooks/useFontScale';
 import { useTwoCol } from '../hooks/useTwoCol';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
-import { ChordSheet } from '../components/ChordSheet';
+import { ChordSheet, fitChordSheet } from '../components/ChordSheet';
 import { Toolbar } from '../components/Toolbar';
 import { Loading } from '../components/Loading';
 import { AddToSetlistModal } from '../components/AddToSetlistModal';
 import { CorrectionReviewCard } from '../components/CorrectionReviewCard';
-import { autoFit } from '../lib/chords';
 import { LanguageBadge } from '../components/LanguageBadge';
 import type { Song, SongVersion, Correction } from '../types';
 import { TagBadges } from '../components/TagBadges';
@@ -100,10 +99,9 @@ export function SongView({ songId, navigate }: SongViewProps) {
   const twoColState = useTwoCol();
 
   const handleAutoFit = () => {
-    const result = autoFit();
+    const result = fitChordSheet(fontScale.fontSize, twoColState.twoCol);
     fontScale.setFontSizeTo(result.fontSize);
     twoColState.setTwoColTo(result.twoCol);
-    window.scrollTo(0, 0);
   };
 
   // Reset key/nashville when navigating to a different song

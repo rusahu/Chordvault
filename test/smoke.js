@@ -1,6 +1,44 @@
-/* global localStorage */
+/* global localStorage, document, innerHeight */
+const assert = require('node:assert/strict');
 const { launchBrowser } = require('../scripts/lib/browser.mjs');
 const { setTimeout: sleep } = require('node:timers/promises');
+
+async function checkTabletFit(browser, baseUrl) {
+  for (const route of ['song/1', 'setlist/1/play/0']) {
+    for (const rows of [46, 96]) await checkChartFit(browser, baseUrl, route, rows);
+  }
+}
+
+async function checkChartFit(browser, baseUrl, route, rows) {
+  const song = { id: 1, title: 'Tablet chart', content: '{key: G}\n' + '[G]One [C]two [D]three\n'.repeat(rows) };
+  const setlist = { id: 1, name: 'Tablet', entries: [{ ...song, song_id: 1, entry_id: 1 }] };
+  const page = await browser.newPage({
+    viewport: { width: 800, height: 1190 }, isMobile: true, hasTouch: true, serviceWorkers: 'block',
+  });
+  await page.route('**/api/songs/1', r => r.fulfill({ json: song }));
+  await page.route('**/api/songs/1/versions', r => r.fulfill({ json: [] }));
+  await page.route('**/api/setlists/public/1', r => r.fulfill({ json: setlist }));
+  await page.goto(baseUrl + '/#' + route);
+  const sheet = page.locator('#chord-output');
+  await sheet.locator('.lyrics').first().waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const height = () => sheet.evaluate(el => el.scrollHeight);
+  const before = await height();
+  const fit = page.getByRole('button', { name: 'Fit', exact: true });
+  await fit.tap();
+  const after = await height();
+  assert.ok(after < before, route + ' must reduce scrolling on long charts');
+  const fits = await sheet.evaluate(el => {
+    const dock = document.querySelector('.playback-dock');
+    return el.getBoundingClientRect().bottom <= (dock?.getBoundingClientRect().top ?? innerHeight);
+  });
+  assert.equal(fits, rows === 46, route + ' should fit the shorter chart above the controls');
+  await fit.tap();
+  assert.equal(await height(), after, route + ' must stay stable on a second tap');
+  await page.getByText(fits ? 'This chart already fits.' : 'This chart still needs scrolling.').waitFor({ timeout: 3000 });
+  assert.equal(await page.locator('.chord-sheet-wrap').evaluate(el => el.scrollWidth > el.clientWidth), false);
+  await page.close();
+}
 
 async function run() {
   const baseUrl = process.env.BASE_URL || 'http://localhost:3100';
@@ -176,6 +214,7 @@ async function run() {
     throw new Error(`Console errors found:\n${consoleErrors.join('\n')}\nUnexpected 404 resources:\n${unexpected404.join('\n')}`);
   }
 
+  await checkTabletFit(browser, baseUrl);
   await browser.close();
   console.log('Smoke test passed.');
 }
