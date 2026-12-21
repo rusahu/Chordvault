@@ -29,6 +29,21 @@ describe('moveChord', () => {
     expect(text(view)).toBe(expected);
   });
 
+  it.each(['\u0301', '\u200d', 'x\u200d', '\u200d👩'])('keeps neighbouring brackets intact across %j', (lyric) => {
+    const doc = '[G]' + lyric + '[C]x';
+    const right = viewAt(doc, 1);
+    moveChord(1)(right);
+    expect(text(right)).toBe(lyric + '[G][C]x');
+    undo(right);
+    expect(text(right)).toBe(doc);
+
+    const left = viewAt(doc, doc.indexOf('[C]') + 1);
+    moveChord(-1)(left);
+    expect(text(left)).toBe('[G][C]' + lyric + 'x');
+    undo(left);
+    expect(text(left)).toBe(doc);
+  });
+
   it('keeps the cursor inside the moved chord', () => {
     const view = viewAt('[Am]xy', 2);
     moveChord(1)(view);

@@ -176,6 +176,16 @@ const pageCount = async (bytes: Uint8Array) =>
   (await PDFDocument.load(bytes)).getPageCount();
 
 describe('exportSetlistPdf', () => {
+  it('respects zero size and notation overrides alongside inherited defaults', async () => {
+    const content = '{key: G}\n[G]Grace\n';
+    const entries = [entry(1, { content, _font: 0, _num: 0 }), entry(2, { content })];
+    await exportSetlistPdf(setlist(entries), { nashville: true, fontSize: 2 });
+    const runs = textRuns(await lastPdf());
+    const chords = runs.filter(run => run.text === 'G' || run.text === '1');
+    expect(chords.map(run => run.text)).toEqual(['G', '1']);
+    expect(chords[1].fontSize - chords[0].fontSize).toBe(2);
+  });
+
   it('merges one page per song', async () => {
     await exportSetlistPdf(setlist([entry(1), entry(2), entry(3)]), { nashville: false, fontSize: 0 });
     expect(await pageCount(await lastPdf())).toBe(3);
