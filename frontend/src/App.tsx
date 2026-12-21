@@ -3,7 +3,7 @@ import { usePlaybackLayout } from './hooks/usePlaybackLayout';
 import { Alert, Badge } from '@mantine/core';
 import { useOffline } from './context/OfflineContext';
 import { useWriteLock } from './hooks/useWriteLock';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useLayoutEffect, useRef } from 'react';
 import { shallowEqual, useWindowEvent } from '@mantine/hooks';
 import { formatTimestamp } from './lib/format';
 import { useAuth } from './context/AuthContext';
@@ -53,6 +53,16 @@ export function App() {
       if (cfg.demoMode) setDemoMode(true);
     }).catch(() => {});
   }, [setDemoMode]);
+
+  // Register before both passive hash listeners. Chrome runs window listeners in registration order.
+  const blockHash = useRef<(() => boolean) | null>(null);
+  useLayoutEffect(() => {
+    const check = (event: HashChangeEvent) => {
+      if (blockHash.current?.()) event.stopImmediatePropagation();
+    };
+    window.addEventListener('hashchange', check, true);
+    return () => window.removeEventListener('hashchange', check, true);
+  }, []);
 
   // Listen for hash changes
   useWindowEvent('hashchange', () => {
@@ -115,6 +125,7 @@ export function App() {
             key={`${params.id}:${session}`}
             setlistId={parseSetlistId(params.id)}
             isLocal={!!params.local || isLocalSetlistId(params.id)}
+            blockHash={blockHash}
             initialIndex={initialIdx}
             initialEntry={params.entry}
             playback={route.playback}

@@ -2,7 +2,8 @@ import { Button, Group, Paper, SegmentedControl, Stack } from '@mantine/core';
 import type { EditorView } from '@codemirror/view';
 import { CodeMirrorEditor } from './CodeMirrorEditor';
 import { MoveChordsView } from './MoveChordsView';
-import { useState } from 'react';
+import { useRef, useState, type Ref } from 'react';
+import { useSetlistDraftGuard, type RequestLeave } from '../hooks/useSetlistDraftGuard';
 import { useApi } from '../hooks/useApi';
 import { useI18n } from '../context/I18nContext';
 import { showStatusNotification as toast } from '../lib/notifications';
@@ -12,6 +13,8 @@ import { entryContent } from '../lib/setlistKeys';
 import type { SetlistEntry } from '../types';
 
 interface SetlistEntryEditorProps {
+  ref?: Ref<RequestLeave>;
+  blockHash?: Ref<() => boolean>;
   setlistId: number | string;
   entry: SetlistEntry;
   onSaved: (content: string) => void;
@@ -19,12 +22,14 @@ interface SetlistEntryEditorProps {
 }
 
 /** Edits what one setlist entry plays: for this setlist only, or also as a new version of the song. */
-export function SetlistEntryEditor({ setlistId, entry, onSaved, onCancel }: SetlistEntryEditorProps) {
+export function SetlistEntryEditor({ ref, blockHash, setlistId, entry, onSaved, onCancel }: SetlistEntryEditorProps) {
   const apiCall = useApi();
   const { t } = useI18n();
   const [original] = useState(() => entryContent(entry).replace(/\r\n?/g, '\n'));
   const [content, setContent] = useState(original);
   const { saving, saveAndLeave } = useEditorSave(content !== original);
+  useSetlistDraftGuard(ref, blockHash, content !== original, saving);
+  const created = useRef<{ draft: string; saved: string } | null>(null);
   const [editorView, setEditorView] = useState<EditorView | null>(null);
   const [mode, setMode] = useState<'text' | 'move'>('text');
 
@@ -37,7 +42,12 @@ export function SetlistEntryEditor({ setlistId, entry, onSaved, onCancel }: Setl
   });
 
   const saveAsVersion = () => saveAndLeave(async () => {
-    const { content: saved } = await createSongVersion(apiCall, entry.song_id, content, { requireLanguage: false });
+    // A retry after a failed override must not create a second version.
+    if (created.current?.draft !== content) {
+      const version = await createSongVersion(apiCall, entry.song_id, content, { requireLanguage: false });
+      created.current = { draft: content, saved: version.content };
+    }
+    const { saved } = created.current;
     await saveOverride(saved);
     onSaved(saved);
     toast(t('setlist.versionCreated'), 'success');

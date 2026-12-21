@@ -68,6 +68,53 @@ async function checkChartFit(browser, baseUrl, route, rows, width = 800) {
   await page.close();
 }
 
+async function checkDraft(browser, baseUrl) {
+  const page = await browser.newPage({ viewport: { width: 800, height: 1190 }, hasTouch: true, serviceWorkers: 'block' });
+  page.setDefaultTimeout(7000);
+  const setlist = { id: 7, user_id: 1, name: 'Practice', entries: [31, 32].map(entry_id => ({
+    entry_id, song_id: 1, title: 'Repeated', content: '[C]Verse',
+  })) };
+  await page.addInitScript(() => localStorage.setItem('cv_user', JSON.stringify({ id: 1, username: 'tester', token: 'test' })));
+  await page.route('**/api/setlists/7', r => r.fulfill({ json: setlist }));
+  const list = baseUrl + '/#setlist/7';
+  const playback = list + '/play?entry=31';
+  await page.goto(list);
+  await page.locator('.setlist-song-item').first().click();
+  await page.waitForURL(playback);
+  await page.locator('.chord-sheet-wrap').click();
+  await page.keyboard.press('e');
+  const editor = page.getByLabel('Setlist chord sheet');
+  await editor.waitFor();
+  await page.keyboard.insertText('draft');
+  await page.getByRole('button', { name: 'Next Song' }).tap();
+  await page.getByText('Keep editing').tap();
+  assert.equal(page.url(), playback);
+  assert.match(await editor.innerText(), /draft/);
+  await editor.press('ControlOrMeta+z');
+  assert.doesNotMatch(await editor.innerText(), /draft/);
+  await editor.focus();
+  await page.keyboard.insertText('draft');
+  assert.match(await editor.innerText(), /draft/);
+  const back = async discard => {
+    const dialog = page.waitForEvent('dialog');
+    const moved = page.goBack();
+    const prompt = await dialog;
+    assert.equal(prompt.type(), 'confirm');
+    if (discard) await prompt.accept();
+    else await prompt.dismiss();
+    await moved;
+  };
+  await back(false);
+  await page.waitForURL(playback);
+  assert.match(await editor.innerText(), /draft/);
+  await back(true);
+  await page.locator('.setlist-song-item').first().waitFor();
+  await page.goForward();
+  await page.waitForURL(playback);
+  await page.locator('.chord-sheet-wrap').waitFor();
+  await page.close();
+}
+
 async function run() {
   const baseUrl = process.env.BASE_URL || 'http://localhost:3100';
   const browser = await launchBrowser(process.env.PLAYWRIGHT_CHANNEL);
@@ -243,6 +290,7 @@ async function run() {
   }
 
   await checkTabletFit(browser, baseUrl);
+  await checkDraft(browser, baseUrl);
   await browser.close();
   console.log('Smoke test passed.');
 }
