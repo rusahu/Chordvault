@@ -26,7 +26,7 @@ import { clampFontSize } from '../lib/chords';
 import { useRenderedChords } from '../hooks/useRenderedChords';
 import { useSetlistPreferences } from '../hooks/useSetlistPreferences';
 import { stepKey } from '../lib/keys';
-import { entryContent, entryStartKey } from '../lib/setlistKeys';
+import { entryContent } from '../lib/setlistKeys';
 import { songEditFromSetlist } from '../lib/songEditRoute';
 import { usePdfExport } from '../hooks/usePdfExport';
 import type { Setlist } from '../types';
@@ -92,15 +92,15 @@ export function SetlistPlayView({ blockHash, setlistId, isLocal: _isLocal, initi
   const effTwoCol = effectivePrefs.twoCol;
   const effFont = effectivePrefs.fontSize;
   const hideYt = effectivePrefs.hideYt;
-  const { renderedHtml, currentKey: keyDisplay, hasKey } = useRenderedChords(content, entry?.target_key, !!effNum);
+  const { renderedHtml, currentKey: keyDisplay, sourceKey, hasKey } = useRenderedChords(content, entry?.target_key, !!effNum);
 
   // Key stepping
   const stepEntryKey = useCallback((direction: 1 | -1) => {
     if (!entry) return;
-    const current = entryStartKey(entry);
+    const current = entry.target_key || sourceKey;
     if (!current) return;
     updateEntry({ target_key: stepKey(current, direction) });
-  }, [entry, updateEntry]);
+  }, [entry, sourceKey, updateEntry]);
 
   // Per-song overrides
   const toggleEntryNum = useCallback((checked: boolean) => {

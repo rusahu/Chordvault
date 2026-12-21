@@ -1,7 +1,8 @@
+import { useMemo } from 'react';
 import { Badge, Box, Button, VisuallyHidden, CloseButton, Flex, Group, Text } from '@mantine/core';
 import { IconGripVertical, IconLock, IconPencil } from '@tabler/icons-react';
-import { getSongKey } from '../lib/chords';
-import { entryContent, entrySemitones, entryStartKey } from '../lib/setlistKeys';
+import { parseChordPro, playInKey } from '../lib/chords';
+import { entryContent } from '../lib/setlistKeys';
 import type { SetlistEntry } from '../types';
 import { VISIBILITY } from '../lib/constants';
 import { useI18n } from '../context/I18nContext';
@@ -38,9 +39,9 @@ export function SetlistEntryCard({
 }: SetlistEntryCardProps) {
   const { t } = useI18n();
   const content = entryContent(entry);
-  const semitones = entrySemitones(content, entry.target_key);
-  const keyDisplay = getSongKey(content, semitones);
-  const canStep = !!entryStartKey(entry);
+  const song = useMemo(() => parseChordPro(content), [content]);
+  const { currentKey: keyDisplay, sourceKey } = useMemo(() => playInKey(song, entry.target_key), [song, entry.target_key]);
+  const canStep = !!(entry.target_key || sourceKey);
 
   return (
     <Flex

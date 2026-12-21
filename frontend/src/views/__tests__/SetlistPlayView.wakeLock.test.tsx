@@ -6,10 +6,6 @@ import { useWakeLock } from '../../hooks/useWakeLock';
 
 vi.mock('../../hooks/useWakeLock', () => ({ useWakeLock: vi.fn(() => ({ supported: true })) }));
 vi.mock('../../hooks/usePlaybackLayout', () => ({ usePlaybackLayout: () => 'tablet' }));
-vi.mock('../../lib/chords', async () => {
-  const actual = await vi.importActual('../../lib/chords');
-  return { ...actual, renderChordPro: vi.fn().mockReturnValue('<div id="chord-output">Song Content</div>') };
-});
 vi.mock('../../hooks/useSetlistPlayer', () => ({ useSetlistPlayer: vi.fn() }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 1 } }) }));

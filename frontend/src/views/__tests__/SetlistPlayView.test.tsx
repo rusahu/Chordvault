@@ -15,7 +15,6 @@ vi.mock('../../lib/chords', async () => {
   return {
     ...actual,
     autoFit: vi.fn().mockReturnValue({ fontSize: -1, twoCol: true }),
-    renderChordPro: vi.fn().mockReturnValue('<div id="chord-output">Song Content</div>'),
   };
 });
 
