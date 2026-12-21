@@ -11,10 +11,9 @@ import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import { showStatusNotification as toast } from '../lib/notifications';
 import { useChordRenderer } from '../hooks/useChordRenderer';
-import { useFontScale } from '../hooks/useFontScale';
-import { useTwoCol } from '../hooks/useTwoCol';
+import { useSongDisplay } from '../hooks/useDisplayPreferences';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
-import { ChordSheet, fitChordSheet } from '../components/ChordSheet';
+import { ChordSheet } from '../components/ChordSheet';
 import { Toolbar } from '../components/Toolbar';
 import { Loading } from '../components/Loading';
 import { AddToSetlistModal } from '../components/AddToSetlistModal';
@@ -95,25 +94,9 @@ export function SongView({ songId, navigate }: SongViewProps) {
   const content = song?.content || '';
   const chord = useChordRenderer(content);
   const { setTargetKey: resetChordKey, setNashville: resetChordNashville } = chord;
-  const fontScale = useFontScale();
-  const [temporaryFont, setTemporaryFont] = useState<number | null>(null);
-  const fontSize = temporaryFont ?? fontScale.fontSize;
-  const twoColState = useTwoCol();
-
-  const saveFontSize = (size: number) => {
-    setTemporaryFont(null);
-    fontScale.setFontSizeTo(size);
-  };
-
-  const handleAutoFit = () => {
-    const result = fitChordSheet(fontSize, twoColState.twoCol);
-    if (result.needsScroll) setTemporaryFont(result.fontSize);
-    else saveFontSize(result.fontSize);
-    twoColState.setTwoColTo(result.twoCol);
-  };
+  const { savedFontSize, controls } = useSongDisplay(songId);
 
   useEffect(() => {
-    setTemporaryFont(null);
     resetChordKey(null);
     resetChordNashville(false);
   }, [songId, resetChordKey, resetChordNashville]);
@@ -136,7 +119,7 @@ export function SongView({ songId, navigate }: SongViewProps) {
   const handleExportPdf = () => {
     if (!song) return;
     void exportPdf('PDF exported', async () => (await import('../lib/pdf-export')).exportSongPdf(song, {
-      transpose: chord.transpose, nashville: chord.nashville, fontSize: fontScale.fontSize,
+      transpose: chord.transpose, nashville: chord.nashville, fontSize: savedFontSize,
     }));
   };
 
@@ -218,24 +201,16 @@ export function SongView({ songId, navigate }: SongViewProps) {
         nashville={chord.nashville}
         nashvilleDisabled={!chord.hasKey}
         onNashvilleChange={chord.toggleNashville}
-        twoCol={twoColState.twoCol}
-        onTwoColToggle={twoColState.toggleTwoCol}
-        fontSize={fontSize}
-        onFontChange={delta => saveFontSize(fontSize + delta)}
-        onReset={() => {
-          saveFontSize(0);
-          twoColState.setTwoColTo(false);
-        }}
+        {...controls}
         onPickKey={chord.pickKey}
-        onAutoFit={handleAutoFit}
         onExportPdf={handleExportPdf}
         renderKey={songId}
       />
 
       <ChordSheet
         html={chord.renderedHtml}
-        twoCol={twoColState.twoCol}
-        fontSize={fontSize}
+        twoCol={controls.twoCol}
+        fontSize={controls.fontSize}
       />
 
       {(song.tags || song.youtube_url) && (

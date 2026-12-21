@@ -3,7 +3,6 @@ import { escHtml } from './util';
 import { normalizeKey, normalizeChord, getTransposeDelta } from './keys';
 import { CHORD_TOKEN, cleanChordName } from './chordTokens';
 import { extractDirective } from '../../../shared/chordpro.mjs';
-import type { SetlistEntry, SetlistPreferences } from '../types';
 
 // preserveWhitespace is only an option on UltimateGuitarParser; the other two take
 // no constructor arguments and accept their options on parse() instead.
@@ -388,17 +387,4 @@ export function playInKey(source: ParsedSong, targetKey?: string | null) {
   const played = transposeSong(source, transpose);
   const { key, hasKey } = transpose ? songKeyInfo(played) : written;
   return { played, transpose, sourceKey: written.key, currentKey: key, hasKey };
-}
-
-export function resolveEffectivePreferences(
-  entry: SetlistEntry | null | undefined,
-  global: SetlistPreferences
-): SetlistPreferences {
-  if (!entry) return global;
-  return {
-    nashville: entry._num != null ? !!entry._num : global.nashville,
-    twoCol: entry._twoCol ?? global.twoCol,
-    fontSize: entry._font ?? global.fontSize,
-    hideYt: entry._hideYt != null ? entry._hideYt : global.hideYt,
-  };
 }

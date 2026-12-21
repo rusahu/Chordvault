@@ -1,6 +1,7 @@
 import { PdfFormatter } from 'chordsheetjs/pdf';
 import { PDFDocument } from 'pdf-lib';
-import { prepareSong, resolveEffectivePreferences } from './chords';
+import { prepareSong } from './chords';
+import { resolveEffectivePreferences } from './displayPreferences';
 import { entryContent, entrySemitones } from './setlistKeys';
 import { buildPdfConfig } from './pdf-config';
 import { EMBEDDED_FONT } from './constants';

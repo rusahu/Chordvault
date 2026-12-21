@@ -1,6 +1,6 @@
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { useSetlistPlayer } from '../useSetlistPlayer';
-import { resolveEffectivePreferences } from '../../lib/chords';
+import { resolveEffectivePreferences } from '../../lib/displayPreferences';
 import { getLocalSetlists, getSetlistOverrides, saveSetlistOverride } from '../../lib/storage';
 import { ApiError } from '../../lib/api';
 import { describe, it, expect, vi, beforeEach, Mock } from 'vitest';
