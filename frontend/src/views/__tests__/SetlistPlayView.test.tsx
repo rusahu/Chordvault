@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor, cleanup } from '@testing-library/react';
 import { Mock } from 'vitest';
 import { SetlistPlayView } from '../SetlistPlayView';
 import { useSetlistPlayer } from '../../hooks/useSetlistPlayer';
@@ -159,6 +159,19 @@ describe('SetlistPlayView inline editor save as version', () => {
     next();
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByTestId('editor')).toHaveValue('[D]Unsaved');
+  });
+
+  it.each(['POST', 'PUT'])('stops a version save if the editor is removed during %s', async pending => {
+    let finish!: (value: { id: number }) => void;
+    if (pending === 'PUT') apiCall.mockResolvedValueOnce({ id: 99 });
+    apiCall.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    renderEditor('{title: Song}\n[D]changed');
+    await waitFor(() => expect(apiCall).toHaveBeenCalledWith(pending, expect.anything(), expect.anything()));
+    cleanup();
+    await act(async () => finish({ id: 99 }));
+    expect(apiCall).toHaveBeenCalledTimes(pending === 'POST' ? 1 : 2);
+    expect(updateEntry).not.toHaveBeenCalled();
+    expect(showStatusNotification).not.toHaveBeenCalled();
   });
 
   it('retries just the override when the version was already created', async () => {

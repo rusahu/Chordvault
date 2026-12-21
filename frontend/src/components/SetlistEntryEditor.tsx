@@ -27,30 +27,27 @@ export function SetlistEntryEditor({ ref, blockHash, setlistId, entry, onSaved, 
   const { t } = useI18n();
   const [original] = useState(() => entryContent(entry).replace(/\r\n?/g, '\n'));
   const [content, setContent] = useState(original);
-  const { saving, saveAndLeave } = useEditorSave(content !== original);
+  const { saving, saveAndLeave, active } = useEditorSave(content !== original);
   useSetlistDraftGuard(ref, blockHash, content !== original, saving);
   const created = useRef<{ draft: string; saved: string } | null>(null);
   const [editorView, setEditorView] = useState<EditorView | null>(null);
   const [mode, setMode] = useState<'text' | 'move'>('text');
 
-  const saveOverride = (override: string) => apiCall('PUT', `/api/setlists/${setlistId}/entries/${entry.entry_id}`, { content_override: override });
-
-  const saveToSetlist = () => saveAndLeave(async () => {
-    await saveOverride(content);
-    onSaved(content);
-    toast(t('setlist.editSaved'), 'success');
-  });
-
-  const saveAsVersion = () => saveAndLeave(async () => {
-    // A retry after a failed override must not create a second version.
-    if (created.current?.draft !== content) {
-      const version = await createSongVersion(apiCall, entry.song_id, content, { requireLanguage: false });
-      created.current = { draft: content, saved: version.content };
+  const save = (asVersion: boolean) => saveAndLeave(async () => {
+    let override = content;
+    if (asVersion) {
+      // A retry after a failed override must not create a second version.
+      if (created.current?.draft !== content) {
+        const version = await createSongVersion(apiCall, entry.song_id, content, { requireLanguage: false });
+        if (!active.current) return;
+        created.current = { draft: content, saved: version.content };
+      }
+      override = created.current.saved;
     }
-    const { saved } = created.current;
-    await saveOverride(saved);
-    onSaved(saved);
-    toast(t('setlist.versionCreated'), 'success');
+    await apiCall('PUT', `/api/setlists/${setlistId}/entries/${entry.entry_id}`, { content_override: override });
+    if (!active.current) return;
+    onSaved(override);
+    toast(asVersion ? t('setlist.versionCreated') : t('setlist.editSaved'), 'success');
   });
 
   return (
@@ -65,8 +62,8 @@ export function SetlistEntryEditor({ ref, blockHash, setlistId, entry, onSaved, 
         {mode === 'move' && editorView && <MoveChordsView view={editorView} content={content} />}
       </Paper>
       <Group gap="xs">
-        <Button size="xs" onClick={saveToSetlist}>{t('setlist.saveToSetlist')}</Button>
-        <Button variant="default" size="xs" onClick={saveAsVersion}>{t('setlist.saveAsVersion')}</Button>
+        <Button size="xs" onClick={() => save(false)}>{t('setlist.saveToSetlist')}</Button>
+        <Button variant="default" size="xs" onClick={() => save(true)}>{t('setlist.saveAsVersion')}</Button>
         <Button variant="default" size="xs" onClick={onCancel}>{t('songEdit.cancel')}</Button>
       </Group>
     </Stack>

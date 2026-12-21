@@ -1,4 +1,4 @@
-/* global localStorage, document, innerHeight, getComputedStyle */
+/* global window, localStorage, document, innerHeight, getComputedStyle */
 const assert = require('node:assert/strict');
 const { launchBrowser } = require('../scripts/lib/browser.mjs');
 const { setTimeout: sleep } = require('node:timers/promises');
@@ -68,12 +68,13 @@ async function checkChartFit(browser, baseUrl, route, rows, width = 800) {
   await page.close();
 }
 
-async function checkDraft(browser, baseUrl) {
-  const page = await browser.newPage({ viewport: { width: 800, height: 1190 }, hasTouch: true, serviceWorkers: 'block' });
+async function checkDraft(browser, baseUrl, width) {
+  const page = await browser.newPage({ viewport: { width, height: width === 800 ? 1190 : 900 }, hasTouch: true, serviceWorkers: 'block' });
   page.setDefaultTimeout(7000);
   const setlist = { id: 7, user_id: 1, name: 'Practice', entries: [31, 32].map(entry_id => ({
     entry_id, song_id: 1, title: 'Repeated', content: '[C]Verse',
   })) };
+  if (width === 1440) await page.addInitScript(() => Object.defineProperty(window, 'navigation', { value: undefined }));
   await page.addInitScript(() => localStorage.setItem('cv_user', JSON.stringify({ id: 1, username: 'tester', token: 'test' })));
   await page.route('**/api/setlists/7', r => r.fulfill({ json: setlist }));
   const list = baseUrl + '/#setlist/7';
@@ -88,6 +89,7 @@ async function checkDraft(browser, baseUrl) {
   await page.keyboard.insertText('draft');
   await page.getByRole('button', { name: 'Next Song' }).tap();
   await page.getByText('Keep editing').tap();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
   assert.equal(page.url(), playback);
   assert.match(await editor.innerText(), /draft/);
   await editor.press('ControlOrMeta+z');
@@ -111,7 +113,39 @@ async function checkDraft(browser, baseUrl) {
   await page.locator('.setlist-song-item').first().waitFor();
   await page.goForward();
   await page.waitForURL(playback);
-  await page.locator('.chord-sheet-wrap').waitFor();
+  await page.getByRole('button', { name: 'Next Song' }).tap();
+  const second = list + '/play/1?entry=32';
+  await page.waitForURL(second);
+  await page.locator('.chord-sheet-wrap').click();
+  await page.keyboard.press('e');
+  await editor.waitFor();
+  await page.keyboard.insertText('second ');
+  await page.getByText('Move chords', { exact: true }).click();
+  await page.evaluate(() => document.activeElement.blur());
+  await page.keyboard.press('ArrowLeft');
+  await page.getByText('Keep editing').tap();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
+  assert.equal(page.url(), second);
+  const saved = [];
+  await page.route('**/api/setlists/7/entries/*', r => {
+    const request = r.request();
+    saved.push([request.method(), new URL(request.url()).pathname, request.postDataJSON().content_override]);
+    return r.fulfill({ json: { success: true } });
+  });
+  await page.getByRole('button', { name: 'Save to Setlist' }).tap();
+  await editor.waitFor({ state: 'detached' });
+  assert.deepEqual(saved, [['PUT', '/api/setlists/7/entries/32', 'second [C]Verse']]);
+  const chart = page.locator('#chord-output');
+  assert.match(await chart.innerText(), /second/);
+  await chart.click();
+  await page.keyboard.press('ArrowUp');
+  await chart.locator('.chord').filter({ hasText: /C#|Db/ }).first().waitFor();
+  const fit = page.getByRole('button', { name: 'Fit', exact: true });
+  await fit.tap();
+  await fit.tap();
+  await page.getByRole('button', { name: 'Previous Song' }).tap();
+  await page.waitForURL(playback);
+  assert.doesNotMatch(await chart.innerText(), /second/);
   await page.close();
 }
 
@@ -290,7 +324,8 @@ async function run() {
   }
 
   await checkTabletFit(browser, baseUrl);
-  await checkDraft(browser, baseUrl);
+  await checkDraft(browser, baseUrl, 800);
+  await checkDraft(browser, baseUrl, 1440);
   await browser.close();
   console.log('Smoke test passed.');
 }
