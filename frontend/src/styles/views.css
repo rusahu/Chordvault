@@ -63,6 +63,7 @@
 
 /* -- Setlist Playback --------------------─ */
 :root:has(.setlist-play-container) {
+  --playback-dock-height: calc(76px + env(safe-area-inset-bottom));
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -119,8 +120,11 @@
 .playback-topbar .btn-exit, .playback-topbar .transpose-bar { flex-shrink: 0; }
 .playback-topbar .transpose-bar { margin: 0; padding: 0; background: none; flex-wrap: nowrap; }
 .playback-title-main { letter-spacing: -0.012em; text-wrap: balance; overflow-wrap: anywhere; }
-.playback-dock-bar { min-height: 76px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
-.setlist-play-container.has-dock .chord-sheet-wrap { padding-bottom: calc(76px + env(safe-area-inset-bottom) + 32px); }
+.playback-dock-bar { min-height: var(--playback-dock-height, 76px); padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+.setlist-play-container.has-dock .chord-sheet-wrap { padding-bottom: calc(var(--playback-dock-height, 76px) + 32px); }
+:root:has(.playback-dock) .mantine-Notifications-root[data-position="bottom-center"] {
+  bottom: calc(var(--playback-dock-height) + var(--mantine-spacing-md));
+}
 
 /* -- Responsive --------------------------─ */
 @media (max-width: 900px) {

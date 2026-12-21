@@ -1,6 +1,72 @@
-/* global localStorage */
+/* global localStorage, document, innerHeight, getComputedStyle */
+const assert = require('node:assert/strict');
 const { launchBrowser } = require('../scripts/lib/browser.mjs');
 const { setTimeout: sleep } = require('node:timers/promises');
+
+async function checkTabletFit(browser, baseUrl) {
+  for (const route of ['song/1', 'setlist/1/play/0']) {
+    for (const rows of [8, 46, 96]) await checkChartFit(browser, baseUrl, route, rows);
+  }
+  await checkChartFit(browser, baseUrl, 'setlist/1/play/0', 96, 390);
+}
+
+async function checkChartFit(browser, baseUrl, route, rows, width = 800) {
+  const line = '[G]One [C]two [D]three\n';
+  const first = rows === 46 ? line : '[G]' + '世界和平'.repeat(rows === 8 ? 5 : 10) + '\n';
+  const song = { id: 1, title: 'Tablet chart', content: '{key: G}\n' + first + line.repeat(rows - 1) };
+  const setlist = { id: 1, name: 'Tablet', entries: [
+    { ...song, song_id: 1, entry_id: 1 },
+    { ...song, song_id: 2, entry_id: 2, title: 'Next chart', content: line },
+  ] };
+  const page = await browser.newPage({
+    viewport: { width, height: width === 800 ? 1190 : 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block',
+  });
+  await page.route('**/api/songs/1', r => r.fulfill({ json: song }));
+  await page.route('**/api/songs/1/versions', r => r.fulfill({ json: [] }));
+  await page.route('**/api/setlists/public/1', r => r.fulfill({ json: setlist }));
+  await page.goto(baseUrl + '/#' + route);
+  const sheet = page.locator('#chord-output');
+  await sheet.locator('.lyrics').first().waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const height = () => sheet.evaluate(el => el.scrollHeight);
+  const longSong = rows === 96 && route === 'song/1';
+  if (longSong) await page.getByRole('button', { name: 'Increase font size' }).tap();
+  const before = await height();
+  const fit = page.getByRole('button', { name: 'Fit', exact: true });
+  await fit.tap();
+  const after = await height();
+  if (rows > 8) assert.ok(after < before, route + ' must reduce scrolling on long charts');
+  const fits = await sheet.evaluate(el => {
+    const dock = document.querySelector('.playback-dock');
+    return el.getBoundingClientRect().bottom <= (dock?.getBoundingClientRect().top ?? innerHeight);
+  });
+  assert.equal(fits, rows !== 96, route + ' should fit the shorter chart above the controls');
+  await fit.tap();
+  assert.equal(await height(), after, route + ' must stay stable on a second tap');
+  await page.getByText(fits ? 'This chart already fits.' : 'This chart still needs scrolling.').waitFor({ timeout: 3000 });
+  assert.equal(await page.locator('.chord-sheet-wrap').evaluate(el => el.scrollWidth > el.clientWidth), false);
+  assert.ok(await sheet.locator('.row').evaluateAll(lines => lines.every(row => row.scrollWidth <= row.clientWidth + 1)),
+    route + ' lyrics must stay in their own column');
+  if (rows === 8) {
+    assert.ok(await sheet.locator('.lyrics').first().evaluate(el =>
+      el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1), 'Prefer an intact lyric when one column fits');
+  }
+  if (longSong) {
+    assert.equal(await page.evaluate(() => localStorage.getItem('cv_fontsize')), '1', 'Partial Fit changed the saved font');
+    await page.getByRole('button', { name: 'Increase font size' }).tap();
+    assert.equal(await page.evaluate(() => localStorage.getItem('cv_fontsize')), '-2', 'Manual adjustment starts at the displayed size');
+  }
+  if (rows === 96 && route.startsWith('setlist/')) {
+    // Locator.tap waits for overlays to disappear. A real finger does not.
+    const name = width === 390 ? 'Next Song' : 'Increase font size';
+    const box = await page.getByRole('button', { name, exact: true }).boundingBox();
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    if (width === 390) await page.waitForURL(/play\/1/, { timeout: 1500 });
+    else assert.ok(await height() > after, 'The Fit message blocked the font control');
+    assert.equal(await page.evaluate(() => localStorage.getItem('cv_fontsize')), '0');
+  }
+  await page.close();
+}
 
 async function run() {
   const baseUrl = process.env.BASE_URL || 'http://localhost:3100';
@@ -176,6 +242,7 @@ async function run() {
     throw new Error(`Console errors found:\n${consoleErrors.join('\n')}\nUnexpected 404 resources:\n${unexpected404.join('\n')}`);
   }
 
+  await checkTabletFit(browser, baseUrl);
   await browser.close();
   console.log('Smoke test passed.');
 }

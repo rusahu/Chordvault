@@ -140,17 +140,25 @@ describe('autoFit', () => {
     expect(autoFit().twoCol).toBe(false);
   });
 
-  it('stays at the readable default when nothing fits', () => {
-    mountSheet({ singleColHeight: 99999 });
-    expect(autoFit().fontSize).toBe(0);
+  it('minimizes scrolling on a long tablet chart instead of reverting to the default', () => {
+    setViewport(800, 1190);
+    const { wrap } = mountSheet({ singleColHeight: 3600 });
+    wrap.classList.add('two-col');
+    expect(autoFit()).toEqual({ fontSize: -3, twoCol: true, needsScroll: true });
   });
 
-  it('leaves the column count alone when nothing fits', () => {
-    const { wrap } = mountSheet({ singleColHeight: 99999 });
-    expect(autoFit().twoCol).toBe(false);
+  it('keeps long charts inside the width even when two columns would be shorter', () => {
+    mountSheet({ singleColHeight: 4000, lineWidth: 900 });
+    expect(autoFit()).toEqual({ fontSize: -3, twoCol: false, needsScroll: true });
+  });
 
-    wrap.classList.add('two-col');
-    expect(autoFit().twoCol).toBe(true);
+  it('still prefers a full fit with wrapped lines over scrolling', () => {
+    const { output } = mountSheet();
+    output.innerHTML = '<div class="row"><span>Music</span></div>';
+    const row = output.children[0];
+    row.getBoundingClientRect = () => ({ height: 60 }) as DOMRect;
+    row.children[0].getBoundingClientRect = () => ({ height: 30 }) as DOMRect;
+    expect(autoFit()).toEqual({ fontSize: -1, twoCol: true });
   });
 
   it('never returns two columns on a narrow screen', () => {
@@ -180,9 +188,14 @@ describe('autoFit', () => {
     expect(wrap.style.getPropertyValue('--font-scale')).toBe('1.24');
   });
 
-  it('survives a sheet pushed entirely below the fold', () => {
+  it('minimizes scrolling even when the header fills the screen', () => {
     mountSheet({ sheetTop: 2000 });
-    expect(autoFit()).toEqual({ fontSize: 0, twoCol: false });
+    expect(autoFit()).toEqual({ fontSize: -3, twoCol: true, needsScroll: true });
+  });
+
+  it('uses the widest column at the minimum size for an unbreakable line', () => {
+    mountSheet({ lineWidth: 3000 });
+    expect(autoFit()).toEqual({ fontSize: -3, twoCol: false, needsScroll: true });
   });
 
   it('keeps the last lines clear of the playback dock', () => {

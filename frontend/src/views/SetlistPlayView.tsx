@@ -11,7 +11,7 @@ import { useWakeLock } from '../hooks/useWakeLock';
 import { useSetlistPlayer } from '../hooks/useSetlistPlayer';
 import { useFontScale } from '../hooks/useFontScale';
 import { useTwoCol } from '../hooks/useTwoCol';
-import { ChordSheet } from '../components/ChordSheet';
+import { ChordSheet, fitChordSheet } from '../components/ChordSheet';
 import type { ToolbarProps } from '../components/Toolbar';
 import { usePlaybackLayout } from '../hooks/usePlaybackLayout';
 import { PlaybackTopBar } from '../components/PlaybackTopBar';
@@ -21,7 +21,7 @@ import { SettingsPanel } from '../components/SettingsPanel';
 import { EmptyState } from '../components/EmptyState';
 import { SetlistEntryEditor } from '../components/SetlistEntryEditor';
 import { Loading } from '../components/Loading';
-import { clampFontSize, autoFit } from '../lib/chords';
+import { clampFontSize } from '../lib/chords';
 import { useRenderedChords } from '../hooks/useRenderedChords';
 import { useSetlistPreferences } from '../hooks/useSetlistPreferences';
 import { stepKey } from '../lib/keys';
@@ -158,12 +158,11 @@ export function SetlistPlayView({ setlistId, isLocal: _isLocal, initialIndex, in
   };
 
   const doFit = () => {
-    const result = autoFit();
+    const result = fitChordSheet(effFont, effTwoCol);
     updateEntry({
       _font: result.fontSize === fontScale.fontSize ? null : result.fontSize,
       _twoCol: result.twoCol === !!twoColState.twoCol ? null : result.twoCol
     });
-    window.scrollTo(0, 0);
   };
 
   if (loadError) return <Alert title="Setlist unavailable" color="red">{loadError}<Button mt="sm" display="block" onClick={() => navigate('setlists')}>Back to setlists</Button></Alert>;

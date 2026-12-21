@@ -12,7 +12,10 @@
 }
 .chord-sheet-wrap::-webkit-scrollbar { display: none; }
 @media (max-width: 900px) { .chord-sheet-wrap { padding: 20px 16px; } }
-.chord-sheet-wrap { --font-scale: 1; }
+.chord-sheet-wrap {
+  --font-scale: 1;
+  --sheet-spacing: min(1, var(--font-scale));
+}
 
 @media (min-width: 640px) {
   .chord-sheet-wrap.two-col > #chord-output {
@@ -20,19 +23,23 @@
     column-gap: 64px;
     column-rule: 1px solid var(--border);
   }
-  .chord-sheet-wrap.two-col .paragraph { break-inside: avoid; }
+  /* Keep sections together only when there are at least two. A trailing newline
+     can produce an empty paragraph, so :only-child misses single-section charts. */
+  .chord-sheet-wrap.two-col .chord-sheet:has(.paragraph:not(:empty) ~ .paragraph:not(:empty)) .paragraph,
+  .chord-sheet-wrap.two-col .row { break-inside: avoid; }
+  .chord-sheet-wrap.two-col .row:has(h3.label) { break-after: avoid; }
 }
 @media (min-width: 640px) and (max-width: 1023px) {
   .chord-sheet-wrap.two-col > #chord-output { column-gap: 40px; }
 }
 
 /* Chords sit directly on their lyric; pairs and sections are spaced apart. */
-.chord-sheet .paragraph { margin-bottom: 1.45em; }
+.chord-sheet .paragraph { margin-bottom: calc(1.45em * var(--sheet-spacing)); }
 .chord-sheet .paragraph:last-child { margin-bottom: 0; }
-.chord-sheet .paragraph:has(h3.label) { padding-top: 0.7em; }
-.chord-sheet .row { display: block; white-space: pre-wrap; line-height: 1.1; margin-bottom: 0.62em; }
+.chord-sheet .paragraph:has(h3.label) { padding-top: calc(0.7em * var(--sheet-spacing)); }
+.chord-sheet .row { display: block; white-space: pre-wrap; line-height: 1.1; margin-bottom: calc(0.62em * var(--sheet-spacing)); }
 .chord-sheet .row:last-child { margin-bottom: 0; }
-.chord-sheet .column { display: inline-flex; flex-direction: column; vertical-align: top; flex-shrink: 0; margin-right: 1px; }
+.chord-sheet .column { display: inline-flex; flex-direction: column; vertical-align: top; flex-shrink: 0; max-width: 100%; margin-right: 1px; }
 
 .chord-sheet .chord {
   font-family: var(--font-chord);
@@ -42,7 +49,8 @@
   color: var(--chord);
   min-height: 1.12em;
   display: block;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   letter-spacing: 0;
   padding-right: 0.4ch;
 }
@@ -52,7 +60,8 @@
   font-size: calc(1em * var(--font-scale));
   font-weight: 400;
   color: var(--text);
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   line-height: 1.32;
   min-height: 1.32em;
   display: block;
@@ -90,7 +99,7 @@
 .chord-sheet .paragraph.chorus {
   background: color-mix(in srgb, var(--band) 60%, transparent);
   border-radius: 12px;
-  padding: 0.7em 0.55em 0.8em;
+  padding: calc(0.7em * var(--sheet-spacing)) 0.55em calc(0.8em * var(--sheet-spacing));
   margin-inline: -0.55em;
 }
 .chord-sheet .paragraph.chorus h3.label { color: var(--text); }

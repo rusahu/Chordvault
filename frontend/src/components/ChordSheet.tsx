@@ -1,10 +1,19 @@
 import React from 'react';
-import { fontScaleValue } from '../lib/chords';
+import { autoFit, fontScaleValue } from '../lib/chords';
+import { showStatusNotification } from '../lib/notifications';
 
 interface ChordSheetProps {
   html: string;
   twoCol?: boolean;
   fontSize?: number;
+}
+
+export function fitChordSheet(fontSize: number, twoCol: boolean) {
+  const layout = autoFit();
+  if (layout.needsScroll) showStatusNotification('This chart still needs scrolling.');
+  else if (layout.fontSize === fontSize && layout.twoCol === twoCol) showStatusNotification('This chart already fits.');
+  window.scrollTo(0, 0);
+  return layout;
 }
 
 export function ChordSheet({ html, twoCol, fontSize }: ChordSheetProps) {

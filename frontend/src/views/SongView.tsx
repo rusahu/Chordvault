@@ -14,12 +14,11 @@ import { useChordRenderer } from '../hooks/useChordRenderer';
 import { useFontScale } from '../hooks/useFontScale';
 import { useTwoCol } from '../hooks/useTwoCol';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
-import { ChordSheet } from '../components/ChordSheet';
+import { ChordSheet, fitChordSheet } from '../components/ChordSheet';
 import { Toolbar } from '../components/Toolbar';
 import { Loading } from '../components/Loading';
 import { AddToSetlistModal } from '../components/AddToSetlistModal';
 import { CorrectionReviewCard } from '../components/CorrectionReviewCard';
-import { autoFit } from '../lib/chords';
 import { LanguageBadge } from '../components/LanguageBadge';
 import type { Song, SongVersion, Correction } from '../types';
 import { TagBadges } from '../components/TagBadges';
@@ -97,17 +96,24 @@ export function SongView({ songId, navigate }: SongViewProps) {
   const chord = useChordRenderer(content);
   const { setTargetKey: resetChordKey, setNashville: resetChordNashville } = chord;
   const fontScale = useFontScale();
+  const [temporaryFont, setTemporaryFont] = useState<number | null>(null);
+  const fontSize = temporaryFont ?? fontScale.fontSize;
   const twoColState = useTwoCol();
 
-  const handleAutoFit = () => {
-    const result = autoFit();
-    fontScale.setFontSizeTo(result.fontSize);
-    twoColState.setTwoColTo(result.twoCol);
-    window.scrollTo(0, 0);
+  const saveFontSize = (size: number) => {
+    setTemporaryFont(null);
+    fontScale.setFontSizeTo(size);
   };
 
-  // Reset key/nashville when navigating to a different song
+  const handleAutoFit = () => {
+    const result = fitChordSheet(fontSize, twoColState.twoCol);
+    if (result.needsScroll) setTemporaryFont(result.fontSize);
+    else saveFontSize(result.fontSize);
+    twoColState.setTwoColTo(result.twoCol);
+  };
+
   useEffect(() => {
+    setTemporaryFont(null);
     resetChordKey(null);
     resetChordNashville(false);
   }, [songId, resetChordKey, resetChordNashville]);
@@ -214,10 +220,10 @@ export function SongView({ songId, navigate }: SongViewProps) {
         onNashvilleChange={chord.toggleNashville}
         twoCol={twoColState.twoCol}
         onTwoColToggle={twoColState.toggleTwoCol}
-        fontSize={fontScale.fontSize}
-        onFontChange={fontScale.changeFontSize}
+        fontSize={fontSize}
+        onFontChange={delta => saveFontSize(fontSize + delta)}
         onReset={() => {
-          fontScale.resetFontSize();
+          saveFontSize(0);
           twoColState.setTwoColTo(false);
         }}
         onPickKey={chord.pickKey}
@@ -229,7 +235,7 @@ export function SongView({ songId, navigate }: SongViewProps) {
       <ChordSheet
         html={chord.renderedHtml}
         twoCol={twoColState.twoCol}
-        fontSize={fontScale.fontSize}
+        fontSize={fontSize}
       />
 
       {(song.tags || song.youtube_url) && (

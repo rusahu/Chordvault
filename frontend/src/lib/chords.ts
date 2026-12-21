@@ -453,10 +453,6 @@ function availableHeight(output: Element): number {
   return viewportHeight() - documentTop(output) - dockHeight() - FIT_MARGIN;
 }
 
-function fitsVertically(output: Element): boolean {
-  return output.scrollHeight <= availableHeight(output);
-}
-
 /**
  * Chord and lyric pairs are laid out as inline-flex columns that do not shrink,
  * so a bigger font or a narrower column can push a line off the side. The wrap
@@ -464,6 +460,12 @@ function fitsVertically(output: Element): boolean {
  */
 function fitsHorizontally(wrap: Element): boolean {
   return wrap.scrollWidth <= wrap.clientWidth;
+}
+
+// A lyric without spaces can wrap inside one pair even when the row is no taller than that pair.
+function wrapsWithinPair(pair: Element, rowWidth: number): boolean {
+  if (pair.clientWidth < rowWidth - 1) return false;
+  return [...pair.children].some(part => part.clientHeight > parseFloat(getComputedStyle(part).lineHeight) + 1);
 }
 
 /**
@@ -479,11 +481,13 @@ function wrapsChordLines(output: Element): boolean {
     if (!pairs.length) continue;
     const tallestPair = Math.max(...pairs.map((pair) => pair.getBoundingClientRect().height));
     if (tallestPair > 0 && row.getBoundingClientRect().height > tallestPair * 1.5) return true;
+    const rowWidth = row.clientWidth;
+    if (pairs.some(pair => wrapsWithinPair(pair, rowWidth))) return true;
   }
   return false;
 }
 
-export function autoFit(): FitLayout {
+export function autoFit(): FitLayout & { needsScroll?: boolean } {
   if (typeof window === 'undefined') return { fontSize: 0, twoCol: false };
 
   const wrap = document.querySelector('.chord-sheet-wrap') as HTMLElement | null;
@@ -491,24 +495,33 @@ export function autoFit(): FitLayout {
   if (!wrap || !output) return { fontSize: 0, twoCol: false };
 
   const restore = captureFitLayout(wrap);
-  const startingTwoCol = wrap.classList.contains('two-col');
-  const isDesktop = window.innerWidth >= TWO_COL_MIN_WIDTH;
+  let wrapped: FitLayout | undefined;
+  let shortest: FitLayout | undefined;
+  let leastOverflow = Infinity;
 
-  const candidates = fitCandidates(isDesktop);
-  const fitsOnScreen = (candidate: FitLayout) => {
-    applyFitLayout(wrap, candidate);
-    return fitsVertically(output) && fitsHorizontally(wrap);
-  };
+  try {
+    for (const candidate of fitCandidates(window.innerWidth >= TWO_COL_MIN_WIDTH)) {
+      applyFitLayout(wrap, candidate);
+      if (!fitsHorizontally(wrap)) continue;
 
-  // Prefer a layout that keeps every chord line intact. Only if no such layout
-  // exists is a wrapped one better than nothing.
-  const fitted = candidates.find((c) => fitsOnScreen(c) && !wrapsChordLines(output))
-    ?? candidates.find(fitsOnScreen);
+      // The first section's margin can move the sheet when columns change.
+      const overflow = output.scrollHeight - availableHeight(output);
+      if (overflow <= 0) {
+        if (!wrapsChordLines(output)) return candidate;
+        wrapped ??= candidate;
+      } else if (overflow < leastOverflow) {
+        shortest = candidate;
+        leastOverflow = overflow;
+      }
+    }
+  } finally {
+    restore();
+  }
 
-  restore();
-  // Nothing fits at any size. Stay readable at the normal font and leave the
-  // column count alone: a layout Fit cannot justify is worse than no change.
-  return fitted ?? { fontSize: 0, twoCol: startingTwoCol };
+  // A complete chart wins even with wrapping. Otherwise minimize vertical
+  // scrolling without pushing chords off the side, where swipe changes songs.
+  if (wrapped) return wrapped;
+  return { ...(shortest ?? { fontSize: FIT_MIN_FONT, twoCol: false }), needsScroll: true };
 }
 
 export function resolveEffectivePreferences(
