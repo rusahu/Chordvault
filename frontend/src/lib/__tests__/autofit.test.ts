@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { autoFit } from '../chords';
+import { autoFit, selectFit } from '../autoFit';
 
 /**
  * jsdom performs no layout, so the sheet is simulated: one column of text at
@@ -213,5 +213,28 @@ describe('autoFit', () => {
   it('returns a neutral layout when no sheet is mounted', () => {
     document.body.innerHTML = '';
     expect(autoFit()).toEqual({ fontSize: 0, twoCol: false });
+  });
+});
+
+describe('Fit selection without browser measurements', () => {
+  it('keeps looking past a larger wrapped layout and stops on the first intact fit', () => {
+    const tried: number[] = [];
+    const result = selectFit(639, ({ fontSize, twoCol }) => {
+      expect(twoCol).toBe(false);
+      tried.push(fontSize);
+      return { overflow: 0, wrapped: fontSize > 1 };
+    });
+    expect(result).toEqual({ fontSize: 1, twoCol: false });
+    expect(tried).toEqual([3, 2, 1]);
+  });
+
+  it('skips width failures and keeps the first candidate on equal overflow', () => {
+    const result = selectFit(640, ({ fontSize }) => fontSize > 0 ? null : { overflow: 4, wrapped: false });
+    expect(result).toEqual({ fontSize: 0, twoCol: true, needsScroll: true });
+  });
+
+  it('prefers the largest complete wrapped chart over any partial fit', () => {
+    const result = selectFit(800, ({ twoCol }) => ({ overflow: twoCol ? 1 : 0, wrapped: true }));
+    expect(result).toEqual({ fontSize: 3, twoCol: false });
   });
 });

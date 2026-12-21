@@ -22,7 +22,7 @@ import { SettingsPanel } from '../components/SettingsPanel';
 import { EmptyState } from '../components/EmptyState';
 import { SetlistEntryEditor } from '../components/SetlistEntryEditor';
 import { Loading } from '../components/Loading';
-import { clampFontSize } from '../lib/chords';
+import { clampFontSize } from '../lib/displayPreferences';
 import { useRenderedChords } from '../hooks/useRenderedChords';
 import { useSetlistPreferences } from '../hooks/useSetlistPreferences';
 import { stepKey } from '../lib/keys';

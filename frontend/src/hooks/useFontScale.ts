@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 import { useLocalStorage } from '@mantine/hooks';
-import { clampFontSize } from '../lib/chords';
+import { clampFontSize } from '../lib/displayPreferences';
 
 export function useFontScale() {
   const [fontSize, setFontSize] = useLocalStorage({
