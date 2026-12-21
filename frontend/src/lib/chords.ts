@@ -462,6 +462,12 @@ function fitsHorizontally(wrap: Element): boolean {
   return wrap.scrollWidth <= wrap.clientWidth;
 }
 
+// A lyric without spaces can wrap inside one pair even when the row is no taller than that pair.
+function wrapsWithinPair(pair: Element, rowWidth: number): boolean {
+  if (pair.clientWidth < rowWidth - 1) return false;
+  return [...pair.children].some(part => part.clientHeight > parseFloat(getComputedStyle(part).lineHeight) + 1);
+}
+
 /**
  * A chord line that wraps drops its tail onto a second visual line, away from
  * the chords above it, so the sheet stops lining up. Two narrow columns cause
@@ -475,6 +481,8 @@ function wrapsChordLines(output: Element): boolean {
     if (!pairs.length) continue;
     const tallestPair = Math.max(...pairs.map((pair) => pair.getBoundingClientRect().height));
     if (tallestPair > 0 && row.getBoundingClientRect().height > tallestPair * 1.5) return true;
+    const rowWidth = row.clientWidth;
+    if (pairs.some(pair => wrapsWithinPair(pair, rowWidth))) return true;
   }
   return false;
 }

@@ -96,16 +96,24 @@ export function SongView({ songId, navigate }: SongViewProps) {
   const chord = useChordRenderer(content);
   const { setTargetKey: resetChordKey, setNashville: resetChordNashville } = chord;
   const fontScale = useFontScale();
+  const [temporaryFont, setTemporaryFont] = useState<number | null>(null);
+  const fontSize = temporaryFont ?? fontScale.fontSize;
   const twoColState = useTwoCol();
 
+  const saveFontSize = (size: number) => {
+    setTemporaryFont(null);
+    fontScale.setFontSizeTo(size);
+  };
+
   const handleAutoFit = () => {
-    const result = fitChordSheet(fontScale.fontSize, twoColState.twoCol);
-    fontScale.setFontSizeTo(result.fontSize);
+    const result = fitChordSheet(fontSize, twoColState.twoCol);
+    if (result.needsScroll) setTemporaryFont(result.fontSize);
+    else saveFontSize(result.fontSize);
     twoColState.setTwoColTo(result.twoCol);
   };
 
-  // Reset key/nashville when navigating to a different song
   useEffect(() => {
+    setTemporaryFont(null);
     resetChordKey(null);
     resetChordNashville(false);
   }, [songId, resetChordKey, resetChordNashville]);
@@ -212,10 +220,10 @@ export function SongView({ songId, navigate }: SongViewProps) {
         onNashvilleChange={chord.toggleNashville}
         twoCol={twoColState.twoCol}
         onTwoColToggle={twoColState.toggleTwoCol}
-        fontSize={fontScale.fontSize}
-        onFontChange={fontScale.changeFontSize}
+        fontSize={fontSize}
+        onFontChange={delta => saveFontSize(fontSize + delta)}
         onReset={() => {
-          fontScale.resetFontSize();
+          saveFontSize(0);
           twoColState.setTwoColTo(false);
         }}
         onPickKey={chord.pickKey}
@@ -227,7 +235,7 @@ export function SongView({ songId, navigate }: SongViewProps) {
       <ChordSheet
         html={chord.renderedHtml}
         twoCol={twoColState.twoCol}
-        fontSize={fontScale.fontSize}
+        fontSize={fontSize}
       />
 
       {(song.tags || song.youtube_url) && (

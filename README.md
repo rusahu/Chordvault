@@ -88,7 +88,7 @@ Offline access needs HTTPS (or localhost). The app and fonts take about 22 MB be
 - **PDF export:** export a single song or an entire setlist with selectable text on a white page, black lyrics, and larger brick-red chords. Embedded regular and semibold fonts preserve Chinese text, and long titles wrap above the metadata. Shrinks long songs toward one page when possible; keeps the requested size if they still need multiple pages.
 - **Settings panel:** global defaults (number notation, hide YouTube, multi-column, font size) with session-level per-song overrides
 - **Multi-column layout:** split long chord sheets into columns for landscape or wide screens
-- **Font size A-/A+ & Auto-Fit:** adjustable font scale with reset, or fit font and columns to the available screen space. Song view remembers both manual and Fit-selected font sizes in your browser. Playback's per-song font and Fit overrides last for the current session. Chords are slightly larger than lyrics.
+- **Font size A-/A+ & Auto-Fit:** adjustable font scale with reset, or fit font and columns to the available screen space. Song view remembers manual font changes and the size chosen when the whole song fits. If scrolling is still needed, Fit reduces it for this song without changing your saved size. Playback's per-song font and Fit overrides last for the current session. Chords are slightly larger than lyrics.
 - **Inline editing:** fix chords mid-session, save to the entry or as a new version
 
 ### Admin & Team

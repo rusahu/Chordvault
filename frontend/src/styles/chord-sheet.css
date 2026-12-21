@@ -39,7 +39,7 @@
 .chord-sheet .paragraph:has(h3.label) { padding-top: calc(0.7em * var(--sheet-spacing)); }
 .chord-sheet .row { display: block; white-space: pre-wrap; line-height: 1.1; margin-bottom: calc(0.62em * var(--sheet-spacing)); }
 .chord-sheet .row:last-child { margin-bottom: 0; }
-.chord-sheet .column { display: inline-flex; flex-direction: column; vertical-align: top; flex-shrink: 0; margin-right: 1px; }
+.chord-sheet .column { display: inline-flex; flex-direction: column; vertical-align: top; flex-shrink: 0; max-width: 100%; margin-right: 1px; }
 
 .chord-sheet .chord {
   font-family: var(--font-chord);
@@ -49,7 +49,8 @@
   color: var(--chord);
   min-height: 1.12em;
   display: block;
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   letter-spacing: 0;
   padding-right: 0.4ch;
 }
@@ -59,7 +60,8 @@
   font-size: calc(1em * var(--font-scale));
   font-weight: 400;
   color: var(--text);
-  white-space: pre;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   line-height: 1.32;
   min-height: 1.32em;
   display: block;
