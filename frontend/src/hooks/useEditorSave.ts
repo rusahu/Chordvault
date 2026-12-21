@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { notifyError } from '../lib/errors';
 import { useDraftReloadGuard, withReloadHeld } from './useReloadOnUpdate';
 
@@ -6,6 +6,11 @@ import { useDraftReloadGuard, withReloadHeld } from './useReloadOnUpdate';
 export function useEditorSave(dirty: boolean) {
   const [saving, setSaving] = useState(false);
   const busy = useRef(false);
+  const active = useRef(false);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => { active.current = false; };
+  }, []);
   useDraftReloadGuard(dirty || saving);
   const saveAndLeave = async (save: () => Promise<void>) => {
     if (busy.current) return;
@@ -13,10 +18,11 @@ export function useEditorSave(dirty: boolean) {
     setSaving(true);
     try { await withReloadHeld(save); }
     catch (error) {
+      if (!active.current) return;
       busy.current = false;
       setSaving(false);
       notifyError(error);
     }
   };
-  return { saving, saveAndLeave };
+  return { saving, saveAndLeave, active };
 }

@@ -1,3 +1,4 @@
+import { ChordProParser } from 'chordsheetjs';
 import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
 import { useChordRenderer } from '../useChordRenderer';
@@ -29,4 +30,26 @@ describe('useChordRenderer transpose', () => {
     act(() => { result.current.stepCurrentKey(-1); });
     expect(result.current.targetKey).toBe('G');
   });
+});
+
+it('parses once per chart across key changes, numeric notation and reset', () => {
+  const parse = vi.spyOn(ChordProParser.prototype, 'parse');
+  try {
+    const { result, rerender } = renderHook((content: string) => useChordRenderer(content), { initialProps: CONTENT });
+    expect(parse).toHaveBeenCalledTimes(1);
+    const original = result.current.renderedHtml;
+    for (const key of ['D', 'G', 'C']) act(() => result.current.pickKey(key));
+    act(() => result.current.toggleNashville(true));
+    expect(result.current.renderedHtml).toContain('>1<');
+    act(() => result.current.toggleNashville(false));
+    act(() => result.current.resetKey());
+    expect(result.current.renderedHtml).toBe(original);
+    expect(parse).toHaveBeenCalledTimes(1);
+    rerender('[C]Another song');
+    expect(result.current.currentKey).toBe('C');
+    expect(result.current.hasKey).toBe(false);
+    expect(parse).toHaveBeenCalledTimes(2);
+    rerender('Just lyrics');
+    expect(parse).toHaveBeenCalledTimes(3);
+  } finally { parse.mockRestore(); }
 });

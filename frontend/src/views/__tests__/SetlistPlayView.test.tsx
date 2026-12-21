@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor, cleanup } from '@testing-library/react';
 import { Mock } from 'vitest';
 import { SetlistPlayView } from '../SetlistPlayView';
 import { useSetlistPlayer } from '../../hooks/useSetlistPlayer';
@@ -15,7 +15,6 @@ vi.mock('../../lib/chords', async () => {
   return {
     ...actual,
     autoFit: vi.fn().mockReturnValue({ fontSize: -1, twoCol: true }),
-    renderChordPro: vi.fn().mockReturnValue('<div id="chord-output">Song Content</div>'),
   };
 });
 
@@ -103,11 +102,11 @@ describe('SetlistPlayView edit song', () => {
 describe('SetlistPlayView inline editor save as version', () => {
   const updateEntry = vi.fn();
 
-  function renderEditor(text: string, button = 'setlist.saveAsVersion') {
+  function renderEditor(text: string, button: string | null = 'setlist.saveAsVersion') {
     (useSetlistPlayer as Mock).mockReturnValue({
       setlist: { id: 4, entries: [] },
       entry: { entry_id: 7, song_id: 42, title: 'Song', content: '{title: Song}\n[C]a' },
-      index: 0, total: 1,
+      index: 1, total: 3,
       prev: vi.fn(), next: vi.fn(), exit: vi.fn(), updateEntry,
       isModified: false, saveOnline: vi.fn(), saveLocal: vi.fn(),
     });
@@ -115,10 +114,74 @@ describe('SetlistPlayView inline editor save as version', () => {
     const shortcuts = (useKeyboardShortcuts as Mock).mock.lastCall![0];
     act(() => shortcuts.e(new KeyboardEvent('keydown', { key: 'e' })));
     fireEvent.change(screen.getByLabelText('Setlist chord sheet'), { target: { value: text } });
-    fireEvent.click(screen.getByRole('button', { name: button }));
+    if (button) fireEvent.click(screen.getByRole('button', { name: button }));
+    return (useSetlistPlayer as Mock).mock.results[0].value;
   }
 
   beforeEach(() => { vi.clearAllMocks(); apiCall.mockResolvedValue({ id: 99 }); });
+
+  it.each([['ArrowRight', 'next'], ['ArrowLeft', 'prev']])('guards %s and preserves the draft on dismissal', async (key, action) => {
+    const player = renderEditor('[D]Unsaved', null);
+    const press = () => act(() => (useKeyboardShortcuts as Mock).mock.lastCall![0][key](new KeyboardEvent('keydown')));
+    press();
+    press();
+    expect(player[action]).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    fireEvent.click(screen.getByText('setlist.keepEditing'));
+    expect(screen.getByTestId('editor')).toHaveValue('[D]Unsaved');
+    press();
+    fireEvent.click(screen.getByText('setlist.discard'));
+    expect(player[action]).toHaveBeenCalledTimes(1);
+    expect(apiCall).not.toHaveBeenCalled();
+  });
+
+  it('guards Cancel and Escape until undo restores the original', () => {
+    renderEditor('[D]Unsaved', null);
+    fireEvent.click(screen.getByText('songEdit.cancel'));
+    fireEvent.click(screen.getByText('setlist.keepEditing'));
+    const escape = () => act(() => (useKeyboardShortcuts as Mock).mock.lastCall![0].Escape());
+    escape();
+    fireEvent.click(screen.getByText('setlist.keepEditing'));
+    fireEvent.change(screen.getByTestId('editor'), { target: { value: '{title: Song}\n[C]a' } });
+    escape();
+    expect(screen.queryByTestId('editor')).toBeNull();
+  });
+
+  it('holds navigation through a slow save and protects the draft after a failed save', async () => {
+    let reject!: (error: Error) => void;
+    apiCall.mockReturnValueOnce(new Promise((_, fail) => { reject = fail; }));
+    const player = renderEditor('[D]Unsaved', 'setlist.saveToSetlist');
+    const next = () => act(() => (useKeyboardShortcuts as Mock).mock.lastCall![0].ArrowRight(new KeyboardEvent('keydown')));
+    next();
+    expect(player.next).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await act(async () => reject(new Error('Save failed')));
+    next();
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByTestId('editor')).toHaveValue('[D]Unsaved');
+  });
+
+  it.each(['POST', 'PUT'])('stops a version save if the editor is removed during %s', async pending => {
+    let finish!: (value: { id: number }) => void;
+    if (pending === 'PUT') apiCall.mockResolvedValueOnce({ id: 99 });
+    apiCall.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    renderEditor('{title: Song}\n[D]changed');
+    await waitFor(() => expect(apiCall).toHaveBeenCalledWith(pending, expect.anything(), expect.anything()));
+    cleanup();
+    await act(async () => finish({ id: 99 }));
+    expect(apiCall).toHaveBeenCalledTimes(pending === 'POST' ? 1 : 2);
+    expect(updateEntry).not.toHaveBeenCalled();
+    expect(showStatusNotification).not.toHaveBeenCalled();
+  });
+
+  it('retries just the override when the version was already created', async () => {
+    apiCall.mockResolvedValueOnce({ id: 99 }).mockRejectedValueOnce(new Error('Save failed'));
+    renderEditor('{title: Song}\n[D]changed');
+    await waitFor(() => expect(showStatusNotification).toHaveBeenCalledWith('Save failed', 'error'));
+    fireEvent.click(screen.getByText('setlist.saveAsVersion'));
+    await waitFor(() => expect(updateEntry).toHaveBeenCalledTimes(1));
+    expect(apiCall.mock.calls.map(call => call[0])).toEqual(['POST', 'PUT', 'PUT']);
+  });
 
   it('saves chords over lyrics as ChordPro with a key', async () => {
     renderEditor('{title: Song}\nG       C\nAmazing grace');

@@ -1,6 +1,6 @@
 import * as ChordSheetJS from 'chordsheetjs';
 import { escHtml } from './util';
-import { normalizeKey, normalizeChord } from './keys';
+import { normalizeKey, normalizeChord, getTransposeDelta } from './keys';
 import { CHORD_TOKEN, cleanChordName } from './chordTokens';
 import { extractDirective } from '../../../shared/chordpro.mjs';
 import type { SetlistEntry, SetlistPreferences } from '../types';
@@ -56,7 +56,7 @@ export function updateDirective(content: string, name: string, value: string | n
   return lines.join('\n');
 }
 
-export function parseSongAutoWithFormat(rawContent: string): { song: ChordSheetJS.Song; format: string | null } | null {
+function normalizeInput(rawContent: string): string {
   // Pre-process content: force all chords to preferred enharmonic spellings (Sharps)
   // and fix spacing issues in slash chords (e.g. [A / C#] -> [A/C#]) BEFORE parsing.
   // This ensures transpose and Nashville work correctly.
@@ -74,6 +74,14 @@ export function parseSongAutoWithFormat(rawContent: string): { song: ChordSheetJ
     return line;
   }).join('\n');
 
+  return content;
+}
+
+export function parseSongAutoWithFormat(rawContent: string) {
+  return parseNormalized(normalizeInput(rawContent));
+}
+
+function parseNormalized(content: string): { song: ChordSheetJS.Song; format: string | null } | null {
   // Detect true ChordPro bracket chords — exclude section labels like [Chorus], [Bridge]
   const bracketContents = (content.match(/\[([A-G][^\]]*)\]/g) || []).map(b => b.slice(1, -1));
   const hasBracketChords = bracketContents.some(c => !SECTION_LABEL_RE.test(c));
@@ -86,6 +94,7 @@ export function parseSongAutoWithFormat(rawContent: string): { song: ChordSheetJ
   const isChordPro = hasBracketChords || (hasDirectives && !hasChordsOverLyrics);
   const order = isChordPro ? [0, 1, 2] : [1, 2, 0];
 
+  let lyricsOnly: ParsedSong = null;
   for (const idx of order) {
     const p = PARSERS[idx];
     try {
@@ -101,14 +110,11 @@ export function parseSongAutoWithFormat(rawContent: string): { song: ChordSheetJ
         )
       );
       if (hasChords) return { song, format: p.label };
+      if (p.label === 'ChordPro') lyricsOnly = song;
     } catch { /* try next parser */ }
   }
 
-  // Fallback: parse as ChordPro (lyrics only, no chords detected)
-  try {
-    return { song: new ChordSheetJS.ChordProParser().parse(content), format: null };
-  } catch { /* fall through */ }
-  return null;
+  return lyricsOnly ? { song: lyricsOnly, format: null } : null;
 }
 
 export function parseSongAuto(content: string): ChordSheetJS.Song | null {
@@ -292,28 +298,46 @@ class ResponsiveHtmlFormatter {
   }
 }
 
-export function prepareSong(content: string, semitones = 0, nashville = false): ChordSheetJS.Song | null {
+type ParsedSong = ChordSheetJS.Song | null;
+
+export function parseChordPro(content: string): ParsedSong {
+  try { return new ChordSheetJS.ChordProParser().parse(content); }
+  catch { return null; }
+}
+
+export function parseChart(content: string) {
+  const normalized = normalizeInput(content);
+  const result = parseNormalized(normalized);
+  const song = result?.song ?? null;
+  // Key lookup historically reads raw ChordPro, even for imported or normalized charts.
+  const source = normalized === content && (!result?.format || result.format === 'ChordPro') ? song : parseChordPro(content);
+  return { song, source };
+}
+
+export function transposeSong(song: ParsedSong, semitones: number): ParsedSong {
+  try { return song && semitones ? song.transpose(semitones) : song; }
+  catch { return null; }
+}
+
+function displaySong(song: ParsedSong, nashville: boolean): ParsedSong {
+  if (!song) return null;
   try {
-    const song = parseSongAuto(content);
-    if (!song) return null;
+    const fixed = fixChordAccidentals(song);
+    return nashville && fixed.key ? convertToNashville(fixed, fixed.key) : fixed;
+  } catch { return null; }
+}
 
-    // Fix accidentals after transposition to preserve sharp preference and prevent auto-correction
-    const transposed = fixChordAccidentals(semitones !== 0 ? song.transpose(semitones) : song);
-
-    const key = transposed.key;
-
-    if (nashville && key && ChordSheetJS.Chord) {
-      return convertToNashville(transposed, key);
-    }
-    return transposed;
-  } catch {
-    return null;
-  }
+export function prepareSong(content: string, semitones = 0, nashville = false): ParsedSong {
+  return displaySong(transposeSong(parseSongAuto(content), semitones), nashville);
 }
 
 export function renderChordPro(content: string, semitones = 0, nashville = false): string {
+  return renderSong(content, transposeSong(parseSongAuto(content), semitones), nashville);
+}
+
+export function renderSong(content: string, played: ParsedSong, nashville: boolean): string {
   try {
-    const song = prepareSong(content, semitones, nashville);
+    const song = displaySong(played, nashville);
     if (!song) throw new Error('parse failed');
     return `<div class="chord-sheet">${new ResponsiveHtmlFormatter().format(song)}</div>`;
   } catch {
@@ -346,26 +370,24 @@ function convertToNashville(song: ChordSheetJS.Song, key: string): ChordSheetJS.
   });
 }
 
-export function getSongKey(content: string, semitones = 0): string {
+export function songKeyInfo(song: ParsedSong) {
   try {
-    const parser = new ChordSheetJS.ChordProParser();
-    const song = parser.parse(content);
-    const transposed = semitones !== 0 ? song.transpose(semitones) : song;
-    const key = transposed.key;
-    if (key) return normalizeKey(key);
-    // Fallback: derive key from first chord
-    const root = firstChordRoot(transposed);
-    if (root) return normalizeKey(root);
-  } catch { /* fall through */ }
-  return '';
+    const key = song?.key;
+    const root = key || (song && firstChordRoot(song));
+    return { key: root ? normalizeKey(root) : '', hasKey: !!key };
+  } catch { return { key: '', hasKey: false }; }
 }
 
-export function songHasKey(content: string, semitones: number): boolean {
-  try {
-    const song = new ChordSheetJS.ChordProParser().parse(content);
-    const transposed = semitones ? song.transpose(semitones) : song;
-    return !!transposed.key;
-  } catch { return false; }
+export function getSongKey(content: string, semitones = 0): string {
+  return songKeyInfo(transposeSong(parseChordPro(content), semitones)).key;
+}
+
+export function playInKey(source: ParsedSong, targetKey?: string | null) {
+  const written = songKeyInfo(source);
+  const transpose = targetKey ? getTransposeDelta(written.key, targetKey) : 0;
+  const played = transposeSong(source, transpose);
+  const { key, hasKey } = transpose ? songKeyInfo(played) : written;
+  return { played, transpose, sourceKey: written.key, currentKey: key, hasKey };
 }
 
 export function clampFontSize(val: number): number {

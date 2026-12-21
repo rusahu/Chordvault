@@ -1,4 +1,4 @@
-import { extractDirective, updateDirective, toChordPro, ensureKeyDirective, detectFormat, getSongKey, songHasKey } from '../chords';
+import { extractDirective, updateDirective, toChordPro, ensureKeyDirective, detectFormat, getSongKey, parseChordPro, songKeyInfo, transposeSong } from '../chords';
 
 // ─── extractDirective ───────────────────────────────────────────────
 
@@ -381,6 +381,7 @@ describe('ensureKeyDirective', () => {
 import { prepareSong } from '../chords';
 
 describe('key metadata', () => {
+  const songHasKey = (text: string, shift: number) => songKeyInfo(transposeSong(parseChordPro(text), shift)).hasKey;
   it('distinguishes explicit key metadata from inferred roots', () => {
     expect(songHasKey('{key: G}\n[G]a', 2)).toBe(true);
     expect(songHasKey('[G]a', 0)).toBe(false);

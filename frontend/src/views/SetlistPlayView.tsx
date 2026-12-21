@@ -1,7 +1,8 @@
 import { Alert, Button, Box, Text } from '@mantine/core';
 import { IconLock } from '@tabler/icons-react';
 import { useOffline } from '../context/OfflineContext';
-import { useState, useCallback, useMemo } from 'react';
+import type { RequestLeave } from '../hooks/useSetlistDraftGuard';
+import { useState, useCallback, useMemo, useRef, type Ref } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import { useSwipe } from '../hooks/useSwipe';
@@ -25,13 +26,14 @@ import { clampFontSize } from '../lib/chords';
 import { useRenderedChords } from '../hooks/useRenderedChords';
 import { useSetlistPreferences } from '../hooks/useSetlistPreferences';
 import { stepKey } from '../lib/keys';
-import { entryContent, entryStartKey } from '../lib/setlistKeys';
+import { entryContent } from '../lib/setlistKeys';
 import { songEditFromSetlist } from '../lib/songEditRoute';
 import { usePdfExport } from '../hooks/usePdfExport';
 import type { Setlist } from '../types';
 import type { Navigate } from '../lib/routes';
 
 interface SetlistPlayViewProps {
+  blockHash?: Ref<() => boolean>;
   setlistId: number | string;
   isLocal?: boolean;
   initialIndex?: number;
@@ -40,11 +42,18 @@ interface SetlistPlayViewProps {
   navigate: Navigate;
 }
 
-export function SetlistPlayView({ setlistId, isLocal: _isLocal, initialIndex, initialEntry, playback, navigate }: SetlistPlayViewProps) {
+export function SetlistPlayView({ blockHash, setlistId, isLocal: _isLocal, initialIndex, initialEntry, playback, navigate }: SetlistPlayViewProps) {
   const { t } = useI18n();
 
   const { readOnly } = useOffline();
   const [editing, setEditing] = useState(false);
+
+  const editor = useRef<RequestLeave>(null);
+  const leave = useCallback((proceed: () => void) => {
+    if (editor.current) editor.current(proceed);
+    else proceed();
+  }, []);
+  const cancelEdit = useCallback(() => leave(() => setEditing(false)), [leave]);
 
   // Global setlist settings
   const [slNashville, setSlNashville] = useState(false);
@@ -83,15 +92,15 @@ export function SetlistPlayView({ setlistId, isLocal: _isLocal, initialIndex, in
   const effTwoCol = effectivePrefs.twoCol;
   const effFont = effectivePrefs.fontSize;
   const hideYt = effectivePrefs.hideYt;
-  const { renderedHtml, currentKey: keyDisplay, hasKey } = useRenderedChords(content, entry?.target_key, !!effNum);
+  const { renderedHtml, currentKey: keyDisplay, sourceKey, hasKey } = useRenderedChords(content, entry?.target_key, !!effNum);
 
   // Key stepping
   const stepEntryKey = useCallback((direction: 1 | -1) => {
     if (!entry) return;
-    const current = entryStartKey(entry);
+    const current = entry.target_key || sourceKey;
     if (!current) return;
     updateEntry({ target_key: stepKey(current, direction) });
-  }, [entry, updateEntry]);
+  }, [entry, sourceKey, updateEntry]);
 
   // Per-song overrides
   const toggleEntryNum = useCallback((checked: boolean) => {
@@ -126,21 +135,24 @@ export function SetlistPlayView({ setlistId, isLocal: _isLocal, initialIndex, in
     setEditing(true);
   }, [entry, setlist, readOnly]);
 
+  const onPrev = useCallback(() => { if (index > 0) leave(prev); }, [index, leave, prev]);
+  const onNext = useCallback(() => { if (index < total - 1) leave(next); }, [index, total, leave, next]);
+
   // Swipe
-  const swipeRef = useSwipe({ onNext: next, onPrev: prev, enabled: !editing && !!setlist });
+  const swipeRef = useSwipe({ onNext, onPrev, enabled: !editing && !!setlist });
 
   // Keyboard shortcuts
   const shortcuts = useMemo(() => ({
-    'ArrowLeft': (e: KeyboardEvent) => { e.preventDefault(); prev(); },
-    'ArrowRight': (e: KeyboardEvent) => { e.preventDefault(); next(); },
+    'ArrowLeft': (e: KeyboardEvent) => { e.preventDefault(); onPrev(); },
+    'ArrowRight': (e: KeyboardEvent) => { e.preventDefault(); onNext(); },
     'ArrowUp': (e: KeyboardEvent) => { e.preventDefault(); stepEntryKey(1); },
     'ArrowDown': (e: KeyboardEvent) => { e.preventDefault(); stepEntryKey(-1); },
     'n': () => { if (entry) toggleEntryNum(!effNum); },
     'N': () => { if (entry) toggleEntryNum(!effNum); },
     'e': (e: KeyboardEvent) => { e.preventDefault(); openEditor(); },
     'E': (e: KeyboardEvent) => { e.preventDefault(); openEditor(); },
-    'Escape': () => { if (editing) setEditing(false); else exit(); },
-  }), [prev, next, stepEntryKey, entry, effNum, toggleEntryNum, openEditor, editing, exit]);
+    'Escape': () => { if (editing) cancelEdit(); else exit(); },
+  }), [onPrev, onNext, cancelEdit, stepEntryKey, entry, effNum, toggleEntryNum, openEditor, editing, exit]);
 
   useKeyboardShortcuts(shortcuts, !!setlist);
 
@@ -210,9 +222,9 @@ export function SetlistPlayView({ setlistId, isLocal: _isLocal, initialIndex, in
     canReset,
   };
   const editSong = user && !readOnly && !entry.is_private_placeholder
-    ? () => navigate('song-edit', songEditFromSetlist(entry.song_id, 'setlist-play', setlistId, index, setlist.isLocal ? undefined : entry.entry_id))
+    ? () => leave(() => navigate('song-edit', songEditFromSetlist(entry.song_id, 'setlist-play', setlistId, index, setlist.isLocal ? undefined : entry.entry_id)))
     : undefined;
-  const nav: PlaybackNav = { onPrev: prev, onNext: next, hasPrev: index > 0, hasNext: index < total - 1 };
+  const nav: PlaybackNav = { onPrev, onNext, hasPrev: index > 0, hasNext: index < total - 1 };
   const more = (
     <PlaybackMoreMenu nashville={!!effNum} nashvilleDisabled={toolbar.nashvilleDisabled} onNashvilleChange={toggleEntryNum}
       onExportPdf={handleExportAllPdf} onReset={resetEntryLayout} canReset={canReset}
@@ -222,14 +234,14 @@ export function SetlistPlayView({ setlistId, isLocal: _isLocal, initialIndex, in
   return (
     <div ref={swipeRef} className={`setlist-play-container${layout === 'desktop' ? '' : ' has-dock'}`}>
       <PlaybackTopBar layout={layout} title={entry.title} position={`${index + 1} of ${total}, ${setlist.name}`}
-        nav={nav} onExit={exit} toolbar={toolbar} more={more}
+        nav={nav} onExit={() => leave(exit)} toolbar={toolbar} more={more}
         bpm={entry.bpm} youtubeUrl={hideYt ? null : entry.youtube_url} onEdit={editSong} />
 
 
       {editing && !entry.is_private_placeholder ? (
-        <SetlistEntryEditor setlistId={setlist.id} entry={entry}
+        <SetlistEntryEditor key={entry.entry_id} ref={editor} blockHash={blockHash} setlistId={setlist.id} entry={entry}
           onSaved={(saved) => { updateEntry({ content_override: saved }); setEditing(false); }}
-          onCancel={() => setEditing(false)} />
+          onCancel={cancelEdit} />
       ) : (
         <>
           {entry?.is_private_placeholder ? (

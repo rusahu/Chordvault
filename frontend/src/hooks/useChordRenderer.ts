@@ -1,5 +1,4 @@
-import { useState, useCallback, useMemo } from 'react';
-import { getSongKey } from '../lib/chords';
+import { useState, useCallback } from 'react';
 import { stepKey } from '../lib/keys';
 import { useRenderedChords } from './useRenderedChords';
 
@@ -7,8 +6,7 @@ export function useChordRenderer(content: string) {
   const [targetKey, setTargetKey] = useState<string | null>(null);
   const [nashville, setNashville] = useState(false);
 
-  const sourceKey = useMemo(() => getSongKey(content, 0), [content]);
-  const { transpose, renderedHtml, currentKey, hasKey } = useRenderedChords(content, targetKey, nashville);
+  const { sourceKey, transpose, renderedHtml, currentKey, hasKey } = useRenderedChords(content, targetKey, nashville);
 
   const stepCurrentKey = useCallback((direction: 1 | -1) => {
     setTargetKey((prev) => {

@@ -1,3 +1,4 @@
+import { ChordProParser } from 'chordsheetjs';
 import { render, fireEvent } from '@testing-library/react';
 import { SetlistEntryCard } from '../SetlistEntryCard';
 import type { SetlistEntry } from '../../types';
@@ -95,4 +96,21 @@ it('opens from the keyboard like a list card, but not from its own buttons', () 
   expect(onClick.mock.calls).toEqual([[3], [3]]);
   fireEvent.keyDown(card.querySelector('[aria-label="Remove"]')!, { key: 'Enter' });
   expect(onClick).toHaveBeenCalledTimes(2);
+});
+
+it('parses each chart once and only reparses changed overrides', () => {
+  const parse = vi.spyOn(ChordProParser.prototype, 'parse');
+  const cards = (override: string | null) => <>{Array.from({ length: 20 }, (_, idx) => (
+    <SetlistEntryCard key={idx} idx={idx} isEditable isLocal={false}
+      entry={{ ...ENTRY, entry_id: idx, content: ENTRY.content + idx, target_key: idx % 2 ? 'D' : null, content_override: idx === 1 ? override : null }}
+      onRemove={vi.fn()} onStepKey={vi.fn()} onClick={vi.fn()} />
+  ))}</>;
+  try {
+    const { rerender } = render(cards(null));
+    expect(parse).toHaveBeenCalledTimes(20);
+    rerender(cards(null));
+    expect(parse).toHaveBeenCalledTimes(20);
+    rerender(cards('[A]Revised'));
+    expect(parse).toHaveBeenCalledTimes(21);
+  } finally { parse.mockRestore(); }
 });

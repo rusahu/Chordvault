@@ -309,3 +309,51 @@ it('reauthorizes the exact online song only in the same session and rejects olde
   expect(await library.change(1, song, held)).toBe(false);
   expect(await library.change(1, song, await library.state())).toBe(true);
 });
+
+it('matches the same search cases as SQLite, including older setlists without prepared forms', async () => {
+  const data = snapshot();
+  const fixture = (await import('../../../../test/fixtures/search-parity.json')).default;
+  const forms: Record<string, string[]> = fixture.forms;
+  data.songs = fixture.titles.map((title, i) => ({
+    ...data.songs[0], id: i + 1, title, familyId: i === 11 ? 11 : i + 1, parent_id: i === 11 ? 11 : null,
+    content: i === 9 ? '[C]A_B' : i === 16 ? '[C]Église' : '[C]Sing', artist: i === 15 ? 'église' : '',
+  }));
+  data.catalog = data.songs.map(({ content, ...row }) => ({ ...row, search: {
+    title: [row.title.toLowerCase(), ...(forms[row.title] ?? [])], artist: [row.artist || ''],
+    lyrics: [content.slice(3).toLowerCase()], pinyin: row.id === 7 ? 'xile' : '',
+  } }));
+  data.setlists = fixture.setlists.map((name, i) => ({ ...data.setlists[0], id: i + 11, name }));
+  await save(data);
+  for (const [q, ids] of fixture.songs as [string, number[]][]) {
+    for (const own of [true, false]) {
+      const result = await library.querySongs(1, { q, own, page: 1, limit: 10 });
+      expect(result.songs.map(row => row.id), q).toEqual(ids);
+      expect(result.total).toBe(ids.length);
+      expect(result.totalPages).toBe(ids.length ? 1 : 0);
+      if (ids.includes(12)) expect(result.songs[0].version_count).toBe(2);
+    }
+  }
+  for (const [q, ids] of fixture.lists as [string, number[]][]) {
+    expect((await library.querySetlists(1, { q })).setlists.map(row => row.id), q).toEqual(ids);
+  }
+});
+
+it('matches filtered SQLite pages and version counts with a private arrangement', async () => {
+  const { filtered } = (await import('../../../../test/fixtures/search-parity.json')).default;
+  const data = snapshot();
+  data.songs = filtered.rows.filter(row => !row.user_id || row.user_id === 1).map(row => ({
+    ...data.songs[0], tags: 'choir', ...row, familyId: row.parent_id ?? row.id,
+  }));
+  data.catalog = data.songs.map(({ content: _, ...row }) => ({ ...row, search: {
+    title: [row.title.toLowerCase()], artist: ['anonymous'], lyrics: ['sing'], pinyin: '',
+  } }));
+  await save(data);
+  for (const own of [true, false]) {
+    const expected = own ? filtered.own : filtered.public;
+    for (const page of [1, 2, 3]) {
+      const { songs, ...meta } = await library.querySongs(1, { ...filtered.query, page, own });
+      expect(meta).toEqual({ total: 2, totalPages: 2, page, limit: 1 });
+      expect(songs.map(s => [s.id, s.version_count])).toEqual(expected.slice(page - 1, page));
+    }
+  }
+});

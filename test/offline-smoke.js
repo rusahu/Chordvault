@@ -34,6 +34,7 @@ async function run() {
   const insert = db.prepare('INSERT INTO songs (user_id,title,content,visibility,language,parent_id) VALUES (?,?,?,?,?,?)');
   db.transaction(() => {
     for (let i = 1; i <= 125; i++) insert.run(account, `Practice ${i}`, `{title: Practice ${i}}\n{key: C}\n{start_of_verse}\n[C]Sing a [F]new song\n{end_of_verse}`, i === 124 ? 'private' : 'public', 'en', null);
+    db.prepare('UPDATE songs SET content = content || ? WHERE id = 112').run('\n[C]讚美 主爱 100%');
     insert.run(account, '喜樂 測試', '{title: 喜樂 測試}\n{key: D}\n[D]喜樂 [G]靜謐 龍龜 麟鳳', 'public', 'zh', null);
     insert.run(account, 'Practice 1 alternate', '{title: Practice 1 alternate}\n{key: G}\n[G]Another version', 'public', 'en', 1);
     insert.run(other, 'Denied private song', '[C]Secret', 'private', 'en', null);
@@ -171,6 +172,25 @@ async function run() {
       await page.getByRole('heading', { name: 'Saved before upgrade' }).waitFor();
       console.log('Previous build upgrade kept the saved setlist and its download offline.');
     }
+    await setDisconnected(false);
+    const q = '赞美 主愛 %';
+    const api = await context.request.get(base + '/api/songs/public?q=' + encodeURIComponent(q) + '&page=1&limit=20', {
+      headers: { Authorization: 'Bearer ' + user.token },
+    });
+    const expected = (await api.json()).songs.map(song => song.title);
+    assert.deepEqual(expected, ['Practice 112']);
+    for (const offline of [false, true]) {
+      await setDisconnected(offline);
+      const browse = await context.newPage();
+      await browse.goto(base);
+      await browse.getByRole('searchbox', { name: /Search/ }).fill(q);
+      await browse.getByRole('button', { name: 'Search', exact: true }).click();
+      await browse.locator('.song-card-title').filter({ hasText: expected[0] }).waitFor();
+      await browse.waitForFunction(() => document.querySelectorAll('.song-card-title').length === 1);
+      assert.deepEqual(await browse.locator('.song-card-title').allTextContents(), expected);
+      await browse.close();
+    }
+    await setDisconnected(false);
     const { checkPlaybackSelection, checkPlaybackEviction } = require('./helpers/offline-playback');
     await checkPlaybackSelection({ page, base, db, setDisconnected });
     await checkPlaybackEviction({ page, base, db, account });
