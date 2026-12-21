@@ -1,4 +1,4 @@
-import { chordLayout, lineWords } from '../chordLayout';
+import { chordLayout } from '../chordLayout';
 
 const segs = (text: string, line = 0) => {
   const l = chordLayout(text)[line];
@@ -32,7 +32,7 @@ describe('lineWords', () => {
   const words = (text: string) => {
     const l = chordLayout(text)[0];
     if (l.kind !== 'lyrics') throw new Error('not a lyrics line');
-    return lineWords(l.segments).map((w) => w.map((p) => `${p.chord ? `[${p.chord.name}]` : ''}${p.text}@${p.from}`).join('|'));
+    return l.words.map((w) => w.map((p) => `${p.chord ? `[${p.chord.name}]` : ''}${p.letters.map(l => l.text).join('')}@${p.from}`).join('|'));
   };
 
   it('keeps a word whole across a mid-word chord, so it cannot wrap apart', () => {
@@ -41,6 +41,10 @@ describe('lineWords', () => {
 
   it('lets each Chinese character wrap on its own', () => {
     expect(words('[C]奇異[G]恩')).toEqual(['[C]奇@3', '異@4', '[G]恩@8']);
+  });
+
+  it('wraps kana with combining marks as one letter and keeps the original offsets', () => {
+    expect(words('[G]か\u3099  愛')).toEqual(['[G]か\u3099@3', '  @5', '愛@7']);
   });
 
   it('keeps chords on a chord-only line', () => {

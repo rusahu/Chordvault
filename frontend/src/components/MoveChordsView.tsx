@@ -3,7 +3,7 @@ import { Box, Group, ScrollArea, Text, TextInput } from '@mantine/core';
 import { IconCheck, IconX } from '@tabler/icons-react';
 import type { TransactionSpec } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
-import { chordLayout, lineWords, type LayoutLine } from '../lib/chordLayout';
+import { chordLayout, type LayoutLine } from '../lib/chordLayout';
 import { chordAt, type ChordToken } from '../lib/chordTokens';
 import { deleteChordToken, insertChordAt, moveChordBy, moveChordTo, renameChord } from '../lib/chordCommands';
 import { suggestChords } from '../lib/chordSuggestions';
@@ -17,16 +17,6 @@ interface MoveChordsViewProps {
 }
 
 const sameChord = (a: ChordToken, b: ChordToken) => a.from === b.from && a.to === b.to && a.name === b.name;
-
-/** One tappable position per character; the line end gets a blank one so a chord can go last. */
-function Letters({ text, from, target }: { text: string; from: number; target: number | null }) {
-  let pos = from;
-  return [...text].map((ch) => {
-    const at = pos;
-    pos += ch.length;
-    return <span key={at} data-pos={at} className={at === target ? 'move-target' : undefined}>{ch}</span>;
-  });
-}
 
 /**
  * Touch-first chord placement: the song as chords over lyrics, with no text box (so no on-screen keyboard).
@@ -79,7 +69,7 @@ export function MoveChordsView({ view, content }: MoveChordsViewProps) {
     ? <div key={l.from} className="move-line move-other">{l.text}</div>
     : (
       <div key={l.from} className="move-line">
-        {lineWords(l.segments).map((word) => (
+        {l.words.map((word) => (
           <span key={word[0].from} className="move-word">
             {word.map((s) => (
               <span key={s.from} className="move-seg">
@@ -92,7 +82,11 @@ export function MoveChordsView({ view, content }: MoveChordsViewProps) {
                     </button>
                   )}
                 </span>
-                <span className="move-lyric"><Letters text={s.text} from={s.from} target={target} /></span>
+                <span className="move-lyric">
+                  {s.letters.map(({ text, from }) => (
+                    <span key={from} data-pos={from} className={from === target ? 'move-target' : undefined}>{text}</span>
+                  ))}
+                </span>
               </span>
             ))}
           </span>
