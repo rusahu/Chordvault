@@ -316,10 +316,10 @@ it('matches the same search cases as SQLite, including older setlists without pr
   const forms: Record<string, string[]> = fixture.forms;
   data.songs = fixture.titles.map((title, i) => ({
     ...data.songs[0], id: i + 1, title, familyId: i === 11 ? 11 : i + 1, parent_id: i === 11 ? 11 : null,
-    content: i === 9 ? '[C]A_B' : '[C]Sing', artist: '',
+    content: i === 9 ? '[C]A_B' : i === 16 ? '[C]Église' : '[C]Sing', artist: i === 15 ? 'église' : '',
   }));
   data.catalog = data.songs.map(({ content, ...row }) => ({ ...row, search: {
-    title: [row.title.toLowerCase(), ...(forms[row.title] ?? [])], artist: [''],
+    title: [row.title.toLowerCase(), ...(forms[row.title] ?? [])], artist: [row.artist || ''],
     lyrics: [content.slice(3).toLowerCase()], pinyin: row.id === 7 ? 'xile' : '',
   } }));
   data.setlists = fixture.setlists.map((name, i) => ({ ...data.setlists[0], id: i + 11, name }));
@@ -335,5 +335,25 @@ it('matches the same search cases as SQLite, including older setlists without pr
   }
   for (const [q, ids] of fixture.lists as [string, number[]][]) {
     expect((await library.querySetlists(1, { q })).setlists.map(row => row.id), q).toEqual(ids);
+  }
+});
+
+it('matches filtered SQLite pages and version counts with a private arrangement', async () => {
+  const { filtered } = (await import('../../../../test/fixtures/search-parity.json')).default;
+  const data = snapshot();
+  data.songs = filtered.rows.filter(row => !row.user_id || row.user_id === 1).map(row => ({
+    ...data.songs[0], tags: 'choir', ...row, familyId: row.parent_id ?? row.id,
+  }));
+  data.catalog = data.songs.map(({ content: _, ...row }) => ({ ...row, search: {
+    title: [row.title.toLowerCase()], artist: ['anonymous'], lyrics: ['sing'], pinyin: '',
+  } }));
+  await save(data);
+  for (const own of [true, false]) {
+    const expected = own ? filtered.own : filtered.public;
+    for (const page of [1, 2, 3]) {
+      const { songs, ...meta } = await library.querySongs(1, { ...filtered.query, page, own });
+      expect(meta).toEqual({ total: 2, totalPages: 2, page, limit: 1 });
+      expect(songs.map(s => [s.id, s.version_count])).toEqual(expected.slice(page - 1, page));
+    }
   }
 });

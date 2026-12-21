@@ -6,7 +6,7 @@ import { privateSetlistEntry } from './setlists';
 import { splitTags } from './tagName';
 import { STATUS, VISIBILITY } from './constants';
 import { pageMeta, pageOffset } from '../../../shared/paging.mjs';
-import { normalizeSearchText, songQuery, SEARCH_SCORE } from '../../../shared/search.mjs';
+import { includesTerm, normalizeSearchText, songQuery, SEARCH_SCORE } from '../../../shared/search.mjs';
 
 type Database = Dexie & {
   songs: Table<OfflineSong, number>;
@@ -274,10 +274,10 @@ export function createOfflineLibrary(name = 'chordvault-offline') {
       if (query.own ? row.user_id !== accountId : row.visibility !== VISIBILITY.PUBLIC) return;
       if (query.language && row.language !== query.language) return;
       if (tags.length && !splitTags(row.tags).some(tag => tags.includes(tag))) return;
-      const fieldMatch = (forms: string[]) => terms.every(term => forms.some(form => form.includes(term)));
+      const fieldMatch = (...fields: string[][]) => terms.every(term => fields.some(forms => includesTerm(forms, term)));
       const { title, artist, lyrics } = row.search;
       const romanized = terms.length > 0 && row.search.pinyin.includes(pinyin);
-      if (terms.length && !romanized && !fieldMatch([...title, ...artist, ...lyrics])) return;
+      if (terms.length && !romanized && !fieldMatch(title, artist, lyrics)) return;
       const score = !terms.length ? 0 : fieldMatch(title) ? SEARCH_SCORE.title : fieldMatch(artist) ? SEARCH_SCORE.artist
         : romanized ? SEARCH_SCORE.pinyin : SEARCH_SCORE.lyrics;
       const previous = groups.get(row.familyId);
@@ -298,7 +298,7 @@ export function createOfflineLibrary(name = 'chordvault-offline') {
   const querySetlists = (accountId: number, query: LibraryQuery, allowStale = false) => read(accountId, allowStale ? null : 'setlists', async () => {
     const q = normalizeSearchText(query.q || '');
     const day = (s: Setlist) => s.event_date || (s.created_at || '').slice(0, 10);
-    const rows = (await db.setlists.toArray()).filter(s => (!q || (s.search ?? [normalizeSearchText(s.name)]).some(form => form.includes(q))) &&
+    const rows = (await db.setlists.toArray()).filter(s => (!q || includesTerm(s.search ?? [normalizeSearchText(s.name)], q)) &&
       (!query.dateFrom || day(s) >= query.dateFrom) && (!query.dateTo || (!!day(s) && day(s) <= query.dateTo)))
       .sort((a, b) => (b.event_date || '').localeCompare(a.event_date || '') || (b.updated_at || '').localeCompare(a.updated_at || '') || Number(a.id) - Number(b.id));
     const { meta, rows: shown } = page(rows, query);
