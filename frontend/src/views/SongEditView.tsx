@@ -4,6 +4,7 @@ import { useDisclosure } from '@mantine/hooks';
 import { Badge, Tabs, Switch, Button, TextInput, SegmentedControl, SimpleGrid, Stack, Group, Text, Box, Input, NumberInput } from '@mantine/core';
 import { IconCamera, IconLock } from '@tabler/icons-react';
 import { useState, useEffect } from 'react';
+import { flushSync } from 'react-dom';
 import { useApi } from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
@@ -16,7 +17,7 @@ import { OcrModal } from '../components/OcrModal';
 import { CodeMirrorEditor } from '../components/CodeMirrorEditor';
 import { EditorPreview } from '../components/EditorPreview';
 import { MoveChordsView } from '../components/MoveChordsView';
-import type { EditorView } from '@codemirror/view';
+import { EditorView } from '@codemirror/view';
 import { extractDirective, updateDirective } from '../lib/chords';
 import { createSongVersion, requirePreparedSong } from '../lib/songSubmit';
 import type { Song } from '../types';
@@ -54,6 +55,14 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
   const dirty = state.content !== saved.content || visibility !== saved.visibility;
   const { saving, saveAndLeave, active } = useEditorSave(dirty);
   useOfflineActivity(dirty || saving);
+
+  const jumpToChart = () => {
+    if (!editorView) return;
+    // Reveal the panel before focusing, still within the tap that opens the keyboard.
+    if (editorTab === 'preview') flushSync(() => setEditorTab('edit'));
+    editorView.focus();
+    editorView.dispatch({ effects: EditorView.scrollIntoView(editorView.state.selection.main.head, { y: 'start' }) });
+  };
 
   useEffect(() => {
     if (songId) {
@@ -149,6 +158,11 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
         onDelete={song && isOwner ? deleteSong : undefined}
       />
       <Stack gap="sm">
+        {song && (
+          <Button className="jump-to-chart" hiddenFrom="sm" onClick={jumpToChart}>
+            {t('songEdit.jumpToChart')}
+          </Button>
+        )}
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
           <TextInput label={<>{t('songEdit.titleLabel')}</>} type="text" value={state.title} onChange={(e) => handleFieldChange('title', e.target.value, editor.setTitle)} placeholder={t('songEdit.titlePlaceholder')} />
           <TextInput label={<>{t('songEdit.artistLabel')}</>} type="text" value={state.artist} onChange={(e) => handleFieldChange('artist', e.target.value, editor.setArtist)} placeholder={t('songEdit.artistPlaceholder')} />

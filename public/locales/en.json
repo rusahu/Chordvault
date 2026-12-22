@@ -52,6 +52,7 @@
   "songEdit.saveAsNewVersion": "Save as new version",
   "songEdit.saveAsMyVersion": "Save as my version",
   "songEdit.chartLabel": "Song chord chart",
+  "songEdit.jumpToChart": "Jump to chart",
   "setlist.removeSong": "Remove",
   "setlist.lowerKey": "Lower key",
   "setlist.raiseKey": "Raise key",

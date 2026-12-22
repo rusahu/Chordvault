@@ -3,7 +3,22 @@ import { SongEditView } from '../SongEditView';
 
 // ─── Mocks ──────────────────────────────────────────────────────────
 
-vi.mock('../../components/CodeMirrorEditor', () => import('../../test/codeMirrorMock'));
+vi.mock('../../components/CodeMirrorEditor', async () => {
+  const { useEffect } = await import('react');
+  const { CodeMirrorEditor: TextEditor } = await import('../../test/codeMirrorMock');
+  return {
+    CodeMirrorEditor({ onViewReady, ...props }: React.ComponentProps<typeof TextEditor> & { onViewReady: (view: unknown) => void }) {
+      useEffect(() => {
+        onViewReady({
+          focus: () => screen.getByTestId('editor').focus(),
+          state: { selection: { main: { head: 3 } } },
+          dispatch: vi.fn(),
+        });
+      }, [onViewReady]);
+      return <TextEditor {...props} />;
+    },
+  };
+});
 
 // Mock EditorPreview — not needed for sync tests
 vi.mock('../../components/EditorPreview', () => ({
@@ -70,8 +85,32 @@ describe('SongEditView action bar', () => {
     await renderEditor();
     expect(screen.getByRole('heading', { level: 1, name: 'songEdit.newSong' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'songEdit.moreActions' })).toBeNull();
+    expect(screen.queryByText('songEdit.jumpToChart')).toBeNull();
     expect(screen.queryByText('songEdit.unsaved')).toBeNull();
     fireEvent.change(screen.getByTestId('editor'), { target: { value: '[G]Amazing grace' } });
+    expect(screen.getByText('songEdit.unsaved')).toBeInTheDocument();
+  });
+
+  it('waits for the existing song before offering Jump to chart', async () => {
+    mockApiCall.mockReturnValue(new Promise(() => {}));
+    await renderEditor(5);
+    expect(screen.queryByText('songEdit.jumpToChart')).toBeNull();
+  });
+
+  it.each(['Edit', 'Preview'])('jumps from %s to the same chart without replacing the draft', async tab => {
+    serve(SONG);
+    await renderEditor(5);
+    const editor = screen.getByTestId('editor');
+    expect(editor).not.toHaveFocus();
+    fireEvent.change(editor, { target: { value: '[G]My draft' } });
+    if (tab === 'Preview') fireEvent.click(screen.getByRole('tab', { name: 'Preview', hidden: true }));
+    const jump = screen.getByText('songEdit.jumpToChart').closest('button')!;
+    expect(jump.closest('header')).toBeNull();
+    fireEvent.click(jump);
+    expect(screen.getByTestId('editor')).toBe(editor);
+    expect(editor).toBeVisible();
+    expect(editor).toHaveFocus();
+    expect(editor).toHaveValue('[G]My draft');
     expect(screen.getByText('songEdit.unsaved')).toBeInTheDocument();
   });
 
@@ -99,6 +138,7 @@ describe('SongEditView action bar', () => {
     }));
     fireEvent.click(screen.getByRole('button', { name: 'songEdit.save' }));
     expect(mockApiCall).toHaveBeenCalledWith('PUT', '/api/songs/5', expect.anything());
+    expect(screen.getByText('songEdit.jumpToChart').closest('[inert]')).not.toBeNull();
     unmount();
     await act(async () => finish());
     expect(navigate).not.toHaveBeenCalled();

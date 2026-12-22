@@ -8,7 +8,10 @@ const account = await signIn(base, scriptCredentials());
 const browser = await launchBrowser();
 try {
   for (const theme of ['light', 'dark']) {
-    const context = await newAppContext(browser, { account, storage: { cv_theme: theme }, viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+    const context = await newAppContext(browser, {
+      account, storage: { cv_theme: theme }, viewport: { width: 390, height: 844 },
+      hasTouch: true, reducedMotion: 'reduce', serviceWorkers: 'block',
+    });
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
     await page.goto(`${base}/#song/${songId}`);
@@ -24,7 +27,25 @@ try {
     });
     await page.waitForFunction(() => document.querySelector('.cm-content')?.cmTile?.root?.view.state.doc.toString().includes('{title:'));
     const before = await state();
-    await content.click();
+    const jump = page.getByRole('button', { name: 'Jump to chart' });
+    const jumpAndCheck = async expected => {
+      await jump.tap();
+      await page.waitForFunction(() => {
+        const editor = document.querySelector('.cm-content');
+        if (editor !== document.activeElement) return false;
+        const view = editor.cmTile.root.view;
+        const cursor = view.coordsAtPos(view.state.selection.main.head);
+        const actionBar = document.querySelector('.editor-action-bar').getBoundingClientRect();
+        const chordBar = document.querySelector('.cm-editor-wrap .chord-bar').getBoundingClientRect();
+        return cursor && cursor.top >= Math.max(actionBar.bottom, chordBar.bottom) && cursor.bottom <= innerHeight;
+      });
+      assert(await content.evaluate((el, original) => el === original, originalNode));
+      assert.deepEqual(await state(), expected);
+    };
+    assert.equal(await content.evaluate(el => el === document.activeElement), false);
+    await jump.waitFor();
+    assert((await jump.boundingBox()).height >= 44);
+    await jumpAndCheck(before);
     await page.keyboard.press('ControlOrMeta+End');
     await page.keyboard.insertText('\n[C]Test grace 恩典');
     await page.keyboard.press('Shift+ArrowLeft');
@@ -41,19 +62,46 @@ try {
     await page.keyboard.press('ArrowLeft');
     assert.equal(await editTab.getAttribute('aria-selected'), 'true');
     assert.deepEqual(await state(), edited);
-    for (const width of [1024, 390, 768, 390]) {
-      await page.setViewportSize({ width, height: 844 });
+    await previewTab.tap();
+    await jumpAndCheck(edited);
+    assert.equal(await editTab.getAttribute('aria-selected'), 'true');
+    for (const [width, height] of [[1024, 844], [800, 1190], [1190, 800], [768, 844], [767, 844], [390, 844]]) {
+      await page.setViewportSize({ width, height });
       assert.equal(await content.isVisible(), true);
+      assert.equal(await jump.isVisible(), width < 768);
       assert.equal(await page.locator('.editor-preview-wrap').isVisible(), width >= 768);
       assert.equal(await page.locator('.cm-editor').count(), 1);
       assert(await content.evaluate((el, original) => el === original, originalNode));
       assert.deepEqual(await state(), edited);
+      if (width === 767) await jumpAndCheck(edited);
     }
-    await content.focus();
+    await previewTab.tap();
+    await page.getByText('Move chords', { exact: true }).tap();
+    await page.locator('.move-chord').last().tap();
+    await page.getByRole('button', { name: 'Move chord right' }).tap();
+    const moved = await state();
+    assert(moved.text.endsWith('T[C]est grace 恩典'));
+    await jumpAndCheck(moved);
+    await page.keyboard.press('ControlOrMeta+z');
+    assert.equal((await state()).text, edited.text);
     await page.keyboard.press('ControlOrMeta+z');
     assert.equal((await state()).text, before.text);
+    await page.setViewportSize({ width: 767, height: 844 });
+    const bar = page.locator('.editor-action-bar');
+    if (theme === 'light') {
+      await bar.getByRole('button', { name: 'Cancel' }).tap();
+    } else {
+      await page.route('**/api/songs/**', route => route.request().method() === 'GET'
+        ? route.continue() : route.fulfill({ json: { id: Number(songId) } }));
+      await page.keyboard.press('ControlOrMeta+End');
+      await page.keyboard.insertText('\n[G]Saved draft');
+      const save = page.waitForRequest(request => request.method() !== 'GET' && request.url().includes('/api/songs/'));
+      await bar.getByRole('button', { name: /^Save( as my version)?$/ }).tap();
+      assert((await save).postDataJSON().content.includes('[G]Saved draft'));
+    }
+    await content.waitFor({ state: 'detached' });
     await context.close();
-    console.log(`PASS ${theme}: linked panels, preview flush, hidden focus, arrow keys, selection, resize and undo`);
+    console.log(`PASS ${theme}: tabs, Jump to chart, cursor clearance, Move chords, rotation, undo and ${theme === 'light' ? 'Cancel' : 'Save'}`);
   }
 } finally {
   await browser.close();
