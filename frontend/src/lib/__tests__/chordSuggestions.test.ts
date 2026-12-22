@@ -31,7 +31,7 @@ describe('songChords', () => {
 
 describe('songChords notation', () => {
   it('skips notation and spells chords the way sheets render', () => {
-    expect(songChords('[Db]a [N.C.] [x] [...] [*Riff] [G (Em F# G)] [A / Db] [C#]b')).toEqual(['C#', 'A/C#']);
+    expect(songChords('[Db]a [N.C.] [x] [x2] [...] [*Riff] [G (Em F# G)] [A / Db] [C#]b')).toEqual(['C#', 'A/C#']);
   });
 });
 

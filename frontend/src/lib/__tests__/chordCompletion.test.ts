@@ -41,3 +41,13 @@ it('shows every option, unfiltered, when asked for explicitly (Change)', () => {
 it('does not throw on chords over lyrics with no key', () => {
   expect(() => complete('G   D\nAmazing [|]')).not.toThrow();
 });
+
+it.each(['G (Em)', 'A / Db'])('explicit Change replaces all of [%s]', name => {
+  const result = complete(`[C]a [${name}|]b`, true);
+  expect([result?.from, result?.to]).toEqual([6, 6 + name.length]);
+  expect(complete(`[C]a [${name}|]b`)).toBeNull();
+});
+
+it('offers a replacement when a compound chord is the only token in a keyless song', () => {
+  expect(complete('[G (Em)|]Amazing', true)?.options.length).toBeGreaterThan(0);
+});

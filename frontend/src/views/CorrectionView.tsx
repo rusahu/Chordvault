@@ -22,23 +22,29 @@ export function CorrectionView({ songId, navigate }: CorrectionViewProps) {
   useOfflineActivity(true);
   const [content, setContent] = useState('');
   const [original, setOriginal] = useState('');
-  const { saving, saveAndLeave } = useEditorSave(content !== original);
+  const { saving, saveAndLeave, active } = useEditorSave(content !== original);
 
   useEffect(() => {
     apiCall<Song>('GET', `/api/songs/${songId}`)
       .then((s) => {
+        if (!active.current) return;
         const text = s.content.replace(/\r\n?/g, '\n');
         setOriginal(text);
         setContent(text);
       })
-      .catch((e) => { notifyError(e); navigate('browse', {}, { leave: true }); });
-  }, [songId, apiCall, navigate]);
+      .catch((e) => {
+        if (!active.current) return;
+        notifyError(e);
+        navigate('browse', {}, { leave: true });
+      });
+  }, [active, songId, apiCall, navigate]);
 
   const submit = () => {
     if (readOnly) return;
     return saveAndLeave(async () => {
       const prepared = requirePreparedSong(content, { requireLanguage: false });
       await apiCall('POST', `/api/songs/${songId}/correction`, { content: prepared.content });
+    }, () => {
       toast('Correction submitted for review', 'success');
       navigate('song-view', { id: String(songId) }, { leave: true });
     });

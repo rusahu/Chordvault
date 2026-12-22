@@ -209,6 +209,7 @@
   "moveChords.use": "Use chord {name}",
 
   "chordProblem.unclosed": "Unclosed chord bracket",
+  "chordProblem.missingOpen": "Missing opening bracket before {name}",
   "chordProblem.unknown": "Unknown chord \"{name}\"",
   "chordProblem.unmatchedStart": "Section {name} has no end",
   "chordProblem.unmatchedEnd": "Section end {name} has no start",

@@ -51,10 +51,15 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
   const editor = useSongEditor();
   const { state, handleContentChange, handleFieldChange, handleTagsChange, handleLanguageChange, setInitialContent } = editor;
 
+  const dirty = state.content !== saved.content || visibility !== saved.visibility;
+  const { saving, saveAndLeave, active } = useEditorSave(dirty);
+  useOfflineActivity(dirty || saving);
+
   useEffect(() => {
     if (songId) {
       apiCall<Song>('GET', `/api/songs/${songId}`)
         .then((s) => {
+          if (!active.current) return;
           setSong(s);
           setVisibility(normalizeVisibility(s.visibility));
 
@@ -71,9 +76,13 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
           setInitialContent(c);
           setSaved({ content: c, visibility: normalizeVisibility(s.visibility) });
         })
-        .catch((e) => { notifyError(e); navigate('my-songs', {}, { leave: true }); });
+        .catch((e) => {
+          if (!active.current) return;
+          notifyError(e);
+          navigate('my-songs', {}, { leave: true });
+        });
     }
-  }, [songId, apiCall, navigate, setInitialContent]);
+  }, [active, songId, apiCall, navigate, setInitialContent]);
 
   useEffect(() => {
     if (user) {
@@ -91,21 +100,20 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
   const save = () => saveAndLeave(async () => {
     const prepared = requirePreparedSong(state.content);
     const body = { content: prepared.content, format_detected: prepared.format, visibility };
-    if (song) {
-      await apiCall('PUT', `/api/songs/${song.id}`, body);
-      toast(t('songEdit.saved'), 'success');
-      leave('song-view', { id: String(song.id) });
-    } else {
-      const result = await apiCall<{ id: number }>('POST', '/api/songs', body);
-      toast(t('songEdit.created'), 'success');
-      navigate('song-view', { id: String(result.id) }, { leave: true });
-    }
+    if (!song) return apiCall<{ id: number }>('POST', '/api/songs', body);
+    await apiCall('PUT', `/api/songs/${song.id}`, body);
+    return song;
+  }, ({ id }) => {
+    toast(song ? t('songEdit.saved') : t('songEdit.created'), 'success');
+    if (song) leave('song-view', { id: String(id) });
+    else navigate('song-view', { id: String(id) }, { leave: true });
   });
 
   const deleteSong = () => {
     if (!song) return;
     confirmAction(t('songEdit.confirmDelete'), async () => {
       await apiCall('DELETE', `/api/songs/${song.id}`);
+      if (!active.current) return;
       toast(t('songEdit.deleted'));
       leave('my-songs');
     });
@@ -121,16 +129,12 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
   const saveAsVersion = () => {
     const targetId = songId || (song?.id);
     if (!targetId) return;
-    return saveAndLeave(async () => {
-      const result = await createSongVersion(apiCall, targetId, state.content);
+    return saveAndLeave(() => createSongVersion(apiCall, targetId, state.content), result => {
       toast(t('setlist.versionCreated'), 'success');
       leave('song-view', { id: String(result.id) });
     });
   };
 
-  const dirty = state.content !== saved.content || visibility !== saved.visibility;
-  const { saving, saveAndLeave } = useEditorSave(dirty);
-  useOfflineActivity(dirty || saving);
   const title = songId ? (isOwner ? t('songEdit.editSong') : t('songEdit.createVersion')) : t('songEdit.newSong');
 
   return (
