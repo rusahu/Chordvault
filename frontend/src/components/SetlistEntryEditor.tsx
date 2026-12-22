@@ -45,7 +45,9 @@ export function SetlistEntryEditor({ ref, blockHash, setlistId, entry, onSaved, 
       override = created.current.saved;
     }
     await apiCall('PUT', `/api/setlists/${setlistId}/entries/${entry.entry_id}`, { content_override: override });
-    if (!active.current) return;
+    return override;
+  }, override => {
+    if (override === undefined) return;
     onSaved(override);
     toast(asVersion ? t('setlist.versionCreated') : t('setlist.editSaved'), 'success');
   });

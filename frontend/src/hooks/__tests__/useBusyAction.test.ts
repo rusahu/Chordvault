@@ -35,3 +35,22 @@ it('hands a failure to a custom handler instead', async () => {
   expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'No' }));
   expect(showStatusNotification).not.toHaveBeenCalled();
 });
+
+it('lets an editor retry after failure and stays locked after success', async () => {
+  const { result } = renderHook(() => useBusyAction({ lockOnSuccess: true }));
+  const save = vi.fn().mockRejectedValueOnce(new Error('Retry')).mockResolvedValue(undefined);
+  await act(async () => { expect(await result.current.run(save)).toBe(false); });
+  expect(result.current.busy).toBe(false);
+  await act(async () => { expect(await result.current.run(save)).toBe(true); });
+  expect(result.current.busy).toBe(true);
+  expect(await result.current.run(save)).toBe(false);
+  expect(save).toHaveBeenCalledTimes(2);
+});
+
+it('ignores a retained action after unmount', async () => {
+  const { result, unmount } = renderHook(() => useBusyAction());
+  const save = vi.fn();
+  unmount();
+  expect(await result.current.run(save)).toBe(false);
+  expect(save).not.toHaveBeenCalled();
+});

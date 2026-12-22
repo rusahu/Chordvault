@@ -87,6 +87,23 @@ describe('SongEditView action bar', () => {
     expect(screen.queryByRole('button', { name: 'songEdit.deleteSong' })).toBeNull();
   });
 
+  it.each([true, false])('ignores late save results after leaving (success %s)', async success => {
+    serve(SONG);
+    const navigate = vi.fn();
+    const { unmount } = render(<SongEditView songId={5} navigate={navigate} />);
+    await waitFor(() => expect((screen.getByTestId('editor') as HTMLTextAreaElement).value).toContain('It Is Well'));
+    let finish!: () => void;
+    mockApiCall.mockReturnValueOnce(new Promise<void>((resolve, reject) => {
+      finish = () => success ? resolve() : reject(new Error('Save failed'));
+    }));
+    fireEvent.click(screen.getByRole('button', { name: 'songEdit.save' }));
+    expect(mockApiCall).toHaveBeenCalledWith('PUT', '/api/songs/5', expect.anything());
+    unmount();
+    await act(async () => finish());
+    expect(navigate).not.toHaveBeenCalled();
+    expect(mockToast).not.toHaveBeenCalled();
+  });
+
   it('song stored with Windows line endings: editor gets plain newlines, so it opens clean', async () => {
     serve({ ...SONG, content: SONG.content.replace(/\n/g, '\r\n') + '\r\n{x_language: en}' });
     await renderEditor(5);

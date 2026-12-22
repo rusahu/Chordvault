@@ -88,9 +88,9 @@ export function App() {
       case 'song-view':
         return params.id ? <SongView songId={parseInt(params.id)} navigate={navigate} /> : <BrowseView key={listIdentity} navigate={navigate} />;
       case 'song-edit':
-        return user ? <SongEditView songId={params.id ? parseInt(params.id) : undefined} returnTo={songEditReturn(params)} navigate={navigate} /> : <BrowseView key={listIdentity} navigate={navigate} />;
+        return user ? <SongEditView key={params.id} songId={params.id ? parseInt(params.id) : undefined} returnTo={songEditReturn(params)} navigate={navigate} /> : <BrowseView key={listIdentity} navigate={navigate} />;
       case 'correction':
-        return user && params.id ? <CorrectionView songId={parseInt(params.id)} navigate={navigate} /> : <BrowseView key={listIdentity} navigate={navigate} />;
+        return user && params.id ? <CorrectionView key={params.id} songId={parseInt(params.id)} navigate={navigate} /> : <BrowseView key={listIdentity} navigate={navigate} />;
       case 'auth':
         return user ? <BrowseView key={listIdentity} navigate={navigate} /> : <AuthView navigate={navigate} />;
       case 'setlists':
