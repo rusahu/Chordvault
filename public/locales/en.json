@@ -37,6 +37,8 @@
   "songView.back": "Back",
   "songView.edit": "Edit",
   "songView.addToSetlist": "Setlist",
+  "display.columns": "Multi-column layout",
+  "display.columnsWidth": "Available at {width} px or wider.",
 
   "songEdit.cancel": "Cancel",
   "songEdit.editSong": "Edit song",

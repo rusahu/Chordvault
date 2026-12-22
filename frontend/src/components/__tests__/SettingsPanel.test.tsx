@@ -1,12 +1,28 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { SettingsPanel } from '../SettingsPanel';
 
+vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
+
 const props = {
   nashville: false, onNashvilleChange: vi.fn(), hideYt: false, onHideYtChange: vi.fn(),
+  canUseTwoCol: true,
   twoCol: true, onTwoColChange: vi.fn(), fontSize: 0, onFontChange: vi.fn(), onFontReset: vi.fn(),
 };
 
 describe('SettingsPanel', () => {
+  it('shows the minimum width beside the disabled columns switch', () => {
+    const { rerender } = render(<SettingsPanel {...props} canUseTwoCol={false} twoCol={false} />);
+    const toggle = screen.getByRole('switch', { name: 'Multi-column layout' });
+    expect(toggle).toBeDisabled();
+    expect(toggle).not.toBeChecked();
+    expect(toggle).toHaveAccessibleDescription(/640 px/);
+    expect(screen.getByText(/640 px/)).toBeVisible();
+    rerender(<SettingsPanel {...props} />);
+    expect(toggle).toBeEnabled();
+    expect(toggle).toBeChecked();
+    expect(screen.queryByText(/640 px/)).toBeNull();
+  });
+
   it('names itself as the default for every song', () => {
     render(<SettingsPanel {...props} />);
     expect(screen.getByText('Setlist defaults for all songs')).toBeInTheDocument();

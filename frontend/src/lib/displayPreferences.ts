@@ -1,5 +1,8 @@
 import type { SetlistEntry, SetlistPreferences } from '../types';
 
+/** Must match the min-width of the .two-col rule in chord-sheet.css. */
+export const TWO_COL_MIN_WIDTH = 640;
+
 export function clampFontSize(val: number): number {
   return Math.max(-3, Math.min(5, val));
 }

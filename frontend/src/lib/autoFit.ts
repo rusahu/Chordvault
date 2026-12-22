@@ -1,4 +1,4 @@
-import { fontScaleValue } from './displayPreferences';
+import { fontScaleValue, TWO_COL_MIN_WIDTH } from './displayPreferences';
 
 interface FitLayout {
   fontSize: number;
@@ -10,8 +10,6 @@ const FIT_MAX_FONT = 3;
 const FIT_MIN_FONT = -3;
 /** Breathing room kept above and below the sheet, in px. */
 const FIT_MARGIN = 24;
-/** Must match the min-width of the .two-col rule in chord-sheet.css. */
-const TWO_COL_MIN_WIDTH = 640;
 
 /**
  * Layouts the Fit action will try, best first. Largest font wins; at an equal
