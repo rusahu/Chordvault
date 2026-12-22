@@ -10,7 +10,9 @@ export function ReorderHandle({ name, index, count, moved, disabled, onMove, ...
   const { t, tReplace } = useI18n();
   const grip = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    if (moved) grip.current?.focus();
+    // Mantine may return focus to the old position after a local move.
+    const focused = document.activeElement;
+    if (moved && (focused === document.body || focused?.matches('.setlist-drag-handle'))) grip.current?.focus();
   }, [moved]);
 
   return (

@@ -15,6 +15,7 @@ import { useCopyNotification } from '../hooks/useCopyNotification';
 import { useForm } from '@mantine/form';
 import { useState, useEffect, useCallback, useRef, useLayoutEffect } from 'react';
 import { confirmAction, errorMessage, notifyError } from '../lib/errors';
+import { ApiError, isServerUnreachable } from '../lib/api';
 import { formatSetlistDate } from '../lib/format';
 import { stepKey } from '../lib/keys';
 import { entryStartKey } from '../lib/setlistKeys';
@@ -84,7 +85,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   const nameChanged = setlist?.name !== metadata.values.name;
   const currentView = useRef({ id, isEditable, entries: setlist?.entries ?? [], nameChanged });
 
-  const load = useCallback(async (entriesOnly = false) => {
+  const load = useCallback(async (entriesOnly = false, fallbackEntries?: Setlist['entries']) => {
     if (isLocal) {
       const sl = getOne(String(setlistId));
       if (!sl) { navigate(user ? 'setlists' : 'public-setlists', {}, { leave: true }); return; }
@@ -102,6 +103,10 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
       setSetlist(prev => entriesOnly && prev ? { ...prev, entries: sl.entries } : sl);
     } catch (e) {
       if (!active.current) return;
+      if (fallbackEntries && (!(e instanceof ApiError) || isServerUnreachable(e))) {
+        setSetlist(prev => prev && { ...prev, entries: fallbackEntries });
+        return;
+      }
       notifyError(e);
       navigate(user ? 'setlists' : 'public-setlists', {}, { leave: true });
     }
@@ -126,7 +131,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
         try {
           await store.reorder(id, newEntries, setlist.entries, setlist.localSource);
         } catch (error) {
-          if (active.current) await load(true);
+          if (active.current) await load(true, setlist.entries);
           throw error;
         }
         if (isLocal && active.current) await load(true);
