@@ -15,6 +15,7 @@ import { useCopyNotification } from '../hooks/useCopyNotification';
 import { useForm } from '@mantine/form';
 import { useState, useEffect, useCallback, useRef, useLayoutEffect } from 'react';
 import { confirmAction, errorMessage, notifyError } from '../lib/errors';
+import { formatSetlistDate } from '../lib/format';
 import { stepKey } from '../lib/keys';
 import { entryStartKey } from '../lib/setlistKeys';
 import { useAuth } from '../context/AuthContext';
@@ -281,6 +282,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   const canEditSongs = !!user && !readOnly;
 
   if (!setlist) return <Loading />;
+  const date = isEditable ? '' : formatSetlistDate(setlist, t);
 
   return (
     <>
@@ -336,7 +338,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
           ) : !isEditable ? (
             <>
               {setlist.username && <Text span fz={13} c="dimmed">By @{setlist.username}</Text>}
-              {setlist.event_date && <Text span fz={13} c="dimmed" ml={8}>{t('setlist.date')}: {setlist.event_date}</Text>}
+              {date && <Text span fz={13} c="dimmed" ml={8}>{date}</Text>}
             </>
           ) : (
             <>

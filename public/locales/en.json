@@ -184,6 +184,8 @@
   "setlist.versions": "Versions",
   "setlist.visibility": "Public setlist",
   "setlist.date": "Date",
+  "setlist.event": "Event",
+  "setlist.updated": "Updated",
   "setlist.searchPlaceholder": "Search setlists...",
   "setlist.noPublicSetlists": "No public setlists found",
   "setlist.browseSetlists": "Setlists",

@@ -1,4 +1,4 @@
-import type { SongVersion } from '../types';
+import type { Setlist, SongVersion } from '../types';
 
 /** SQLite CURRENT_TIMESTAMP is UTC without a zone; read it as UTC. */
 export function parseDbTime(s: string): Date {
@@ -6,6 +6,13 @@ export function parseDbTime(s: string): Date {
 }
 
 export const formatDbDate = (s: string | null | undefined) => (s ? parseDbTime(s).toLocaleDateString() : '');
+
+export const formatEventDate = (value: string): string => new Date(value).toLocaleDateString(undefined, { timeZone: 'UTC' });
+
+export function formatSetlistDate({ event_date, updated_at }: Pick<Setlist, 'event_date' | 'updated_at'>, t: (key: string) => string) {
+  if (event_date) return `${t('setlist.event')} ${formatEventDate(event_date)}`;
+  return updated_at ? `${t('setlist.updated')} ${formatDbDate(updated_at)}` : '';
+}
 
 export const formatTimestamp = (ms: number) => new Date(ms).toLocaleString();
 

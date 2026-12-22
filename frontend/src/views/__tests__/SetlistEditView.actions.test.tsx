@@ -66,6 +66,17 @@ const confirmRemoval = async () => {
 };
 const play = () => fireEvent.click(screen.getByRole('button', { name: 'Play setlist' }));
 
+it.each([
+  { event_date: '2027-01-01', updated_at: '2026-10-15 23:30:00', label: `Event ${new Date(2027, 0, 1).toLocaleDateString()}` },
+  { event_date: null, updated_at: '2026-10-15 23:30:00', label: `Updated ${new Date('2026-10-15T23:30:00Z').toLocaleDateString()}` },
+  { event_date: null, updated_at: undefined, label: '' },
+])('shows read-only date metadata "$label"', async ({ event_date, updated_at, label }) => {
+  api.mockResolvedValueOnce({ ...cloudSetlist(), visibility: 'public', username: 'amy', event_date, updated_at });
+  render(<SetlistEditView setlistId={1} navigate={vi.fn()} />);
+  expect(await screen.findByText('By @amy')).toBeVisible();
+  expect(screen.queryAllByText(/^(Event|Updated) /).map(node => node.textContent)).toEqual(label ? [label] : []);
+});
+
 describe('cloud setlist', () => {
   beforeEach(() => { auth.user = { id: 1 }; });
 
