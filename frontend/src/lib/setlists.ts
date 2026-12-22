@@ -1,4 +1,4 @@
-import { entryContent, legacyTransposeToTargetKey } from './setlistKeys';
+import { entryContent, legacyTransposeToTargetKey, localEntryId } from './setlistKeys';
 import { getSetlistOverrides, migrateOverride, saveSetlistOverride } from './storage';
 import { VISIBILITY } from './constants';
 import type { LocalSetlist, LocalSetlistEntry, Setlist, SetlistEntry, SetlistListItem, Song } from '../types';
@@ -24,7 +24,7 @@ export function maskRemovedSongs(entries: SetlistEntry[], removedSongs: Readonly
  */
 export function formatLocalEntry(e: LocalSetlistEntry, idx: number): SetlistEntry {
   return {
-    entry_id: `local_${idx}`,
+    entry_id: localEntryId(idx),
     song_id: e.song_id,
     title: e.title,
     artist: e.artist || '',
@@ -46,7 +46,7 @@ export function enrichLocalEntry(e: LocalSetlistEntry, song: Song | null, idx: n
   if (!song) return { ...formatLocalEntry(e, idx), title: `${e.title} (not downloaded)`, is_private_placeholder: true, not_downloaded: true };
   return {
     song_id: song.id,
-    entry_id: `local_${idx}`,
+    entry_id: localEntryId(idx),
     title: song.title,
     artist: song.artist || '',
     content: song.content,

@@ -23,7 +23,7 @@ import type { Song, SongVersion, Correction } from '../types';
 import { TagBadges } from '../components/TagBadges';
 import { PageTitle } from '../components/PageTitle';
 import { VISIBILITY } from '../lib/constants';
-import { versionLabel } from '../lib/format';
+import { formatBpm, versionLabel } from '../lib/format';
 import { errorMessage, confirmAction } from '../lib/errors';
 import { ApiError } from '../lib/api';
 import { usePdfExport } from '../hooks/usePdfExport';
@@ -147,7 +147,7 @@ export function SongView({ songId, navigate }: SongViewProps) {
   return (
     <div lang={song.language || undefined}>
       <Box mb="lg">
-        <Group justify="space-between" mb="md">
+        <Group className="action-bar song-toolbar" justify="space-between">
           <BackButton onClick={() => navigate(user ? 'my-songs' : 'browse', {}, { leave: true })}>{t('songView.back')}</BackButton>
           <Group gap="xs">
             {isOwner && (
@@ -174,7 +174,7 @@ export function SongView({ songId, navigate }: SongViewProps) {
         {song.artist && <Text size="lg" c="dimmed" mt={4}>{song.artist}</Text>}
         <Group gap="xs" mt="xs">
           {!isOwner && song.username && <span className="song-view-by">@{song.username}</span>}
-          {song.bpm && <Badge>{song.bpm} bpm</Badge>}
+          {song.bpm && <Badge>{formatBpm(song.bpm)}</Badge>}
           {song.language && <LanguageBadge code={song.language} />}
           {isOwner && song.visibility === VISIBILITY.PRIVATE && <Badge leftSection={<IconLock size={14} aria-hidden />}>Private</Badge>}
           {versions.length > 1 && (

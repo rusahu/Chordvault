@@ -4,6 +4,12 @@ import { createTheme, mergeMantineTheme, DEFAULT_THEME } from '@mantine/core';
 const resolved = chordVaultVariables(mergeMantineTheme(DEFAULT_THEME, createTheme(chordVaultTheme)));
 
 describe('Rubric palette', () => {
+  it('uses the muted text token for input hints in both schemes', () => {
+    for (const colors of [resolved.light, resolved.dark]) {
+      expect(colors['--mantine-color-placeholder']).toBe(colors['--mantine-color-dimmed']);
+    }
+  });
+
   it('fills selected controls in dark mode with the dark text colour', () => {
     expect(chordVaultTheme.primaryShade).toEqual({ light: 9, dark: 0 });
     expect(chordVaultTheme.colors!.ink![0]).toBe(resolved.dark['--mantine-color-text']);

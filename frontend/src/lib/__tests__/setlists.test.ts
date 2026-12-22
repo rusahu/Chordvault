@@ -1,3 +1,5 @@
+import { MAX_SETLIST_NAME_LENGTH } from '../constants';
+import { validateSetlistName } from '../setlistName';
 import { applyStoredOverrides, formatLocalEntry, localSetlistToListItem, localSetlistToSetlist } from '../setlists';
 import { getSetlistOverrides, saveSetlistOverride } from '../storage';
 import type { SetlistEntry } from '../../types';
@@ -32,4 +34,12 @@ describe('applyStoredOverrides', () => {
     expect(applyStoredOverrides(9, [entry(1, null)]).entries[0].target_key).toBe('D');
     expect(getSetlistOverrides(9)['1']).toMatchObject({ target_key: 'D' });
   });
+});
+
+it('validates the trimmed setlist name at the shared limit', () => {
+  const limit = 'a'.repeat(MAX_SETLIST_NAME_LENGTH);
+  expect(validateSetlistName('  ')).toBe('required');
+  expect(validateSetlistName(limit)).toBeNull();
+  expect(validateSetlistName('  ' + limit + '  ')).toBeNull();
+  expect(validateSetlistName(limit + 'a')).toBe('tooLong');
 });

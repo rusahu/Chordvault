@@ -167,7 +167,7 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
         <Box>
           <Group align="flex-start" justify="space-between" gap="xs" mb="xs">
             <Text size="xs" c="dimmed" flex="1 1 220px" className="chordpro-hint" dangerouslySetInnerHTML={{ __html: t('songEdit.chordproHint') + ' You can also paste chords-over-lyrics or Ultimate Guitar format. It will be auto-converted.' }} />
-            {state.formatBadge && <Badge size="md" h="auto" py={4} color={state.formatBadge.ok ? 'green' : 'orange'} styles={{ root: { flexShrink: state.formatBadge.ok ? 0 : 1 }, label: { whiteSpace: 'normal' } }}>{state.formatBadge.text}</Badge>}
+            {state.formatBadge && <Badge size="md" h="auto" py={4} c="var(--mantine-color-text)" color={state.formatBadge.ok ? 'green' : 'orange'} styles={{ root: { flexShrink: state.formatBadge.ok ? 0 : 1 }, label: { whiteSpace: 'normal' } }}>{state.formatBadge.text}</Badge>}
           </Group>
           {user && (
             <Box mb="xs">
@@ -179,6 +179,7 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
             <div className="editor-split">
               <Tabs.Panel value="edit" className="cm-editor-wrap">
                 <CodeMirrorEditor
+                  ariaLabel={t('songEdit.chartLabel')}
                   value={state.content}
                   onChange={handleContentChange}
                   onViewReady={setEditorView}

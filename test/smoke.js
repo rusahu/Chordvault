@@ -1,7 +1,56 @@
 /* global window, localStorage, document, innerHeight, getComputedStyle */
 const assert = require('node:assert/strict');
+const { checkActionBar } = require('./action-bars');
 const { launchBrowser } = require('../scripts/lib/browser.mjs');
 const { setTimeout: sleep } = require('node:timers/promises');
+
+// Composite the translucent badge over its actual ancestors before computing WCAG contrast.
+async function textContrast(locator, pseudo = null) {
+  return locator.evaluate((element, pseudo) => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    function paint(color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+    }
+    function luminance() {
+      const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, channel => {
+        const v = channel / 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      return r * 0.2126 + g * 0.7152 + b * 0.0722;
+    }
+    const layers = [];
+    for (let el = element; el; el = el.parentElement) layers.push(getComputedStyle(el).backgroundColor);
+    layers.reverse().forEach(paint);
+    const background = luminance();
+    const style = getComputedStyle(element, pseudo);
+    ctx.globalAlpha = Number(style.opacity);
+    paint(style.color);
+    const text = luminance();
+    return (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
+  }, pseudo);
+}
+
+async function checkReadability(browser, baseUrl, theme) {
+  const page = await browser.newPage({ colorScheme: theme, serviceWorkers: 'block' });
+  page.setDefaultTimeout(7000);
+  await page.addInitScript(theme => {
+    localStorage.setItem('cv_user', JSON.stringify({ id: 1, username: 'tester', token: 'test' }));
+    localStorage.setItem('cv_theme', theme);
+  }, theme);
+  await page.route('**/api/songs/1', r => r.fulfill({ json: { id: 1, title: 'Test', content: '[C]Verse [G]one' } }));
+  await page.route('**/api/settings/*', r => r.fulfill({ json: { languages: [], models: [], model: '', defaultPrompt: '', prompt: null, hasKey: false } }));
+  await page.goto(baseUrl + '/#song/1/edit');
+  await page.getByRole('textbox', { name: 'Song chord chart' }).waitFor();
+  await checkActionBar(page.locator('.editor-action-bar'));
+  const hint = await textContrast(page.locator('input[type=url]'), '::placeholder');
+  const badge = await textContrast(page.locator('.mantine-Badge-root').filter({ hasText: 'ChordPro' }));
+  assert.ok(hint >= 4.5 && badge >= 4.5, theme + ' contrast for placeholder ' + hint + ' and ChordPro ' + badge);
+  await page.goto(baseUrl + '/#settings');
+  const keyLink = page.getByRole('link', { name: 'aistudio.google.com/apikey' });
+  assert.equal(await keyLink.evaluate(el => getComputedStyle(el).textDecorationLine), 'underline');
+  await page.close();
+}
 
 async function checkTabletFit(browser, baseUrl) {
   for (const route of ['song/1', 'setlist/1/play/0']) {
@@ -13,7 +62,10 @@ async function checkTabletFit(browser, baseUrl) {
 async function checkChartFit(browser, baseUrl, route, rows, width = 800) {
   const line = '[G]One [C]two [D]three\n';
   const first = rows === 46 ? line : '[G]' + '世界和平'.repeat(rows === 8 ? 5 : 10) + '\n';
-  const song = { id: 1, title: 'Tablet chart', content: '{key: G}\n' + first + line.repeat(rows - 1) };
+  const chart = first + line.repeat(rows - 1);
+  const song = { id: 1, title: 'Tablet chart', content: '{key: G}\n' + (rows === 96
+    ? '{start_of_verse: Verse 1}\n' + chart + '{end_of_verse}\n\n{start_of_chorus: Chorus}\n' + line + '{end_of_chorus}'
+    : chart) };
   const setlist = { id: 1, name: 'Tablet', entries: [
     { ...song, song_id: 1, entry_id: 1 },
     { ...song, song_id: 2, entry_id: 2, title: 'Next chart', content: line },
@@ -26,8 +78,17 @@ async function checkChartFit(browser, baseUrl, route, rows, width = 800) {
   await page.route('**/api/setlists/public/1', r => r.fulfill({ json: setlist }));
   await page.goto(baseUrl + '/#' + route);
   const sheet = page.locator('#chord-output');
-  await sheet.locator('.lyrics').first().waitFor();
+  await sheet.locator('.lyrics:not(:empty)').first().waitFor();
   await page.evaluate(() => document.fonts.ready);
+  if (rows === 8) {
+    if (route === 'song/1') {
+      await checkActionBar(page.locator('.song-toolbar'));
+      await checkActionBar(page.locator('.transpose-bar'));
+    } else {
+      await checkActionBar(page.locator('.playback-topbar'));
+      await checkActionBar(page.locator('.playback-dock'));
+    }
+  }
   const height = () => sheet.evaluate(el => el.scrollHeight);
   const longSong = rows === 96 && route === 'song/1';
   if (longSong) await page.getByRole('button', { name: 'Increase font size' }).tap();
@@ -62,6 +123,16 @@ async function checkChartFit(browser, baseUrl, route, rows, width = 800) {
     }
     assert.equal(await height(), after, route + ' should recover its portrait layout after rotation');
   }
+  if (rows === 96) {
+    const headings = sheet.locator('h3.label');
+    assert.equal(await headings.count(), 2);
+    const ink = await sheet.locator('.lyrics:not(:empty)').first().evaluate(el => getComputedStyle(el).color);
+    assert.ok(await headings.evaluateAll((nodes, color) => nodes.every(el => getComputedStyle(el).color === color), ink));
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    assert.ok(await sheet.locator('.lyrics:not(:empty)').last().evaluate(el =>
+      el.getBoundingClientRect().bottom <= (document.querySelector('.playback-dock')?.getBoundingClientRect().top ?? innerHeight)));
+    await page.evaluate(() => window.scrollTo(0, 0));
+  }
   if (longSong) {
     assert.equal(await page.evaluate(() => localStorage.getItem('cv_fontsize')), '1', 'Partial Fit changed the saved font');
     await page.getByRole('button', { name: 'Increase font size' }).tap();
@@ -76,13 +147,17 @@ async function checkChartFit(browser, baseUrl, route, rows, width = 800) {
     else assert.ok(await height() > after, 'The Fit message blocked the font control');
     assert.equal(await page.evaluate(() => localStorage.getItem('cv_fontsize')), '0');
   }
+  if (rows === 8 && route === 'song/1') {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await checkActionBar(page.locator('#nav-links'), 4);
+  }
   await page.close();
 }
 
 async function checkDraft(browser, baseUrl, width) {
   const page = await browser.newPage({ viewport: { width, height: width === 800 ? 1190 : 900 }, hasTouch: true, serviceWorkers: 'block' });
   page.setDefaultTimeout(7000);
-  const setlist = { id: 7, user_id: 1, name: 'Practice', entries: [31, 32].map(entry_id => ({
+  const setlist = { id: 7, user_id: 1, name: 'Practice', visibility: 'public', entries: [31, 32].map(entry_id => ({
     entry_id, song_id: 1, title: 'Repeated', content: '[C]Verse',
   })) };
   if (width === 1440) await page.addInitScript(() => Object.defineProperty(window, 'navigation', { value: undefined }));
@@ -91,12 +166,22 @@ async function checkDraft(browser, baseUrl, width) {
   const list = baseUrl + '/#setlist/7';
   const playback = list + '/play?entry=31';
   await page.goto(list);
-  await page.locator('.setlist-song-item').first().click();
+  const first = page.locator('.setlist-song-item .card-primary-action').first();
+  await first.click({ trial: true });
+  await checkActionBar(page.locator('.setlist-toolbar'), 4);
+  await checkActionBar(page.locator('.setlist-song-item').first(), 4);
+  assert.ok(await first.evaluate(button => {
+    const row = button.closest('.setlist-song-item').getBoundingClientRect();
+    return document.elementFromPoint(row.left + 7, row.top + row.height / 2)?.closest('button') === button;
+  }), 'The padded edge of the row must activate playback');
+  await first.press(width === 800 ? 'Enter' : 'Space');
   await page.waitForURL(playback);
   await page.locator('.chord-sheet-wrap').click();
+  await checkActionBar(page.locator('.playback-topbar'));
   await page.keyboard.press('e');
   const editor = page.getByLabel('Setlist chord sheet');
   await editor.waitFor();
+  await checkActionBar(page.locator('.entry-editor-actions'), 3);
   await page.keyboard.insertText('draft');
   await page.getByRole('button', { name: 'Next Song' }).tap();
   await page.getByText('Keep editing').tap();
@@ -127,10 +212,20 @@ async function checkDraft(browser, baseUrl, width) {
   await page.getByRole('button', { name: 'Next Song' }).tap();
   const second = list + '/play/1?entry=32';
   await page.waitForURL(second);
-  await page.locator('.chord-sheet-wrap').click();
-  await page.keyboard.press('e');
+  const libraryWrites = [];
+  page.on('request', request => {
+    if (request.method() !== 'GET' && new URL(request.url()).pathname.startsWith('/api/songs')) libraryWrites.push(request.url());
+  });
+  await page.getByRole('button', { name: width === 800 ? 'More display options' : 'Edit song', exact: true }).tap();
+  await checkActionBar(page.getByRole('menu'));
+  await page.getByRole('menuitem', { name: 'Edit this setlist entry' }).tap();
   await editor.waitFor();
+  await editor.focus();
   await page.keyboard.insertText('second ');
+  await page.setViewportSize(width === 800 ? { width: 1280, height: 800 } : { width: 800, height: 1190 });
+  await page.locator(width === 800 ? '.playback-topbar:not(.compact)' : '.playback-topbar.compact').waitFor();
+  assert.equal(await editor.innerText(), 'second [C]Verse');
+  assert.equal(page.url(), second);
   await page.getByText('Move chords', { exact: true }).click();
   await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.press('ArrowLeft');
@@ -145,6 +240,7 @@ async function checkDraft(browser, baseUrl, width) {
   });
   await page.getByRole('button', { name: 'Save to Setlist' }).tap();
   await editor.waitFor({ state: 'detached' });
+  assert.deepEqual(libraryWrites, []);
   assert.deepEqual(saved, [['PUT', '/api/setlists/7/entries/32', 'second [C]Verse']]);
   const chart = page.locator('#chord-output');
   assert.match(await chart.innerText(), /second/);
@@ -239,6 +335,7 @@ async function run() {
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForSelector('#nav', { state: 'visible', timeout: 10000 });
   await page.waitForSelector('#app', { state: 'attached', timeout: 10000 });
+  await checkActionBar(page.locator('#nav-links'));
 
   const appText = await page.locator('#app').innerText();
   if (!appText || !appText.trim()) {
@@ -309,7 +406,8 @@ async function run() {
   const songsResult = await songsResponse;
   if (!songsResult.ok()) throw new Error(`Public song picker request failed: HTTP ${songsResult.status()}`);
   const publicSongs = await songsResult.json();
-  const songCards = picker.locator('.song-card[role="button"]');
+  await checkActionBar(picker.locator('.search-row'));
+  const songCards = picker.locator('.song-card .card-primary-action');
   const songCount = publicSongs.length;
   if (songCount > 0) {
     console.log(`Found ${songCount} public songs in picker. Adding the first one...`);
@@ -325,9 +423,12 @@ async function run() {
     // Wait for modal to close and song list to show
     await page.waitForSelector('.setlist-song-item', { state: 'visible', timeout: 5000 });
     
+    await checkActionBar(page.locator('.setlist-toolbar'), 3);
+
     // 8. Click the song in the setlist to play it
     await page.locator('.setlist-song-item').first().click();
     await page.waitForURL(/#setlist\/local_\w+\/play(?:\/\d+)?$/, { timeout: 5000 });
+    await checkActionBar(page.locator('.playback-topbar'));
     console.log('Play navigation succeeded.');
     
     // 9. Exit the player
@@ -365,6 +466,7 @@ async function run() {
   }
 
   await checkTabletFit(browser, baseUrl);
+  for (const theme of ['light', 'dark']) await checkReadability(browser, baseUrl, theme);
   await checkDraft(browser, baseUrl, 800);
   await checkDraft(browser, baseUrl, 1440);
   await browser.close();

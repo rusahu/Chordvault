@@ -26,14 +26,14 @@ export function Nav({ view, navigate }: NavProps) {
         <span className="nav-logo" dangerouslySetInnerHTML={{ __html: logoSvg }} />
         <Text span inherit className="nav-brand-text" visibleFrom="xs">ChordVault</Text>
       </UnstyledButton>
-      <Group className="nav-links" id="nav-links" gap={4} wrap="nowrap" justify="flex-end" miw={0}>
-        <ActionIcon visibleFrom={user ? 'xs' : undefined} onClick={() => toggleColorScheme()} title="Toggle theme" aria-label="Toggle theme">{theme === 'light' ? <IconMoon size={20} aria-hidden /> : <IconSun size={20} aria-hidden />}</ActionIcon>
+      <Group className="action-bar nav-links" id="nav-links" gap={4} wrap="nowrap" justify="flex-end" miw={0}>
+        <ActionIcon size="input-sm" visibleFrom={user ? 'xs' : undefined} onClick={() => toggleColorScheme()} title="Toggle theme" aria-label="Toggle theme">{theme === 'light' ? <IconMoon size={20} aria-hidden /> : <IconSun size={20} aria-hidden />}</ActionIcon>
         <Button variant={view === 'browse' ? 'default' : 'subtle'} onClick={() => navigate('browse')}>{t('nav.browse')}</Button>
         <Button variant={setlistsActive ? 'default' : 'subtle'} onClick={() => navigate(user ? 'setlists' : 'public-setlists')}>{t('nav.setlists')}</Button>
         {isAdmin && <Button disabled={readOnly} visibleFrom="xs" variant={view === 'admin' ? 'default' : 'subtle'} onClick={() => navigate('admin')}>{t('nav.admin')}</Button>}
         {!user ? <Button disabled={readOnly} variant={view === 'auth' ? 'default' : 'subtle'} onClick={() => navigate('auth')}>Sign in</Button> : (
           <Menu position="bottom-end" shadow="sm">
-            <Menu.Target><ActionIcon id="nav-menu-btn" title="Menu" aria-label="Account menu"><IconMenu2 size={20} aria-hidden /></ActionIcon></Menu.Target>
+            <Menu.Target><ActionIcon size="input-sm" id="nav-menu-btn" title="Menu" aria-label="Account menu"><IconMenu2 size={20} aria-hidden /></ActionIcon></Menu.Target>
             <Menu.Dropdown>
               <Menu.Item onClick={() => navigate('my-songs')}>{t('nav.mySongs')}</Menu.Item>
               <Menu.Item onClick={() => navigate('settings')}>Settings</Menu.Item>

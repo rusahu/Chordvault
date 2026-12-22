@@ -3,7 +3,9 @@ import { useOffline } from '../context/OfflineContext';
 import { Anchor, Box, Group, Text, Select, Pill, Button, PasswordInput, Stack, Textarea } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDisclosure } from '@mantine/hooks';
-import { useState, useEffect, useCallback } from 'react';
+import { useState } from 'react';
+import { useSettingLoad } from '../hooks/useSettingLoad';
+import { LoadErrorAlert } from '../components/LoadErrorAlert';
 import { useApi } from '../hooks/useApi';
 import { useBusyAction } from '../hooks/useBusyAction';
 import { useStatusMessage } from '../hooks/useStatusMessage';
@@ -16,14 +18,19 @@ import { useAuth } from '../context/AuthContext';
 import { exportSongsBlob } from '../lib/api';
 import { ImportModal } from '../components/ImportModal';
 import { GeminiKeySettings } from '../components/GeminiKeySettings';
-import { MAX_PREFERRED_LANGUAGES, MAX_OCR_PROMPT, MIN_PASSWORD_LENGTH, DEFAULT_GEMINI_MODEL } from '../lib/constants';
+import { MAX_PREFERRED_LANGUAGES, MAX_OCR_PROMPT, MIN_PASSWORD_LENGTH } from '../lib/constants';
 import { PageTitle } from '../components/PageTitle';
 import { SettingsSection } from '../components/SettingsSection';
 import { ModelSelect } from '../components/ModelSelect';
-import { getLanguages, getOcrModels, type OcrModels } from '../lib/settingsApi';
+import { getLanguages, getOcrModels, getOcrPrompt } from '../lib/settingsApi';
 import { useI18n } from '../context/I18nContext';
 
 export function SettingsView() {
+  const { user } = useAuth();
+  return <AccountSettings key={user?.token} />;
+}
+
+function AccountSettings() {
   const { readOnly } = useOffline();
   const { t } = useI18n();
   const apiCall = useApi();
@@ -32,38 +39,10 @@ export function SettingsView() {
   const passwordForm = useForm({ initialValues: { currentPw: '', newPw: '', confirmPw: '' }, validate: { currentPw: value => value ? null : 'All fields are required', newPw: value => value.length >= MIN_PASSWORD_LENGTH ? null : `New password must be at least ${MIN_PASSWORD_LENGTH} characters`, confirmPw: (value, values) => value === values.newPw ? null : 'New passwords do not match' } });
   const { currentPw, newPw } = passwordForm.values;
   const pwStatus = useStatusMessage();
-  const langStatus = useStatusMessage();
-  const promptStatus = useStatusMessage();
-  const modelStatus = useStatusMessage();
   const exportStatus = useStatusMessage();
   const passwordAction = useBusyAction();
   const exportAction = useBusyAction();
-  const [preferredLangs, setPreferredLangs] = useState<string[]>([]);
-  const [ocrPrompt, setOcrPrompt] = useState('');
-  const [defaultPrompt, setDefaultPrompt] = useState('');
-  const [hasCustomPrompt, setHasCustomPrompt] = useState(false);
-  const [ocrModel, setOcrModel] = useState(DEFAULT_GEMINI_MODEL);
-  const [modelList, setModelList] = useState<OcrModels['models']>([]);
   const [showImport, { open: openImport, close: closeImport }] = useDisclosure(false);
-
-
-  const loadOcrPrompt = useCallback(async () => {
-    try {
-      const data = await apiCall<{ prompt: string | null; defaultPrompt: string }>('GET', '/api/settings/ocr-prompt');
-      setDefaultPrompt(data.defaultPrompt);
-      if (data.prompt) {
-        setOcrPrompt(data.prompt);
-        setHasCustomPrompt(true);
-      }
-    } catch {}
-  }, [apiCall]);
-
-
-  useEffect(() => {
-    loadOcrPrompt();
-    getOcrModels(apiCall).then(data => { setOcrModel(data.model); setModelList(data.models); }).catch(() => {});
-    getLanguages(apiCall).then(setPreferredLangs).catch(() => {});
-  }, [apiCall, loadOcrPrompt]);
 
   const changePassword = () => passwordAction.run(async () => {
     pwStatus.clear();
@@ -71,45 +50,6 @@ export function SettingsView() {
     pwStatus.succeed('Password changed successfully');
     passwordForm.reset();
   }, (e) => pwStatus.fail(errorMessage(e)));
-
-  const saveOcrModel = async (model: string) => {
-    setOcrModel(model);
-    modelStatus.clear();
-    try {
-      await apiCall('PUT', '/api/settings/ocr-model', { model });
-      modelStatus.succeed('Default model saved');
-    } catch (e) { modelStatus.fail(errorMessage(e)); }
-  };
-
-  const saveOcrPrompt = async () => {
-    promptStatus.clear();
-    if (!ocrPrompt.trim()) { promptStatus.fail('Prompt cannot be empty'); return; }
-    if (ocrPrompt.length > MAX_OCR_PROMPT) { promptStatus.fail(`Prompt must be under ${MAX_OCR_PROMPT} characters`); return; }
-    try {
-      await apiCall('PUT', '/api/settings/ocr-prompt', { prompt: ocrPrompt });
-      promptStatus.succeed('Custom prompt saved');
-      setHasCustomPrompt(true);
-    } catch (e) { promptStatus.fail(errorMessage(e)); }
-  };
-
-  const resetOcrPrompt = async () => {
-    try {
-      await apiCall('DELETE', '/api/settings/ocr-prompt');
-      setOcrPrompt('');
-      setHasCustomPrompt(false);
-      promptStatus.succeed('Reset to default prompt');
-    } catch (e) { promptStatus.fail(errorMessage(e)); }
-  };
-
-  const saveLanguages = async (updated: string[]) => {
-    try {
-      await apiCall('PUT', '/api/settings/languages', { languages: updated });
-      setPreferredLangs(updated);
-      langStatus.succeed('Saved');
-    } catch (e) { langStatus.fail(errorMessage(e)); }
-  };
-  const addLang = (code: string) => { if (!preferredLangs.includes(code)) void saveLanguages([...preferredLangs, code]); };
-  const removeLang = (code: string) => saveLanguages(preferredLangs.filter((c) => c !== code));
 
   const handleExport = () => {
     const token = user?.token;
@@ -145,20 +85,7 @@ export function SettingsView() {
           <Text size="sm" c="dimmed" mb="sm">
             Your preferred languages appear at the top of the language picker when creating songs.
           </Text>
-          <Stack gap="sm">
-            <Group gap="xs">
-              {preferredLangs.map(code => (
-                <Pill key={code} size="md" withRemoveButton onRemove={() => removeLang(code)} removeButtonProps={{ 'aria-label': `Remove ${languageName(code)}`, 'aria-hidden': false, tabIndex: 0 }}>
-                  {languageName(code)}
-                </Pill>
-              ))}
-              {preferredLangs.length === 0 && <Text size="sm" c="dimmed">No languages set</Text>}
-            </Group>
-            {preferredLangs.length < MAX_PREFERRED_LANGUAGES && (
-              <Select searchable label="Add a language" placeholder="Search languages" value={null} data={languageOptions(code => !preferredLangs.includes(code))} onChange={(value) => { if (value) addLang(value); }} />
-            )}
-            <StatusText status={langStatus.status} />
-          </Stack>
+          <LanguageSettings />
         </SettingsSection>
 
         <SettingsSection title={isAdmin ? 'Import & Export' : 'Export Songs'}>
@@ -167,7 +94,7 @@ export function SettingsView() {
             {isAdmin ? ' As an admin, you can also bulk import ChordPro files into the library.' : ''}
           </Text>
           <Stack gap="sm">
-            <Group>
+            <Group className="action-bar">
               {isAdmin && (
                 <Button size="xs" onClick={openImport}>{t('admin.importSongs')}</Button>
               )}
@@ -183,7 +110,7 @@ export function SettingsView() {
         <SettingsSection title="OCR: API Key">
           <Text size="sm" c="dimmed" mb="sm">
             Smart OCR uses Google Gemini to extract chords from photos with higher accuracy. Get a free API key at{' '}
-            <Anchor href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" inherit>aistudio.google.com/apikey</Anchor>
+            <Anchor href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" inherit underline="always">aistudio.google.com/apikey</Anchor>
           </Text>
           <GeminiKeySettings />
         </SettingsSection>
@@ -193,39 +120,106 @@ export function SettingsView() {
             Choose which Gemini model to use for OCR and customize the extraction prompt. You can also change the model per-extraction in the OCR modal.
           </Text>
           <Stack gap="sm">
-            <Box>
-              <ModelSelect label="Model" models={modelList} value={ocrModel} onChange={saveOcrModel} />
-              <StatusText status={modelStatus.status} mt={4} />
-            </Box>
-            <Box>
-              <Textarea label={<>Prompt</>}
-                value={ocrPrompt}
-                onChange={(e) => setOcrPrompt(e.target.value)}
-                placeholder={defaultPrompt}
-                rows={7}
-                maxLength={MAX_OCR_PROMPT}
-                resize="vertical" styles={{ input: { fontFamily: 'var(--font-mono)', fontSize: 12 } }}
-              />
-              <Text size="xs" c="dimmed" ta="right" mt={4}>
-                {ocrPrompt.length} / {MAX_OCR_PROMPT}
-              </Text>
-            </Box>
-            <Group gap="xs">
-              <Button size="xs" onClick={saveOcrPrompt}>Save Prompt</Button>
-              {!ocrPrompt && (
-                <Button size="xs" variant="default" onClick={() => setOcrPrompt(defaultPrompt)}>
-                  Copy Default
-                </Button>
-              )}
-              {hasCustomPrompt && (
-                <Button color="red" size="xs" onClick={resetOcrPrompt}>Reset to Default</Button>
-              )}
-            </Group>
-            <StatusText status={promptStatus.status} />
+            <ModelSettings />
+            <PromptSettings />
           </Stack>
         </SettingsSection>
       </div>
       </Box>
     </>
   );
+}
+
+function SettingLoadFeedback({ state, retry, message }: { state: 'loading' | 'error'; retry: () => void; message: string }) {
+  const { t } = useI18n();
+  if (state === 'loading') return <Text size="sm" c="dimmed">{t('common.loading')}</Text>;
+  return <Box>
+    <LoadErrorAlert message={message} />
+    <Button mih="var(--touch-target)" variant="default" onClick={retry}>{t('common.retry')}</Button>
+  </Box>;
+}
+
+function LanguageSettings() {
+  const { t } = useI18n();
+  const setting = useSettingLoad(getLanguages);
+  if (setting.state !== 'ready') {
+    return <SettingLoadFeedback state={setting.state} retry={setting.retry} message={t('settings.languagesLoadError')} />;
+  }
+  const { data: languages, busy, save, feedback } = setting;
+  const update = (next: string[]) => save(next, call => call('PUT', '/api/settings/languages', { languages: next }), 'Saved');
+
+  return <Stack gap="sm">
+    <Group gap="xs">
+      {languages.map(code => (
+        <Pill key={code} size="md" withRemoveButton onRemove={() => update(languages.filter(c => c !== code))}
+          removeButtonProps={{ disabled: busy, 'aria-label': `Remove ${languageName(code)}`, 'aria-hidden': false, tabIndex: 0 }}>
+          {languageName(code)}
+        </Pill>
+      ))}
+      {languages.length === 0 && <Text size="sm" c="dimmed">No languages set</Text>}
+    </Group>
+    {languages.length < MAX_PREFERRED_LANGUAGES && (
+      <Select searchable label="Add a language" placeholder="Search languages" value={null} disabled={busy}
+        data={languageOptions(code => !languages.includes(code))}
+        onChange={value => { if (value && !languages.includes(value)) void update([...languages, value]); }} />
+    )}
+    <StatusText status={feedback.status} />
+  </Stack>;
+}
+
+function ModelSettings() {
+  const { t } = useI18n();
+  const setting = useSettingLoad(getOcrModels);
+  if (setting.state !== 'ready') {
+    return <SettingLoadFeedback state={setting.state} retry={setting.retry} message={t('settings.modelLoadError')} />;
+  }
+  const { data, busy, save, feedback } = setting;
+  const update = (model: string) => save({ ...data, model }, call => call('PUT', '/api/settings/ocr-model', { model }), 'Default model saved');
+
+  return <Box>
+    <ModelSelect label="Model" models={data.models} value={data.model} disabled={busy} onChange={update} />
+    <StatusText status={feedback.status} mt={4} />
+  </Box>;
+}
+
+function PromptSettings() {
+  const { t } = useI18n();
+  const setting = useSettingLoad(getOcrPrompt);
+  const [draft, setDraft] = useState<string>();
+  if (setting.state !== 'ready') {
+    return <SettingLoadFeedback state={setting.state} retry={setting.retry} message={t('settings.promptLoadError')} />;
+  }
+  const { data, busy, save, feedback } = setting;
+  const value = draft ?? data.prompt ?? '';
+  const edit = (text: string) => { feedback.clear(); setDraft(text); };
+
+  async function update(prompt: string | null) {
+    if (prompt !== null) {
+      if (!prompt.trim()) return feedback.fail('Prompt cannot be empty');
+      if (prompt.length > MAX_OCR_PROMPT) return feedback.fail(`Prompt must be under ${MAX_OCR_PROMPT} characters`);
+    }
+    const saved = await save({ ...data, prompt: prompt?.trim() ?? null },
+      call => prompt === null ? call('DELETE', '/api/settings/ocr-prompt') : call('PUT', '/api/settings/ocr-prompt', { prompt }),
+      prompt === null ? 'Reset to default prompt' : 'Custom prompt saved');
+    if (saved) setDraft(undefined);
+  }
+
+  return <>
+    <Box>
+      <Textarea label="Prompt" value={value} disabled={busy} onChange={e => edit(e.target.value)}
+        placeholder={data.defaultPrompt} rows={7} maxLength={MAX_OCR_PROMPT} resize="vertical"
+        styles={{ input: { fontFamily: 'var(--font-mono)', fontSize: 12 } }} />
+      <Text size="xs" c="dimmed" ta="right" mt={4}>{value.length} / {MAX_OCR_PROMPT}</Text>
+    </Box>
+    <Group className="action-bar" gap="xs">
+      <Button size="xs" disabled={busy} onClick={() => update(value)}>Save Prompt</Button>
+      {!value && (
+        <Button size="xs" variant="default" disabled={busy} onClick={() => edit(data.defaultPrompt)}>Copy Default</Button>
+      )}
+      {data.prompt && (
+        <Button color="red" size="xs" disabled={busy} onClick={() => update(null)}>Reset to Default</Button>
+      )}
+    </Group>
+    <StatusText status={feedback.status} />
+  </>;
 }

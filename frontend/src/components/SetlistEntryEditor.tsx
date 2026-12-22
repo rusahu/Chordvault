@@ -63,7 +63,7 @@ export function SetlistEntryEditor({ ref, blockHash, setlistId, entry, onSaved, 
         </div>
         {mode === 'move' && editorView && <MoveChordsView view={editorView} content={content} />}
       </Paper>
-      <Group gap="xs">
+      <Group className="action-bar entry-editor-actions" gap="xs">
         <Button size="xs" onClick={() => save(false)}>{t('setlist.saveToSetlist')}</Button>
         <Button variant="default" size="xs" onClick={() => save(true)}>{t('setlist.saveAsVersion')}</Button>
         <Button variant="default" size="xs" onClick={onCancel}>{t('songEdit.cancel')}</Button>

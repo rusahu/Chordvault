@@ -42,7 +42,7 @@ export function SettingsPanel({
         <Switch labelPosition="left" label="Multi-column layout" checked={twoCol} onChange={(e) => onTwoColChange(e.target.checked)} styles={switchStyles} />
         <Group justify="space-between" wrap="nowrap">
           <Text size="sm">Font size</Text>
-          <Group gap={6} wrap="nowrap">
+          <Group className="action-bar" gap={6} wrap="nowrap">
             <Button.Group>
               <Button size="md" px="sm" aria-label="Decrease default font size" onClick={() => onFontChange(-1)}>A&#8722;</Button>
               <Button size="md" px="sm" aria-label="Increase default font size" onClick={() => onFontChange(1)}>A+</Button>

@@ -91,7 +91,7 @@
   font-size: calc(0.62em * var(--font-scale));
   font-weight: 600;
   line-height: 1.2;
-  color: var(--muted);
+  color: var(--text);
 }
 .chord-sheet h3.label::after { content: ""; flex: 1; height: 1px; background: var(--border); }
 
@@ -102,7 +102,6 @@
   padding: calc(0.7em * var(--sheet-spacing)) 0.55em calc(0.8em * var(--sheet-spacing));
   margin-inline: -0.55em;
 }
-.chord-sheet .paragraph.chorus h3.label { color: var(--text); }
 .chord-sheet .paragraph.chorus h3.label::after { background: var(--line-strong); }
 
 .chord-sheet .row:has(> h3.label) + .row:not(:has(.chord:not(:empty), .lyrics:not(:empty))) { display: none; }

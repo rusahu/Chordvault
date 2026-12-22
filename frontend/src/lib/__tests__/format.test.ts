@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { parseDbTime, formatDbDate, formatSongCount, versionLabel, formatTimestamp } from '../format';
+import { formatBpm, parseDbTime, formatDbDate, formatSongCount, versionLabel, formatTimestamp } from '../format';
+
+it('includes the tempo unit', () => {
+  expect(formatBpm(88)).toBe('88 bpm');
+});
 
 describe('database timestamps', () => {
   it('reads SQLite CURRENT_TIMESTAMP as UTC', () => {

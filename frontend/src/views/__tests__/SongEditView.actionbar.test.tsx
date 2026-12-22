@@ -78,6 +78,7 @@ describe('SongEditView action bar', () => {
   it('own song: loads clean, the bar menu offers Save as new version and Delete', async () => {
     serve(SONG);
     await renderEditor(5);
+    expect(screen.getByRole('textbox', { name: 'songEdit.chartLabel' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'songEdit.editSong' })).toBeInTheDocument());
     await waitFor(() => expect((screen.getByTestId('editor') as HTMLTextAreaElement).value).toContain('It Is Well'));
     expect(screen.queryByText('songEdit.unsaved')).toBeNull();

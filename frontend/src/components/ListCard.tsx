@@ -1,7 +1,6 @@
 import { Children, type CSSProperties, type ReactNode } from 'react';
 import { Box, Flex, Group } from '@mantine/core';
-import { cardButtonProps } from '../lib/cardButton';
-import { CardTitle } from './CardTitle';
+import { CardPrimaryAction } from './CardPrimaryAction';
 import { CardMeta } from './CardMeta';
 
 interface ListCardProps {
@@ -19,9 +18,8 @@ export function ListCard({ title, meta, children, actions, onClick, className, s
   const hasActions = Children.toArray(actions).length > 0;
   return (
     <Flex
-      className={['song-card mantine-focus-auto', className].filter(Boolean).join(' ')}
+      className={['song-card', className].filter(Boolean).join(' ')}
       style={style}
-      {...cardButtonProps(onClick)}
       align="center"
       justify="space-between"
       wrap="wrap"
@@ -31,7 +29,7 @@ export function ListCard({ title, meta, children, actions, onClick, className, s
       mih={72}
     >
       <Box className="song-card-info" flex="1 1 220px" miw={0}>
-        <CardTitle>{title}</CardTitle>
+        <CardPrimaryAction onClick={onClick}>{title}</CardPrimaryAction>
         {meta && <CardMeta>{meta}</CardMeta>}
         {children}
       </Box>

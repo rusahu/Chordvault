@@ -26,9 +26,7 @@ export function SetlistCard({ setlist, onClick, onPlay, showUsername }: SetlistC
       </>}
       onClick={onClick}
       actions={onPlay && setlist.song_count > 0 && (
-        <Button variant="default" size="xs"
-          onClick={(e) => { e.stopPropagation(); onPlay(); }}
-        >
+        <Button variant="default" size="xs" aria-label={`${t('setlist.play')} ${setlist.name}`} onClick={onPlay}>
           {t('setlist.play')}
         </Button>
       )}

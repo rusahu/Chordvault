@@ -1,3 +1,4 @@
+import { LocalRemovalSnapshot } from '../../lib/LocalRemovalSnapshot';
 import { act, renderHook } from '@testing-library/react';
 import { useSetlistStore } from '../useSetlistStore';
 import type { SetlistEntry } from '../../types';
@@ -43,6 +44,9 @@ it('stores local entries with the pick and Nashville as 1 or 0', async () => {
 it('rejects with the messages the views show', async () => {
   localStorage.setItem(KEY, JSON.stringify(Array.from({ length: 50 }, (_, i) => ({ id: `local_${i}`, name: `${i}`, entries: [] }))));
   const { result } = renderHook(() => useSetlistStore(true));
+  await expect(result.current.saveMeta('missing', { name: 'Name', visibility: 'private', event_date: '' })).rejects.toThrow('setlist.saveFailed');
+  const invalid = new LocalRemovalSnapshot(result.current.getOne('local_0')!, 1);
+  await expect(result.current.removeEntry('local_0', 'local_1', invalid)).rejects.toThrow('setlist.removeFailed');
   await expect(result.current.create('One more')).rejects.toThrow('Max 50 setlists');
   await expect(result.current.addSong('missing', song)).rejects.toThrow('Failed to add song');
   await expect(result.current.reorder('local_0', [{} as SetlistEntry], [])).rejects.toThrow('setlist.reorderFailed');
@@ -69,13 +73,13 @@ it('writes edits, metadata and deletes to the right side', async () => {
   await act(() => local.current.setEntryKey('local_1', 'local_0', 0, 'E'));
   await act(() => local.current.saveMeta('local_1', { name: 'Renamed', visibility: 'public', event_date: '2026-01-01' }));
   expect(stored()[0]).toMatchObject({ name: 'Renamed', entries: [{ target_key: 'E' }] });
-  await act(() => local.current.removeEntry('local_1', 'local_0', 0));
+  await act(() => local.current.removeEntry('local_1', 'local_0', new LocalRemovalSnapshot(local.current.getOne('local_1')!, 0)));
   await act(() => local.current.remove('local_1'));
   expect(stored()).toEqual([]);
   const cloud = renderHook(() => useSetlistStore(false)).result;
   await cloud.current.setEntryKey('3', 11, 0, 'E');
   await cloud.current.saveMeta('3', { name: 'N', visibility: 'private', event_date: '' });
-  await cloud.current.removeEntry('3', 11, 0);
+  await cloud.current.removeEntry('3', 11);
   await cloud.current.remove('3');
   expect(api.mock.calls).toEqual([
     ['PUT', '/api/setlists/3/entries/11', { target_key: 'E' }],

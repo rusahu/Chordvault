@@ -3,7 +3,7 @@ import { render, fireEvent } from '@testing-library/react';
 import { SetlistEntryCard } from '../SetlistEntryCard';
 import type { SetlistEntry } from '../../types';
 
-vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (key: string, fallback?: string) => fallback ?? key }) }));
 
 const ENTRY: SetlistEntry = {
   entry_id: 1,
@@ -51,12 +51,12 @@ describe('SetlistEntryCard key display', () => {
 });
 
 describe('SetlistEntryCard private badge', () => {
-  it('announces private entries as text', () => {
-    const { getByText } = render(
-      <SetlistEntryCard entry={{ ...ENTRY, visibility: 'private' } as SetlistEntry} idx={0} isEditable isLocal={false}
+  it('announces private and edited status with the entry position', () => {
+    const { getByRole } = render(
+      <SetlistEntryCard entry={{ ...ENTRY, visibility: 'private', content_override: '[D]test' } as SetlistEntry} idx={0} isEditable isLocal={false}
         onRemove={vi.fn()} onStepKey={vi.fn()} onClick={vi.fn()} />
     );
-    expect(getByText('Private')).toBeInTheDocument();
+    expect(getByRole('button', { name: /1\. Song Private setlist.edited/ })).toBeInTheDocument();
   });
 });
 
@@ -69,7 +69,7 @@ describe('SetlistEntryCard edit song', () => {
         onRemove={vi.fn()} onStepKey={vi.fn()} onClick={onClick} onEdit={onEdit} />
     );
     expect(queryByText('♭')).toBeNull();
-    fireEvent.click(getByRole('button', { name: 'songView.edit' }));
+    fireEvent.click(getByRole('button', { name: /songView.edit/ }));
     expect(onEdit).toHaveBeenCalledWith(3);
     expect(onClick).not.toHaveBeenCalled();
   });
@@ -79,23 +79,23 @@ describe('SetlistEntryCard edit song', () => {
       <SetlistEntryCard entry={ENTRY} idx={0} isEditable isLocal={false}
         onRemove={vi.fn()} onStepKey={vi.fn()} onClick={vi.fn()} />
     );
-    expect(queryByRole('button', { name: 'songView.edit' })).toBeNull();
+    expect(queryByRole('button', { name: /songView.edit/ })).toBeNull();
   });
 });
 
-it('opens from the keyboard like a list card, but not from its own buttons', () => {
-  const onClick = vi.fn();
-  const { getByText } = render(
-    <SetlistEntryCard entry={ENTRY} idx={3} isEditable isLocal={false} onRemove={vi.fn()} onStepKey={vi.fn()} onClick={onClick} />,
+it('separates playback from named actions for a specific occurrence', () => {
+  const onClick = vi.fn(), onRemove = vi.fn(), onStepKey = vi.fn();
+  const { getByRole, container } = render(
+    <SetlistEntryCard entry={ENTRY} idx={3} isEditable isLocal={false} onRemove={onRemove} onStepKey={onStepKey} onClick={onClick} />,
   );
-  const card = getByText('Song').closest('[role="button"]') as HTMLElement;
-  expect(card).toHaveAttribute('tabindex', '0');
-  expect(card).toHaveClass('mantine-focus-auto');
-  fireEvent.keyDown(card, { key: 'Enter' });
-  fireEvent.keyDown(card, { key: ' ' });
-  expect(onClick.mock.calls).toEqual([[3], [3]]);
-  fireEvent.keyDown(card.querySelector('[aria-label="Remove"]')!, { key: 'Enter' });
-  expect(onClick).toHaveBeenCalledTimes(2);
+  expect(container.querySelector('button button, [role="button"] button')).toBeNull();
+  fireEvent.click(getByRole('button', { name: /Remove.*Song.*4/ }));
+  fireEvent.click(getByRole('button', { name: /Raise key.*Song.*4/ }));
+  expect(onRemove).toHaveBeenCalledWith(1, 3);
+  expect(onStepKey).toHaveBeenCalledWith(1, 3, 1);
+  expect(onClick).not.toHaveBeenCalled();
+  fireEvent.click(getByRole('button', { name: '4. Song' }));
+  expect(onClick.mock.calls).toEqual([[3]]);
 });
 
 it('parses each chart once and only reparses changed overrides', () => {

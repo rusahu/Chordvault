@@ -126,7 +126,7 @@ export function AdminView({ navigate }: AdminViewProps) {
                 title={s.title}
                 meta={<>{s.artist ? `${s.artist} · ` : ''}@{s.username} &middot; {formatDbDate(s.created_at)}</>}
                 onClick={() => navigate('song-view', { id: String(s.id) })}
-                actions={<Button color="red" size="xs" disabled={busy} onClick={(e) => { e.stopPropagation(); deleteSong(s.id, s.title); }}>{t('admin.delete')}</Button>}
+                actions={<Button color="red" size="xs" disabled={busy} aria-label={`${t('admin.delete')} ${s.title}`} onClick={() => deleteSong(s.id, s.title)}>{t('admin.delete')}</Button>}
               />
             ))}
           </CardGrid>

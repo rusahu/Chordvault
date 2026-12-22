@@ -52,7 +52,7 @@ export function CorrectionView({ songId, navigate }: CorrectionViewProps) {
 
   return (
     <div inert={saving}>
-      <Group mb="lg">
+      <Group className="action-bar" mb="lg">
         <BackButton onClick={() => navigate('song-view', { id: String(songId) }, { leave: true })}>Cancel</BackButton>
         <Title order={2} size="h3" flex="1 1 160px">Submit Correction</Title>
         <Button size="xs" disabled={readOnly} onClick={submit}>Submit</Button>

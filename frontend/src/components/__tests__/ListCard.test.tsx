@@ -1,4 +1,5 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Button } from '@mantine/core';
 import { ListCard } from '../ListCard';
 
@@ -20,18 +21,20 @@ describe('ListCard', () => {
     expect(screen.getByText('John Newton')).toBeInTheDocument();
   });
 
-  it('opens on Enter and Space', () => {
-    const { onClick } = renderCard();
-    const card = screen.getByRole('button', { name: /Amazing Grace/ });
-    fireEvent.keyDown(card, { key: 'Enter' });
-    fireEvent.keyDown(card, { key: ' ' });
+  it('uses a native button for keyboard activation alongside other actions', async () => {
+    const user = userEvent.setup();
+    const edit = vi.fn();
+    const { onClick, container } = renderCard({ actions: <Button onClick={edit}>Edit</Button> });
+    const primary = screen.getByRole('button', { name: 'Amazing Grace' });
+    expect(primary.tagName).toBe('BUTTON');
+    expect(container.querySelector('button button, [role="button"] button')).toBeNull();
+    await user.tab();
+    expect(primary).toHaveFocus();
+    await user.keyboard('{Enter} ');
+    await user.tab();
+    await user.keyboard('{Enter}');
     expect(onClick).toHaveBeenCalledTimes(2);
-  });
-
-  it('ignores keys pressed on a button inside the card', () => {
-    const { onClick } = renderCard({ actions: [<Button key="edit">Edit</Button>] });
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Edit' }), { key: 'Enter' });
-    expect(onClick).not.toHaveBeenCalled();
+    expect(edit).toHaveBeenCalledOnce();
   });
 
   it('renders no actions row when every action is hidden', () => {

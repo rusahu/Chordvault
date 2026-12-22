@@ -9,6 +9,8 @@ export const formatDbDate = (s: string | null | undefined) => (s ? parseDbTime(s
 
 export const formatTimestamp = (ms: number) => new Date(ms).toLocaleString();
 
+export const formatBpm = (bpm: number) => `${bpm} bpm`;
+
 export const formatSongCount = (count: number, t: (key: string) => string) =>
   `${count} ${count !== 1 ? t('admin.songPlural') : t('admin.song')}`;
 

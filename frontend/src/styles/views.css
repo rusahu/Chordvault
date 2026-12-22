@@ -25,15 +25,15 @@
 .setlist-name-input:focus-within { border-bottom-color: var(--text); }
 
 /* -- Setlist Edit View --------------------- */
-.setlist-song-item { transition: all 0.2s ease; }
+.setlist-song-item { transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease; }
 
 .setlist-drag-handle {
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--muted);
-  width: 28px;
-  height: 32px;
+  width: var(--touch-target);
+  height: var(--touch-target);
   cursor: grab;
   font-size: 18px;
   user-select: none;
@@ -132,9 +132,15 @@
   .transpose-bar { margin: 8px 0; padding: 6px 8px; gap: 4px; }
   }
 
-/* Mantine's md controls are 42px; touch screens need 44. */
+/* Keep the same chart space when the 30px song actions grow to 44px. */
+.song-toolbar { margin-bottom: var(--mantine-spacing-md); }
 @media (pointer: coarse) {
-  .transpose-bar button, .playback-topbar :is(button, a), .playback-dock button, .setlist-defaults-panel button, .editor-action-bar :is(button, a), .setlist-song-item button { min-width: 44px; min-height: 44px; }
+  .action-bar :is(.mantine-Button-root, .mantine-ActionIcon-root, input[type="search"]), .mantine-Menu-item {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+  .song-toolbar {
+    --offset: calc((30px - var(--touch-target)) / 2);
+    margin-block: var(--offset) calc(var(--mantine-spacing-md) + var(--offset));
+  }
 }
-
-.setlist-drag-handle { touch-action: none; min-width: 44px; min-height: 44px; }
