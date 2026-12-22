@@ -139,10 +139,20 @@ async function checkChartFit(browser, baseUrl, route, rows, width = 800) {
   await page.close();
 }
 
+async function checkSetlistToolbar(page, buttonCount) {
+  const { heights, touch } = await page.locator('.setlist-toolbar').evaluate(toolbar => ({
+    heights: Array.from(toolbar.querySelectorAll('button'), button => button.offsetHeight),
+    touch: window.matchMedia('(pointer: coarse)').matches,
+  }));
+  assert.equal(heights.length, buttonCount);
+  assert.ok(heights.every(h => h === heights[0]), 'Mismatched setlist toolbar heights: ' + heights);
+  if (touch) assert.ok(heights[0] >= 44, 'Touch controls must be at least 44px high');
+}
+
 async function checkDraft(browser, baseUrl, width) {
   const page = await browser.newPage({ viewport: { width, height: width === 800 ? 1190 : 900 }, hasTouch: true, serviceWorkers: 'block' });
   page.setDefaultTimeout(7000);
-  const setlist = { id: 7, user_id: 1, name: 'Practice', entries: [31, 32].map(entry_id => ({
+  const setlist = { id: 7, user_id: 1, name: 'Practice', visibility: 'public', entries: [31, 32].map(entry_id => ({
     entry_id, song_id: 1, title: 'Repeated', content: '[C]Verse',
   })) };
   if (width === 1440) await page.addInitScript(() => Object.defineProperty(window, 'navigation', { value: undefined }));
@@ -153,6 +163,7 @@ async function checkDraft(browser, baseUrl, width) {
   await page.goto(list);
   const first = page.locator('.setlist-song-item .card-primary-action').first();
   await first.click({ trial: true });
+  await checkSetlistToolbar(page, 4);
   assert.ok(await first.evaluate(button => {
     const row = button.closest('.setlist-song-item').getBoundingClientRect();
     return document.elementFromPoint(row.left + 7, row.top + row.height / 2)?.closest('button') === button;
@@ -401,6 +412,8 @@ async function run() {
     // Wait for modal to close and song list to show
     await page.waitForSelector('.setlist-song-item', { state: 'visible', timeout: 5000 });
     
+    await checkSetlistToolbar(page, 3);
+
     // 8. Click the song in the setlist to play it
     await page.locator('.setlist-song-item').first().click();
     await page.waitForURL(/#setlist\/local_\w+\/play(?:\/\d+)?$/, { timeout: 5000 });

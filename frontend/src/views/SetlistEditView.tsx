@@ -278,11 +278,11 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   return (
     <>
       <Box mb="lg">
-        <Group justify="space-between" mb="md">
+        <Group className="setlist-toolbar" justify="space-between" mb="md">
           <BackButton onClick={() => navigate(isEditable ? 'setlists' : 'public-setlists', {}, { leave: true })}>{t('songView.back')}</BackButton>
           <Group gap="xs">
             {setlist.entries.length > 0 && (
-              <Button size="xs" mih={44} onClick={() => play(0)}>{t('setlist.play')}</Button>
+              <Button size="xs" onClick={() => play(0)}>{t('setlist.play')}</Button>
             )}
             {!isLocal && setlist.visibility === VISIBILITY.PUBLIC && (
               <Button variant="default" size="xs" onClick={copyShareLink}>{t('setlist.share')}</Button>
