@@ -2,6 +2,7 @@ import { act, render, renderHook, screen, fireEvent, waitFor } from '@testing-li
 import { SettingsView } from '../SettingsView';
 import { useSettingLoad } from '../../hooks/useSettingLoad';
 import { ApiError, exportSongsBlob } from '../../lib/api';
+import { MIN_PASSWORD_LENGTH } from '../../lib/constants';
 const { call, auth, offline } = vi.hoisted(() => ({
   call: vi.fn(), auth: { user: null as { id: number; token: string } | null, isAdmin: false },
   offline: { readOnly: false },
@@ -25,11 +26,34 @@ beforeEach(() => {
   vi.clearAllMocks();
   call.mockImplementation(async (_method: string, path: SettingPath) => settings[path]);
 });
-const fill = (confirmation: string) => {
+const fill = (confirmation: string, password = 'newpass') => {
   fireEvent.change(screen.getByLabelText('Current Password'), { target: { value: 'oldpass' } });
-  fireEvent.change(screen.getByLabelText('New Password'), { target: { value: 'newpass' } });
+  fireEvent.change(screen.getByLabelText('New Password'), { target: { value: password } });
   fireEvent.change(screen.getByLabelText('Confirm New Password'), { target: { value: confirmation } });
 };
+it('describes the password minimum before typing and alongside the validation error', async () => {
+  render(<SettingsView />);
+  const input = screen.getByLabelText('New Password');
+  const hint = `At least ${MIN_PASSWORD_LENGTH} characters`;
+  expect(input).toHaveAccessibleDescription(hint);
+  const short = 'x'.repeat(MIN_PASSWORD_LENGTH - 1);
+  fill(short, short);
+  fireEvent.click(screen.getByRole('button', { name: 'Change Password' }));
+  const error = `New password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+  expect(await screen.findByText(error)).toBeVisible();
+  expect(input).toHaveAccessibleDescription(expect.stringContaining(hint));
+  expect(writes()).toEqual([]);
+});
+
+it('accepts a password exactly at the minimum length', async () => {
+  render(<SettingsView />);
+  const password = 'x'.repeat(MIN_PASSWORD_LENGTH);
+  fill(password, password);
+  fireEvent.click(screen.getByRole('button', { name: 'Change Password' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Password changed successfully');
+  expect(writes()).toEqual([['PUT', '/api/auth/password', { current_password: 'oldpass', new_password: password }]]);
+});
+
 it('rejects mismatched passwords without making a write', async () => {
   render(<SettingsView />); fill('different');
   fireEvent.click(screen.getByRole('button', { name: 'Change Password' }));

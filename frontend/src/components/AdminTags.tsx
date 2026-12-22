@@ -11,6 +11,7 @@ import { useI18n } from '../context/I18nContext';
 import { showStatusNotification as toast } from '../lib/notifications';
 import { confirmAction, notifyError } from '../lib/errors';
 import { DEFAULT_TAGS } from '../lib/constants';
+import { formatSongCount } from '../lib/format';
 import { cleanTagName, tagLabel, tagNameError } from '../lib/tagName';
 import type { AdminTagList } from '../types';
 
@@ -66,8 +67,10 @@ export function AdminTags() {
 
   const remove = (name: string) => {
     const count = countOf(name);
-    confirmAction(count ? tReplace('admin.confirmRemoveTag', { name, count }) : tReplace('admin.confirmRemoveUnusedTag', { name }),
-      () => save(names.filter(other => other !== name)));
+    const prompt = count
+      ? tReplace('admin.confirmRemoveTag', { name, usage: formatSongCount(count, t) })
+      : tReplace('admin.confirmRemoveUnusedTag', { name });
+    confirmAction(prompt, () => save(names.filter(other => other !== name)));
   };
 
   const reset = () => confirmAction(tReplace('admin.confirmResetTags', { count: DEFAULT_TAGS.length }),
@@ -112,7 +115,7 @@ export function AdminTags() {
                   <>
                     <Flex flex={1} miw={0} direction={{ base: 'column', xs: 'row' }} gap={{ base: 0, xs: 12 }} align={{ base: 'flex-start', xs: 'center' }}>
                       <Text fw={600}>{tagLabel(t, name)}</Text>
-                      <Text c="dimmed" fz={13}>{tReplace('admin.tagUsage', { count: countOf(name) })}</Text>
+                      <Text c="dimmed" fz={13}>{formatSongCount(countOf(name), t)}</Text>
                     </Flex>
                     <ActionIcon variant="subtle" size={44} aria-label={tReplace('admin.renameTag', { name })} onClick={() => setEditing({ name, value: name, error: null })} disabled={disabled}><IconPencil size={18} /></ActionIcon>
                     <ActionIcon variant="subtle" size={44} aria-label={tReplace('admin.removeTag', { name })} onClick={() => remove(name)} disabled={disabled}><IconTrash size={18} /></ActionIcon>

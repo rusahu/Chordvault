@@ -1,21 +1,38 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AdminTags } from '../AdminTags';
+import { useI18n } from '../../context/I18nContext';
+import { useI18n as english } from '../../test/i18nMock';
 
 const { api, demo, toast } = vi.hoisted(() => ({ api: vi.fn(), demo: { demoMode: false }, toast: vi.fn() }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => api }));
 vi.mock('../../context/DemoContext', () => ({ useDemo: () => demo }));
-vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (k: string) => k, tReplace: (k: string) => k }) }));
+vi.mock('../../context/I18nContext', () => ({ useI18n: vi.fn(() => ({ t: (k: string) => k, tReplace: (k: string) => k })) }));
 vi.mock('../../lib/notifications', () => ({ showStatusNotification: toast }));
 
 const list = (names: string[], isDefault = false) => ({ tags: names.map((name, i) => ({ name, count: i })), isDefault });
 beforeEach(() => {
+  vi.mocked(useI18n).mockReset();
   api.mockReset(); toast.mockReset(); demo.demoMode = false;
   api.mockImplementation((method: string, _path: string, body?: { tags: string[] }) =>
     Promise.resolve(method === 'GET' ? list(['worship', 'hymn', 'kids']) : method === 'DELETE' ? list(['worship'], true) : list(body!.tags)));
 });
 const puts = () => api.mock.calls.filter(([m]) => m === 'PUT').map(([, , body]) => body.tags);
 const rowNames = () => screen.getAllByTestId('admin-tag-row').map(row => row.dataset.name);
+
+it.each([
+  ['worship', '0 songs', "Remove 'worship' from the tag list?"],
+  ['hymn', '1 song', "Remove 'hymn' from the tag list? This leaves the tag on 1 song."],
+  ['kids', '2 songs', "Remove 'kids' from the tag list? This leaves the tag on 2 songs."],
+])('shows usage for %s in the row and removal prompt', async (name, usage, prompt) => {
+  vi.mocked(useI18n).mockImplementation(english);
+  render(<AdminTags />);
+  const rows = await screen.findAllByTestId('admin-tag-row');
+  const row = within(rows.find(row => row.dataset.name === name)!);
+  expect(row.getByText(usage)).toBeVisible();
+  await userEvent.click(row.getByRole('button', { name: `Remove ${name}` }));
+  expect(await screen.findByText(prompt)).toBeVisible();
+});
 
 it('adds a cleaned tag to the end and rejects a duplicate inline', async () => {
   render(<AdminTags />);
