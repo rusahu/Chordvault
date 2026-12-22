@@ -31,7 +31,7 @@ describe('SetlistEditView key buttons', () => {
     await waitFor(() => expect(screen.getByText('S')).toBeTruthy());
 
     // Entry is pinned to B. One sharp step should assign C directly.
-    fireEvent.click(screen.getByRole('button', { name: '♯' }));
+    fireEvent.click(screen.getByRole('button', { name: /setlist.raiseKey/ }));
 
     await waitFor(() => {
       const puts = mockApiCall.mock.calls.filter(c => c[0] === 'PUT');
@@ -49,8 +49,8 @@ describe('SetlistEditView key buttons', () => {
     });
     render(<SetlistEditView setlistId={1} navigate={vi.fn()} />);
     await waitFor(() => expect(screen.getByText('S')).toBeTruthy());
-    expect(screen.getByRole('button', { name: '♭' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: '♯' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /setlist.lowerKey/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /setlist.raiseKey/ })).toBeDisabled();
   });
 
   it('plays from the first song without writing index 0', async () => {

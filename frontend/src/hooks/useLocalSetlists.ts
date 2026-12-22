@@ -1,6 +1,7 @@
+import type { LocalRemovalSnapshot } from '../lib/LocalRemovalSnapshot';
 import { useState, useCallback } from 'react';
 import type { LocalSetlist, LocalSetlistEntry } from '../types';
-import { getLocalSetlists, saveLocalSetlists } from '../lib/storage';
+import { getLocalSetlists, saveLocalSetlists, type LocalEntryOrder } from '../lib/storage';
 import { MAX_LOCAL_SETLISTS, MAX_LOCAL_ENTRIES } from '../lib/constants';
 import { useWriteLock } from './useWriteLock';
 import { newLocalSetlistId } from '../lib/routes';
@@ -9,18 +10,21 @@ export function useLocalSetlists() {
   const isWriteLocked = useWriteLock();
   const [setlists, setSetlists] = useState<LocalSetlist[]>(() => getLocalSetlists());
 
-  const write = useCallback((all: LocalSetlist[]) => {
-    saveLocalSetlists(all);
+  const write = useCallback((all: LocalSetlist[], positions?: LocalEntryOrder) => {
+    saveLocalSetlists(all, positions);
     setSetlists(all);
   }, []);
 
   /** Applies `change` to one stored setlist and saves it; a `false` from `change` writes nothing. */
-  const mutate = useCallback((id: string, change: (sl: LocalSetlist) => boolean | void) => {
+  const mutate = useCallback((id: string, change: (sl: LocalSetlist) => false | void | number[]) => {
     if (isWriteLocked()) return false;
     const all = getLocalSetlists();
     const sl = all.find((s) => s.id === id);
-    if (!sl || change(sl) === false) return false;
-    write([...all]);
+    if (!sl) return false;
+    const order = change(sl);
+    if (order === false) return false;
+    if (order) sl.entries = order.map(i => sl.entries[i]);
+    write(all, order ? { id, order } : undefined);
     return true;
   }, [isWriteLocked, write]);
 
@@ -46,7 +50,10 @@ export function useLocalSetlists() {
     sl.entries.push(entry);
   }), [mutate]);
 
-  const removeEntry = useCallback((id: string, idx: number) => mutate(id, (sl) => { sl.entries.splice(idx, 1); }), [mutate]);
+  const removeEntry = useCallback((id: string, snapshot: LocalRemovalSnapshot) => mutate(id, (sl) => {
+    if (!snapshot.matches(sl)) return false;
+    return sl.entries.map((_, i) => i).filter(i => i !== snapshot.index);
+  }), [mutate]);
 
   const updateEntry = useCallback((id: string, idx: number, updates: Partial<LocalSetlistEntry>) => mutate(id, (sl) => {
     if (!sl.entries[idx]) return false;
@@ -70,8 +77,7 @@ export function useLocalSetlists() {
       order.length === sl.entries.length &&
       new Set(order).size === order.length &&
       order.every((i) => i >= 0 && i < sl.entries.length);
-    if (!isPermutation) return false;
-    sl.entries = order.map((i) => sl.entries[i]);
+    return isPermutation ? order : false;
   }), [mutate]);
 
   return { setlists, create, remove, rename, getOne, addEntry, removeEntry, updateEntry, reorderEntries };

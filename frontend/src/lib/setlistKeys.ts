@@ -32,3 +32,5 @@ export const entryContent = (entry: PlayedEntry) => entry.content_override || en
 
 /** Where key stepping starts: the pinned key, else the written key of what is played ('' when neither exists). */
 export const entryStartKey = (entry: PlayedEntry & Pick<SetlistEntry, 'target_key'>) => entry.target_key || getSongKey(entryContent(entry), 0);
+
+export const localEntryId = (index: number) => `local_${index}`;

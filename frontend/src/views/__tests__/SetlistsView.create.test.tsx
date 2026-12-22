@@ -5,7 +5,7 @@ import { SetlistsView } from '../SetlistsView';
 const { api, toast, auth } = vi.hoisted(() => ({ api: vi.fn(), toast: vi.fn(), auth: { user: null as { id: number } | null } }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => api }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
+vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (key: string) => ({ 'setlist.name': 'Setlist name', 'setlist.nameRequired': 'Enter a setlist name' }[key] ?? key) }) }));
 vi.mock('../../lib/notifications', () => ({ showStatusNotification: toast }));
 
 beforeEach(() => {

@@ -1,5 +1,5 @@
 import type { User, LocalSetlist } from '../types';
-import { legacyTransposeToTargetKey } from './setlistKeys';
+import { legacyTransposeToTargetKey, localEntryId } from './setlistKeys';
 
 export const USER_STORAGE_KEY = 'cv_user';
 const LOCAL_SETLISTS_KEY = 'cv_local_setlists';
@@ -24,8 +24,32 @@ export function removeStoredUser(): void {
 
 export const getLocalSetlists = (): LocalSetlist[] => readJson<LocalSetlist[]>(LOCAL_SETLISTS_KEY, []);
 
-export function saveLocalSetlists(arr: LocalSetlist[]): void {
-  localStorage.setItem(LOCAL_SETLISTS_KEY, JSON.stringify(arr));
+type OverrideMap = Record<string, Record<string, SetlistOverride>>;
+
+export type LocalEntryOrder = { id: string; order: number[] };
+
+export function saveLocalSetlists(arr: LocalSetlist[], positions?: LocalEntryOrder): void {
+  // Personal keys are indexed by position. Apply the same permutation as the stored songs.
+  const overrides = positions && readJson<OverrideMap | null>(SETLIST_OVERRIDES_KEY, null);
+  const previous = positions && overrides?.[positions.id];
+  if (positions && overrides && previous) {
+    const next: Record<string, SetlistOverride> = {};
+    positions.order.forEach((from, to) => {
+      const override = previous[localEntryId(from)];
+      if (override) next[localEntryId(to)] = override;
+    });
+    overrides[positions.id] = next;
+    localStorage.setItem(SETLIST_OVERRIDES_KEY, JSON.stringify(overrides));
+  }
+  try {
+    localStorage.setItem(LOCAL_SETLISTS_KEY, JSON.stringify(arr));
+  } catch (error) {
+    if (positions && overrides && previous) {
+      overrides[positions.id] = previous;
+      localStorage.setItem(SETLIST_OVERRIDES_KEY, JSON.stringify(overrides));
+    }
+    throw error;
+  }
 }
 
 interface SetlistOverride {
@@ -41,7 +65,7 @@ interface SetlistOverride {
  * migrateOverride() before use.
  */
 export function getSetlistOverrides(setlistId: number | string): Record<string, SetlistOverride> {
-  return readJson<Record<string, Record<string, SetlistOverride>> | null>(SETLIST_OVERRIDES_KEY, {})?.[String(setlistId)] || {};
+  return readJson<OverrideMap | null>(SETLIST_OVERRIDES_KEY, {})?.[String(setlistId)] || {};
 }
 
 /**
@@ -53,7 +77,7 @@ export function saveSetlistOverride(
   data: SetlistOverride
 ): void {
   try {
-    const all = readJson<Record<string, Record<string, SetlistOverride>>>(SETLIST_OVERRIDES_KEY, {});
+    const all = readJson<OverrideMap>(SETLIST_OVERRIDES_KEY, {});
     const sid = String(setlistId);
     const eid = String(entryId);
     if (!all[sid]) all[sid] = {};

@@ -138,7 +138,13 @@ async function checkDraft(browser, baseUrl, width) {
   const list = baseUrl + '/#setlist/7';
   const playback = list + '/play?entry=31';
   await page.goto(list);
-  await page.locator('.setlist-song-item').first().click();
+  const first = page.locator('.setlist-song-item .card-primary-action').first();
+  await first.click({ trial: true });
+  assert.ok(await first.evaluate(button => {
+    const row = button.closest('.setlist-song-item').getBoundingClientRect();
+    return document.elementFromPoint(row.left + 7, row.top + row.height / 2)?.closest('button') === button;
+  }), 'The padded edge of the row must activate playback');
+  await first.press(width === 800 ? 'Enter' : 'Space');
   await page.waitForURL(playback);
   await page.locator('.chord-sheet-wrap').click();
   await page.keyboard.press('e');

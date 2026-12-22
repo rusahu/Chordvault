@@ -1,6 +1,5 @@
 import '@testing-library/jest-dom/vitest';
 import { createElement, type ReactNode } from 'react';
-import { TestWrapper } from './wrappers';
 
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.scrollTo = vi.fn();
@@ -19,6 +18,7 @@ globalThis.ResizeObserver = class {
 };
 
 vi.mock('@testing-library/react', async (importOriginal) => {
+  const { TestWrapper } = await import('./wrappers');
   const actual = await importOriginal<typeof import('@testing-library/react')>();
   const withProvider = (Wrapper?: NonNullable<Parameters<typeof actual.render>[1]>['wrapper']) => {
     return {

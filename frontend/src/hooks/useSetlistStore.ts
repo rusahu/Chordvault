@@ -1,3 +1,4 @@
+import type { LocalRemovalSnapshot } from '../lib/LocalRemovalSnapshot';
 import { useMemo } from 'react';
 import { useApi } from './useApi';
 import { useLocalSetlists } from './useLocalSetlists';
@@ -30,17 +31,20 @@ export function useSetlistStore(local: boolean) {
       const entry = { song_id: song.id, title: song.title, artist: song.artist || '', target_key: pick?.targetKey ?? null, nashville: pick?.nashville ? 1 : 0 };
       if (!addEntry(setlistId, entry)) throw new Error('Failed to add song');
     },
-    async removeEntry(setlistId: string, entryId: number | string, idx: number) {
-      if (local) removeLocalEntry(setlistId, idx);
-      else await apiCall('DELETE', `/api/setlists/${setlistId}/entries/${entryId}`);
+    async removeEntry(setlistId: string, entryId: number | string, snapshot?: LocalRemovalSnapshot) {
+      if (!local) {
+        await apiCall('DELETE', `/api/setlists/${setlistId}/entries/${entryId}`);
+        return;
+      }
+      if (!snapshot || !removeLocalEntry(setlistId, snapshot)) throw new Error(t('setlist.removeFailed'));
     },
     async setEntryKey(setlistId: string, entryId: number | string, idx: number, targetKey: string) {
       if (local) updateEntry(setlistId, idx, { target_key: targetKey });
       else await apiCall('PUT', `/api/setlists/${setlistId}/entries/${entryId}`, { target_key: targetKey });
     },
     async saveMeta(setlistId: string, meta: SetlistMeta) {
-      if (local) rename(setlistId, meta.name);
-      else await apiCall('PUT', `/api/setlists/${setlistId}`, meta);
+      if (!local) await apiCall('PUT', `/api/setlists/${setlistId}`, meta);
+      else if (!rename(setlistId, meta.name)) throw new Error(t('setlist.saveFailed'));
     },
     async remove(setlistId: string) {
       if (local) removeLocal(setlistId);

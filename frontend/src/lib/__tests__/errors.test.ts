@@ -40,3 +40,15 @@ it('shows a failed run as an error', async () => {
   await confirmWith().onConfirm();
   expect(showStatusNotification).toHaveBeenCalledWith('Nope', 'error');
 });
+
+it('uses custom destructive labels and initial focus only when requested', () => {
+  const options = {
+    title: 'Remove entry?', labels: { cancel: 'Cancel', confirm: 'Remove' },
+    cancelProps: { 'data-autofocus': true, mih: 44 }, confirmProps: { mih: 44 },
+  };
+  confirmAction('Remove?', vi.fn(), options);
+  expect(confirmWith()).toMatchObject(options);
+  confirmAction('Delete?', vi.fn());
+  expect(confirmWith()).not.toHaveProperty('labels');
+  expect(confirmWith()).not.toHaveProperty('cancelProps');
+});
