@@ -169,6 +169,8 @@
   "setlist.exit": "Exit",
   "setlist.prev": "Prev",
   "setlist.next": "Next",
+  "setlist.editEntry": "Edit this setlist entry",
+  "setlist.editLibrarySong": "Edit library song",
   "setlist.saveToSetlist": "Save to Setlist",
   "setlist.saveAsVersion": "Save as New Version",
   "setlist.editSaved": "Edits saved to setlist entry",

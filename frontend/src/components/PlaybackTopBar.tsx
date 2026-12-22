@@ -1,14 +1,16 @@
-import { ActionIcon, Button, Divider, Group, Stack, Text, Title } from '@mantine/core';
+import { formatBpm } from '../lib/format';
+import { ActionIcon, Button, Divider, Group, Menu, Stack, Text, Title } from '@mantine/core';
 import { IconArrowLeft, IconBrandYoutube, IconChevronLeft, IconChevronRight, IconPencil, IconX } from '@tabler/icons-react';
 import { useMediaQuery } from '@mantine/hooks';
 import type { ReactNode } from 'react';
 import type { PlaybackLayout } from '../hooks/usePlaybackLayout';
 import type { PlaybackNav } from './PlaybackDock';
+import { PlaybackEditItems, type PlaybackEditItemsProps } from './PlaybackEditItems';
 import { SetlistDefaultsButton } from './SetlistDefaultsButton';
 import { Toolbar, type ToolbarProps } from './Toolbar';
 import { useI18n } from '../context/I18nContext';
 
-interface PlaybackTopBarProps {
+interface PlaybackTopBarProps extends PlaybackEditItemsProps {
   layout: PlaybackLayout;
   title: string;
   position: string;
@@ -18,7 +20,6 @@ interface PlaybackTopBarProps {
   more: ReactNode;
   bpm?: number | null;
   youtubeUrl?: string | null;
-  onEdit?: () => void;
 }
 
 function TitleBlock({ title, position, layout, bpm }: { title: string; position: string; layout: PlaybackLayout; bpm?: number | null }) {
@@ -26,15 +27,21 @@ function TitleBlock({ title, position, layout, bpm }: { title: string; position:
   return (
     <Stack gap={0} className="playback-title" align={compact ? 'center' : undefined} ta={compact ? 'center' : undefined} flex={compact ? 1 : '0 1 auto'} miw={compact ? 0 : 140} px={6}>
       <Title order={1} className="playback-title-main" fz={layout === 'phone' ? 18 : 21} lh={1.15}>{title}</Title>
-      <Text span size="sm" c="dimmed" fw={500}>{position}{bpm ? <>, <Text span inherit>{bpm} bpm</Text></> : null}</Text>
+      <Text span size="sm" c="dimmed" fw={500}>{position}{bpm ? <>, <Text span inherit>{formatBpm(bpm)}</Text></> : null}</Text>
     </Stack>
   );
 }
 
-export function PlaybackTopBar({ layout, title, position, nav, onExit, toolbar, more, bpm, youtubeUrl, onEdit }: PlaybackTopBarProps) {
+export function PlaybackTopBar({ layout, title, position, nav, onExit, toolbar, more, bpm, youtubeUrl, onEdit, onEditEntry }: PlaybackTopBarProps) {
   const { t } = useI18n();
   const roomy = useMediaQuery('(min-width: 1200px)', true, { getInitialValueInEffect: false });
   if (layout === 'desktop') {
+    const editLabel = t(onEditEntry ? 'songEdit.editSong' : 'setlist.editLibrarySong');
+    const pencil = (
+      <ActionIcon size="input-md" aria-label={editLabel} title={editLabel} onClick={onEditEntry ? undefined : onEdit}>
+        <IconPencil size={22} aria-hidden />
+      </ActionIcon>
+    );
     return (
       <Group component="header" className="playback-topbar" data-no-swipe gap="xs" wrap="nowrap" mih={72} px={20} bg="var(--cv-band)">
         <Button variant="subtle" className="btn-exit" leftSection={<IconArrowLeft size={20} aria-hidden />} onClick={onExit}>{t('setlist.exit')}</Button>
@@ -47,11 +54,12 @@ export function PlaybackTopBar({ layout, title, position, nav, onExit, toolbar, 
             <IconBrandYoutube size={22} aria-hidden />
           </ActionIcon>
         )}
-        {onEdit && (
-          <ActionIcon size="input-md" aria-label="Edit song" title="Edit song" onClick={onEdit}>
-            <IconPencil size={22} aria-hidden />
-          </ActionIcon>
-        )}
+        {onEditEntry ? (
+          <Menu position="bottom-end" shadow="md" width={240}>
+            <Menu.Target>{pencil}</Menu.Target>
+            <Menu.Dropdown><PlaybackEditItems onEdit={onEdit} onEditEntry={onEditEntry} /></Menu.Dropdown>
+          </Menu>
+        ) : onEdit && pencil}
         <Group flex={1} justify="flex-end" wrap="nowrap">
           <Toolbar {...toolbar} dense={!roomy} />
         </Group>

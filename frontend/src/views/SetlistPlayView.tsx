@@ -67,7 +67,9 @@ export function SetlistPlayView({ playbackRoute, setlistId, isLocal: _isLocal, i
   const content = entry ? entryContent(entry) : '';
 
   const { user } = useAuth();
-  const isOwner = setlist?.user_id && user && setlist.user_id === user.id;
+  const isOwner = !!user && setlist?.user_id === user.id;
+  const canEditSong = !!user && !readOnly && !!entry && !entry.is_private_placeholder;
+  const canEditEntry = canEditSong && isOwner && !setlist?.isLocal && !!entry.entry_id && !loadError && !missingEntry;
   const [keepScreenOn, setKeepScreenOn] = useLocalStorage({ key: 'cv_keep_screen_on', defaultValue: true, getInitialValueInEffect: false });
   const wakeLock = useWakeLock(keepScreenOn && !!setlist);
 
@@ -91,9 +93,8 @@ export function SetlistPlayView({ playbackRoute, setlistId, isLocal: _isLocal, i
 
   // Inline editor
   const openEditor = useCallback(() => {
-    if (readOnly || !entry || entry.is_private_placeholder || setlist?.isLocal) return;
-    setEditing(true);
-  }, [entry, setlist, readOnly]);
+    if (canEditEntry) setEditing(true);
+  }, [canEditEntry]);
 
   const onPrev = useCallback(() => { if (index > 0) leave(prev); }, [index, leave, prev]);
   const onNext = useCallback(() => { if (index < total - 1) leave(next); }, [index, total, leave, next]);
@@ -149,21 +150,22 @@ export function SetlistPlayView({ playbackRoute, setlistId, isLocal: _isLocal, i
     isModified,
     renderKey: index,
   };
-  const editSong = user && !readOnly && !entry.is_private_placeholder
+  const editSong = canEditSong
     ? () => leave(() => navigate('song-edit', songEditFromSetlist(entry.song_id, 'setlist-play', setlistId, index, setlist.isLocal ? undefined : entry.entry_id)))
     : undefined;
+  const editActions = { onEdit: editSong, onEditEntry: canEditEntry ? openEditor : undefined };
   const nav: PlaybackNav = { onPrev, onNext, hasPrev: index > 0, hasNext: index < total - 1 };
   const more = (
     <PlaybackMoreMenu nashville={nashville} nashvilleDisabled={toolbar.nashvilleDisabled} onNashvilleChange={onNashvilleChange}
       onExportPdf={handleExportAllPdf} onReset={controls.onReset} canReset={controls.canReset}
-      bpm={entry.bpm} youtubeUrl={hideYt ? null : entry.youtube_url} onEdit={editSong} />
+      bpm={entry.bpm} youtubeUrl={hideYt ? null : entry.youtube_url} {...editActions} />
   );
 
   return (
     <div ref={swipeRef} className={`setlist-play-container${layout === 'desktop' ? '' : ' has-dock'}`}>
       <PlaybackTopBar layout={layout} title={entry.title} position={`${index + 1} of ${total}, ${setlist.name}`}
         nav={nav} onExit={() => leave(exit)} toolbar={toolbar} more={more}
-        bpm={entry.bpm} youtubeUrl={hideYt ? null : entry.youtube_url} onEdit={editSong} />
+        bpm={entry.bpm} youtubeUrl={hideYt ? null : entry.youtube_url} {...editActions} />
 
 
       {editing && !entry.is_private_placeholder ? (

@@ -180,10 +180,19 @@ async function checkDraft(browser, baseUrl, width) {
   await page.getByRole('button', { name: 'Next Song' }).tap();
   const second = list + '/play/1?entry=32';
   await page.waitForURL(second);
-  await page.locator('.chord-sheet-wrap').click();
-  await page.keyboard.press('e');
+  const libraryWrites = [];
+  page.on('request', request => {
+    if (request.method() !== 'GET' && new URL(request.url()).pathname.startsWith('/api/songs')) libraryWrites.push(request.url());
+  });
+  await page.getByRole('button', { name: width === 800 ? 'More display options' : 'Edit song', exact: true }).tap();
+  await page.getByRole('menuitem', { name: 'Edit this setlist entry' }).tap();
   await editor.waitFor();
+  await editor.focus();
   await page.keyboard.insertText('second ');
+  await page.setViewportSize(width === 800 ? { width: 1280, height: 800 } : { width: 800, height: 1190 });
+  await page.locator(width === 800 ? '.playback-topbar:not(.compact)' : '.playback-topbar.compact').waitFor();
+  assert.equal(await editor.innerText(), 'second [C]Verse');
+  assert.equal(page.url(), second);
   await page.getByText('Move chords', { exact: true }).click();
   await page.evaluate(() => document.activeElement.blur());
   await page.keyboard.press('ArrowLeft');
@@ -198,6 +207,7 @@ async function checkDraft(browser, baseUrl, width) {
   });
   await page.getByRole('button', { name: 'Save to Setlist' }).tap();
   await editor.waitFor({ state: 'detached' });
+  assert.deepEqual(libraryWrites, []);
   assert.deepEqual(saved, [['PUT', '/api/setlists/7/entries/32', 'second [C]Verse']]);
   const chart = page.locator('#chord-output');
   assert.match(await chart.innerText(), /second/);

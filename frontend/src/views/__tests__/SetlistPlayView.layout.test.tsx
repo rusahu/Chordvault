@@ -10,7 +10,8 @@ const columns = vi.hoisted(() => ({ twoCol: false }));
 vi.mock('../../hooks/useTwoCol', () => ({ useTwoCol: () => ({ twoCol: columns.twoCol, toggleTwoCol: vi.fn(), setTwoColTo: vi.fn() }) }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 1 } }) }));
-vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (k: string) => k }) }));
+vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
+vi.mock('../../components/CodeMirrorEditor', () => import('../../test/codeMirrorMock'));
 vi.mock('../../lib/notifications', () => ({ showStatusNotification: vi.fn() }));
 vi.mock('../../hooks/useSwipe', () => ({ useSwipe: vi.fn() }));
 vi.mock('../../hooks/useKeyboardShortcuts', () => ({ useKeyboardShortcuts: vi.fn() }));
@@ -26,8 +27,8 @@ beforeEach(() => {
   columns.twoCol = false;
   narrow.current = false;
   (useSetlistPlayer as Mock).mockReturnValue({
-    setlist: { id: 1, name: 'Sunday worship', entries: [] },
-    entry: { entry_id: 1, title: LONG, content: '{key: G}\n[G]Amazing grace' },
+    setlist: { id: 1, user_id: 1, name: 'Sunday worship', entries: [] },
+    entry: { entry_id: 1, song_id: 42, title: LONG, content: '{key: G}\n[G]Amazing grace' },
     index: 0, total: 4, prev: vi.fn(), next: vi.fn(), exit: vi.fn(),
     updateEntry: vi.fn(), isModified: false, saveOnline: vi.fn(), saveLocal: vi.fn(),
   });
@@ -71,11 +72,40 @@ describe('playback layouts', () => {
     expect(screen.getByRole('button', { name: 'Export PDF' })).toBeInTheDocument();
   });
 
+  it.each(['phone', 'tablet', 'desktop'] as const)('%s: the owner can select either editor and keep a draft across rotation', async (initial) => {
+    layout.current = initial;
+    const navigate = vi.fn();
+    const view = <SetlistPlayView setlistId={1} navigate={navigate} />;
+    const { rerender } = render(view);
+    fireEvent.click(screen.getByRole('button', { name: initial === 'desktop' ? 'Edit song' : 'More display options' }));
+    expect(await screen.findByRole('menuitem', { name: 'Edit library song' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit this setlist entry' }));
+    fireEvent.change(screen.getByLabelText('Setlist chord sheet'), { target: { value: '[C]New draft' } });
+    layout.current = initial === 'desktop' ? 'tablet' : 'desktop';
+    rerender(<SetlistPlayView setlistId={1} navigate={navigate} />);
+    expect(screen.getByLabelText('Setlist chord sheet')).toHaveValue('[C]New draft');
+    fireEvent.click(screen.getByRole('button', { name: layout.current === 'desktop' ? 'Edit song' : 'More display options' }));
+    expect(await screen.findByRole('menuitem', { name: 'Edit library song' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Edit this setlist entry' })).toBeInTheDocument();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('desktop: the viewer pencil opens the library editor directly', () => {
+    layout.current = 'desktop';
+    const player = (useSetlistPlayer as Mock)();
+    (useSetlistPlayer as Mock).mockReturnValue({ ...player, setlist: { ...player.setlist, user_id: 2 } });
+    const navigate = vi.fn();
+    render(<SetlistPlayView setlistId={1} navigate={navigate} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit library song' }));
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('song-edit', { id: '42', back: 'setlist-play', setlist: '1', entry: '1' });
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
   it('desktop: shows the tempo and YouTube link in the top bar', () => {
     layout.current = 'desktop';
     (useSetlistPlayer as Mock).mockReturnValue({
-      setlist: { id: 1, name: 'Sunday worship', entries: [] },
-      entry: { entry_id: 1, title: 'It Is Well', content: '{key: C}\n[C]When peace', bpm: 72, youtube_url: 'https://youtube.com/watch?v=abc' },
+      setlist: { id: 1, user_id: 1, name: 'Sunday worship', entries: [] },
+      entry: { entry_id: 1, song_id: 42, title: 'It Is Well', content: '{key: C}\n[C]When peace', bpm: 72, youtube_url: 'https://youtube.com/watch?v=abc' },
       index: 0, total: 4, prev: vi.fn(), next: vi.fn(), exit: vi.fn(),
       updateEntry: vi.fn(), isModified: false, saveOnline: vi.fn(), saveLocal: vi.fn(),
     });
