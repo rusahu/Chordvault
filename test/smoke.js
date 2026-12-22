@@ -1,5 +1,6 @@
 /* global window, localStorage, document, innerHeight, getComputedStyle */
 const assert = require('node:assert/strict');
+const { checkActionBar } = require('./action-bars');
 const { launchBrowser } = require('../scripts/lib/browser.mjs');
 const { setTimeout: sleep } = require('node:timers/promises');
 
@@ -41,6 +42,7 @@ async function checkReadability(browser, baseUrl, theme) {
   await page.route('**/api/settings/*', r => r.fulfill({ json: { languages: [], models: [], model: '', defaultPrompt: '', prompt: null, hasKey: false } }));
   await page.goto(baseUrl + '/#song/1/edit');
   await page.getByRole('textbox', { name: 'Song chord chart' }).waitFor();
+  await checkActionBar(page.locator('.editor-action-bar'));
   const hint = await textContrast(page.locator('input[type=url]'), '::placeholder');
   const badge = await textContrast(page.locator('.mantine-Badge-root').filter({ hasText: 'ChordPro' }));
   assert.ok(hint >= 4.5 && badge >= 4.5, theme + ' contrast for placeholder ' + hint + ' and ChordPro ' + badge);
@@ -78,6 +80,15 @@ async function checkChartFit(browser, baseUrl, route, rows, width = 800) {
   const sheet = page.locator('#chord-output');
   await sheet.locator('.lyrics:not(:empty)').first().waitFor();
   await page.evaluate(() => document.fonts.ready);
+  if (rows === 8) {
+    if (route === 'song/1') {
+      await checkActionBar(page.locator('.song-toolbar'));
+      await checkActionBar(page.locator('.transpose-bar'));
+    } else {
+      await checkActionBar(page.locator('.playback-topbar'));
+      await checkActionBar(page.locator('.playback-dock'));
+    }
+  }
   const height = () => sheet.evaluate(el => el.scrollHeight);
   const longSong = rows === 96 && route === 'song/1';
   if (longSong) await page.getByRole('button', { name: 'Increase font size' }).tap();
@@ -136,17 +147,11 @@ async function checkChartFit(browser, baseUrl, route, rows, width = 800) {
     else assert.ok(await height() > after, 'The Fit message blocked the font control');
     assert.equal(await page.evaluate(() => localStorage.getItem('cv_fontsize')), '0');
   }
+  if (rows === 8 && route === 'song/1') {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await checkActionBar(page.locator('#nav-links'), 4);
+  }
   await page.close();
-}
-
-async function checkSetlistToolbar(page, buttonCount) {
-  const { heights, touch } = await page.locator('.setlist-toolbar').evaluate(toolbar => ({
-    heights: Array.from(toolbar.querySelectorAll('button'), button => button.offsetHeight),
-    touch: window.matchMedia('(pointer: coarse)').matches,
-  }));
-  assert.equal(heights.length, buttonCount);
-  assert.ok(heights.every(h => h === heights[0]), 'Mismatched setlist toolbar heights: ' + heights);
-  if (touch) assert.ok(heights[0] >= 44, 'Touch controls must be at least 44px high');
 }
 
 async function checkDraft(browser, baseUrl, width) {
@@ -163,7 +168,8 @@ async function checkDraft(browser, baseUrl, width) {
   await page.goto(list);
   const first = page.locator('.setlist-song-item .card-primary-action').first();
   await first.click({ trial: true });
-  await checkSetlistToolbar(page, 4);
+  await checkActionBar(page.locator('.setlist-toolbar'), 4);
+  await checkActionBar(page.locator('.setlist-song-item').first(), 4);
   assert.ok(await first.evaluate(button => {
     const row = button.closest('.setlist-song-item').getBoundingClientRect();
     return document.elementFromPoint(row.left + 7, row.top + row.height / 2)?.closest('button') === button;
@@ -171,9 +177,11 @@ async function checkDraft(browser, baseUrl, width) {
   await first.press(width === 800 ? 'Enter' : 'Space');
   await page.waitForURL(playback);
   await page.locator('.chord-sheet-wrap').click();
+  await checkActionBar(page.locator('.playback-topbar'));
   await page.keyboard.press('e');
   const editor = page.getByLabel('Setlist chord sheet');
   await editor.waitFor();
+  await checkActionBar(page.locator('.entry-editor-actions'), 3);
   await page.keyboard.insertText('draft');
   await page.getByRole('button', { name: 'Next Song' }).tap();
   await page.getByText('Keep editing').tap();
@@ -209,6 +217,7 @@ async function checkDraft(browser, baseUrl, width) {
     if (request.method() !== 'GET' && new URL(request.url()).pathname.startsWith('/api/songs')) libraryWrites.push(request.url());
   });
   await page.getByRole('button', { name: width === 800 ? 'More display options' : 'Edit song', exact: true }).tap();
+  await checkActionBar(page.getByRole('menu'));
   await page.getByRole('menuitem', { name: 'Edit this setlist entry' }).tap();
   await editor.waitFor();
   await editor.focus();
@@ -326,6 +335,7 @@ async function run() {
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 30000 });
   await page.waitForSelector('#nav', { state: 'visible', timeout: 10000 });
   await page.waitForSelector('#app', { state: 'attached', timeout: 10000 });
+  await checkActionBar(page.locator('#nav-links'));
 
   const appText = await page.locator('#app').innerText();
   if (!appText || !appText.trim()) {
@@ -396,6 +406,7 @@ async function run() {
   const songsResult = await songsResponse;
   if (!songsResult.ok()) throw new Error(`Public song picker request failed: HTTP ${songsResult.status()}`);
   const publicSongs = await songsResult.json();
+  await checkActionBar(picker.locator('.search-row'));
   const songCards = picker.locator('.song-card .card-primary-action');
   const songCount = publicSongs.length;
   if (songCount > 0) {
@@ -412,11 +423,12 @@ async function run() {
     // Wait for modal to close and song list to show
     await page.waitForSelector('.setlist-song-item', { state: 'visible', timeout: 5000 });
     
-    await checkSetlistToolbar(page, 3);
+    await checkActionBar(page.locator('.setlist-toolbar'), 3);
 
     // 8. Click the song in the setlist to play it
     await page.locator('.setlist-song-item').first().click();
     await page.waitForURL(/#setlist\/local_\w+\/play(?:\/\d+)?$/, { timeout: 5000 });
+    await checkActionBar(page.locator('.playback-topbar'));
     console.log('Play navigation succeeded.');
     
     // 9. Exit the player

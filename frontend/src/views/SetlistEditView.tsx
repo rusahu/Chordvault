@@ -205,8 +205,8 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
       labels: { cancel: t('common.cancel'), confirm: t('setlist.removeSong', 'Remove') },
       title: t('setlist.removeTitle'),
       withCloseButton: false,
-      cancelProps: { 'data-autofocus': true, mih: 44 },
-      confirmProps: { mih: 44 },
+      cancelProps: { 'data-autofocus': true, mih: 'var(--touch-target)' },
+      confirmProps: { mih: 'var(--touch-target)' },
     });
   };
 
@@ -278,7 +278,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   return (
     <>
       <Box mb="lg">
-        <Group className="setlist-toolbar" justify="space-between" mb="md">
+        <Group className="action-bar setlist-toolbar" justify="space-between" mb="md">
           <BackButton onClick={() => navigate(isEditable ? 'setlists' : 'public-setlists', {}, { leave: true })}>{t('songView.back')}</BackButton>
           <Group gap="xs">
             {setlist.entries.length > 0 && (
@@ -308,7 +308,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
               />
               <Group gap="xs" mih={22}>
                 {metadata.errors.name && (
-                  <Button mih={44} variant="subtle" onClick={() => {
+                  <Button mih="var(--touch-target)" variant="subtle" onClick={() => {
                     metadata.setFieldValue('name', setlist.name);
                     saveMeta();
                   }}>{t('setlist.restoreName')}</Button>
@@ -316,7 +316,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
                 {pendingSaves > 0 ? <Text size="sm" c="dimmed" role="status">{t('setlist.saving')}</Text> : (
                   <>
                     <StatusText status={status} />
-                    {status?.error && <Button mih={44} variant="default" onClick={saveMeta}>{t('common.retry')}</Button>}
+                    {status?.error && <Button mih="var(--touch-target)" variant="default" onClick={saveMeta}>{t('common.retry')}</Button>}
                   </>
                 )}
               </Group>
@@ -365,7 +365,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
 
       {isEditable && (
         <Center mt={20}>
-          <Button mih={44} ref={addSongsButton} onClick={() => setPickerOpen(true)}>{t('setlist.addSongs')}</Button>
+          <Button mih="var(--touch-target)" ref={addSongsButton} onClick={() => setPickerOpen(true)}>{t('setlist.addSongs')}</Button>
         </Center>
       )}
 

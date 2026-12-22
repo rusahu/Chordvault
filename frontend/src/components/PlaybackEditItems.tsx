@@ -11,8 +11,8 @@ export function PlaybackEditItems({ onEdit, onEditEntry }: PlaybackEditItemsProp
   const { t } = useI18n();
   return (
     <>
-      {onEditEntry && <Menu.Item mih={44} leftSection={<IconPlaylist size={16} aria-hidden />} onClick={onEditEntry}>{t('setlist.editEntry')}</Menu.Item>}
-      {onEdit && <Menu.Item mih={44} leftSection={<IconPencil size={16} aria-hidden />} onClick={onEdit}>{t('setlist.editLibrarySong')}</Menu.Item>}
+      {onEditEntry && <Menu.Item leftSection={<IconPlaylist size={16} aria-hidden />} onClick={onEditEntry}>{t('setlist.editEntry')}</Menu.Item>}
+      {onEdit && <Menu.Item leftSection={<IconPencil size={16} aria-hidden />} onClick={onEdit}>{t('setlist.editLibrarySong')}</Menu.Item>}
     </>
   );
 }

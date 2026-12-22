@@ -1,5 +1,6 @@
 /* global window, document, navigator, Event, PerformanceObserver, localStorage, indexedDB, caches */
 const assert = require('node:assert/strict');
+const { checkActionBar } = require('./action-bars');
 const { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
@@ -111,7 +112,7 @@ async function run() {
     }
     browser = await (process.env.OFFLINE_BROWSER === 'webkit' ? webkit.launch() : launchBrowser(process.env.PLAYWRIGHT_CHANNEL));
     const context = await browser.newContext({
-      viewport: { width: 768, height: 1024 }, acceptDownloads: true, ignoreHTTPSErrors: true,
+      viewport: { width: 768, height: 1024 }, hasTouch: true, acceptDownloads: true, ignoreHTTPSErrors: true,
       storageState: { cookies: [], origins: [{ origin: base, localStorage: [
         { name: 'cv_user', value: JSON.stringify(user) },
         { name: 'cv_local_setlists', value: JSON.stringify([{ id: 'local_offline', name: 'Local practice', entries: [{ song_id: 125, title: 'Practice 125' }, { song_id: 999, title: 'Missing fixture' }, { song_id: 126, title: '喜樂 測試' }] }]) },
@@ -277,6 +278,12 @@ async function run() {
       await second.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
       const reload = second.getByRole('button', { name: 'Reload', exact: true });
       await reload.waitFor({ timeout: 60_000 });
+      const banner = second.getByRole('alert').filter({ has: reload });
+      for (const width of [320, 375, 1280, 800]) {
+        await second.setViewportSize({ width, height: 1024 });
+        await checkActionBar(banner, 2);
+      }
+      await banner.getByRole('button', { name: 'Dismiss update' }).waitFor();
       assert.equal(await page.getByRole('button', { name: 'Reload', exact: true }).count(), 0);
       for (const p of [page, second]) assert.equal(await p.locator('meta[name="offline-build"]').count(), 0);
       await setDisconnected(true);
@@ -286,7 +293,7 @@ async function run() {
       assert.equal(await (await oldDownload).failure(), null);
       await page.keyboard.press('Escape');
       const reloads = [page, second].map(p => p.waitForEvent('load'));
-      await reload.click();
+      await reload.tap();
       await Promise.all(reloads);
       for (const p of [page, second]) assert.equal(await p.locator('meta[name="offline-build"]').getAttribute('content'), 'B');
       assert.ok(page.url().endsWith('#setlist/25/play'));

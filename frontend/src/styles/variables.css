@@ -1,4 +1,5 @@
 :root {
+  --touch-target: 44px;
   --bg: var(--mantine-color-body);
   --surface: var(--cv-surface);
   --surface2: var(--cv-surface-secondary);

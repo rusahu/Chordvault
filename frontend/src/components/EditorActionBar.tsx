@@ -21,8 +21,8 @@ export function EditorActionBar({ title, dirty, onLeave, saveLabel, onSave, onSa
   // Sticky things under this bar (the chord bar) stop below it.
   const ref = useHeightVar<HTMLElement>('--editor-bar-h');
   return (
-    <Group ref={ref} component="header" className="editor-action-bar" wrap="nowrap" gap="xs" pos="sticky" top={0} px="sm" py="xs" mb="lg" bg="var(--cv-band)" bdrs={14} style={{ zIndex: 50 }}>
-      <ActionIcon size="input-md" aria-label={t('songEdit.back')} title={t('songEdit.back')} onClick={onLeave}>
+    <Group ref={ref} component="header" className="action-bar editor-action-bar" wrap="nowrap" gap="xs" pos="sticky" top={0} px="sm" py="xs" mb="lg" bg="var(--cv-band)" bdrs={14} style={{ zIndex: 50 }}>
+      <ActionIcon size="input-sm" aria-label={t('songEdit.back')} title={t('songEdit.back')} onClick={onLeave}>
         <IconArrowLeft size={22} aria-hidden />
       </ActionIcon>
       <Stack gap={0} flex={1} miw={0}>

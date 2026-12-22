@@ -34,7 +34,7 @@ export function PlaybackDock({ layout, nav, toolbar }: PlaybackDockProps) {
   const tiny = useMediaQuery('(max-width: 379px)', false, { getInitialValueInEffect: false });
   return (
     <Affix withinPortal={false} position={{ bottom: 0, left: 0, right: 0 }} zIndex={60} className="playback-dock" data-no-swipe>
-      <Group component="nav" aria-label="Playback controls" wrap="nowrap" gap={labeled ? 'xs' : tiny ? 4 : 6} bg="var(--cv-band)" px={labeled ? 'sm' : 'xs'} pt="xs" className="playback-dock-bar">
+      <Group component="nav" aria-label="Playback controls" wrap="nowrap" gap={labeled ? 'xs' : tiny ? 4 : 6} bg="var(--cv-band)" px={labeled ? 'sm' : 'xs'} pt="xs" className="action-bar playback-dock-bar">
         <NavButton labeled={labeled} label="Previous Song" text={t('setlist.prev')} icon="prev" disabled={!nav.hasPrev} onClick={nav.onPrev} />
         <Group gap={labeled ? 'xs' : tiny ? 4 : 6} wrap="nowrap" justify="center" flex={1} miw={0}>
           <KeyGroup size="lg" dense keyOnly={tiny} currentKey={toolbar.currentKey} onPickKey={toolbar.onPickKey} isModified={toolbar.isModified}

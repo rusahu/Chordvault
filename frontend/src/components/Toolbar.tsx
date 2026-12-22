@@ -29,7 +29,7 @@ export interface ToolbarProps {
 export function Toolbar({ dense, ...props }: ToolbarProps & { dense?: boolean }) {
   const { twoCol, fontSize, onReset, onAutoFit, onExportPdf, settingsPanel, canReset = fontSize !== 0 || twoCol, overrides = {} } = props;
   return (
-    <Group className="transpose-bar" role="group" aria-label="Display" gap="xs">
+    <Group className="action-bar transpose-bar" role="group" aria-label="Display" gap="xs">
       <KeyGroup {...props} dense={dense} numOverridden={overrides.num} />
       <TextSizeGroup dense={dense} onFontChange={props.onFontChange} overridden={overrides.font} />
       {onAutoFit && <FitButton dense={dense} onAutoFit={onAutoFit} />}

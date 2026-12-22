@@ -147,7 +147,7 @@ export function SongView({ songId, navigate }: SongViewProps) {
   return (
     <div lang={song.language || undefined}>
       <Box mb="lg">
-        <Group justify="space-between" mb="md">
+        <Group className="action-bar song-toolbar" justify="space-between">
           <BackButton onClick={() => navigate(user ? 'my-songs' : 'browse', {}, { leave: true })}>{t('songView.back')}</BackButton>
           <Group gap="xs">
             {isOwner && (

@@ -1,6 +1,7 @@
 import { useI18n } from '../context/I18nContext';
 import { useEffect, useState } from 'react';
-import { Alert, Button, Group } from '@mantine/core';
+import { ActionIcon, Alert, Button, Group, Text } from '@mantine/core';
+import { IconX } from '@tabler/icons-react';
 import { useInterval } from '@mantine/hooks';
 import { useRegisterSW } from 'virtual:pwa-register/react';
 import { useOffline } from '../context/OfflineContext';
@@ -31,10 +32,15 @@ function Registration({ draft }: { draft: boolean }) {
   useInterval(() => {
     if (registration && !registration.installing && navigator.onLine) void registration.update().catch(() => {});
   }, UPDATE_CHECK_MS, { autoInvoke: true });
-  return needRefresh && !activity && !draft ? <Alert withCloseButton onClose={() => setNeedRefresh(false)}>
-    <Group justify="space-between" gap="xs">
-      {t('offline.updateReady', 'A new version of ChordVault is ready.')}
-      <Button size="xs" onClick={() => void updateServiceWorker()}>{t('offline.reload', 'Reload')}</Button>
+  return needRefresh && !activity && !draft ? <Alert>
+    <Group gap="xs">
+      <Text inherit flex="1 1 14rem">{t('offline.updateReady', 'A new version of ChordVault is ready.')}</Text>
+      <Group className="action-bar" gap="xs" wrap="nowrap" ml="auto">
+        <Button variant="filled" onClick={() => void updateServiceWorker()}>{t('offline.reload', 'Reload')}</Button>
+        <ActionIcon size="input-sm" aria-label={t('offline.dismissUpdate')} onClick={() => setNeedRefresh(false)}>
+          <IconX size={18} aria-hidden />
+        </ActionIcon>
+      </Group>
     </Group>
   </Alert> : null;
 }

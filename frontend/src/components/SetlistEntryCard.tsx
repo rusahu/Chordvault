@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
-import { Badge, Box, Button, VisuallyHidden, CloseButton, Flex, Group, Text } from '@mantine/core';
-import { IconGripVertical, IconLock, IconPencil } from '@tabler/icons-react';
+import { Badge, Box, Button, VisuallyHidden, ActionIcon, Flex, Group, Text } from '@mantine/core';
+import { IconGripVertical, IconLock, IconPencil, IconX } from '@tabler/icons-react';
 import { parseChordPro, playInKey } from '../lib/chords';
 import { entryContent } from '../lib/setlistKeys';
 import type { SetlistEntry } from '../types';
@@ -45,7 +45,7 @@ export function SetlistEntryCard({
 
   return (
     <Flex
-      className={`song-card setlist-song-item ${isDragging ? 'dragging' : ''}`}
+      className={`song-card setlist-song-item action-bar ${isDragging ? 'dragging' : ''}`}
       align="center"
       wrap="wrap"
       columnGap={{ base: 6, xs: 12 }}
@@ -101,12 +101,14 @@ export function SetlistEntryCard({
         </Group>
       )}
       {isEditable && (
-        <CloseButton
-          size="lg"
+        <ActionIcon
+          size="input-xs"
           aria-label={actionLabel(t('setlist.removeSong', 'Remove'))}
           title={t('setlist.removeSong', 'Remove')}
           onClick={() => onRemove(entry.entry_id, idx)}
-        />
+        >
+          <IconX size={20} aria-hidden />
+        </ActionIcon>
       )}
     </Flex>
   );

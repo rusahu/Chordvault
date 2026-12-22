@@ -3,6 +3,10 @@
 .nav-logo { display: inline-flex; }
 .nav-logo svg { width: 26px; height: 26px; }
 
+@media (max-width: 35.99375em) {
+  .nav-links .mantine-Button-root { padding-inline: var(--mantine-spacing-xs); }
+}
+
 /* -- Song Cards --------------------------─ */
 
 .song-card {
@@ -18,7 +22,7 @@
 .card-primary-action { font: inherit; text-align: start; overflow-wrap: anywhere; }
 .card-primary-action::after { content: ''; position: absolute; inset: 0; border-radius: 14px; }
 .song-card-actions button, .setlist-entry-controls, .setlist-drag-handle, .setlist-song-item > button { position: relative; z-index: 1; }
-.song-card-actions button { min-width: 44px; min-height: 44px; }
+.song-card-actions button { min-width: var(--touch-target); min-height: var(--touch-target); }
 .song-card-meta { overflow-wrap: anywhere; color: var(--muted); }
 
 @media (hover: hover) {

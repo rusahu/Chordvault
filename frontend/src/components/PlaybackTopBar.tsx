@@ -43,8 +43,8 @@ export function PlaybackTopBar({ layout, title, position, nav, onExit, toolbar, 
       </ActionIcon>
     );
     return (
-      <Group component="header" className="playback-topbar" data-no-swipe gap="xs" wrap="nowrap" mih={72} px={20} bg="var(--cv-band)">
-        <Button variant="subtle" className="btn-exit" leftSection={<IconArrowLeft size={20} aria-hidden />} onClick={onExit}>{t('setlist.exit')}</Button>
+      <Group component="header" className="action-bar playback-topbar" data-no-swipe gap="xs" wrap="nowrap" mih={72} px={20} bg="var(--cv-band)">
+        <Button variant="subtle" size="md" px="sm" className="btn-exit" leftSection={<IconArrowLeft size={20} aria-hidden />} onClick={onExit}>{t('setlist.exit')}</Button>
         <Divider orientation="vertical" my={14} />
         <ActionIcon size="input-md" aria-label="Previous Song" disabled={!nav.hasPrev} onClick={nav.onPrev}><IconChevronLeft size={22} aria-hidden /></ActionIcon>
         <TitleBlock title={title} position={position} layout={layout} bpm={bpm} />
@@ -67,7 +67,7 @@ export function PlaybackTopBar({ layout, title, position, nav, onExit, toolbar, 
     );
   }
   return (
-    <Group component="header" className="playback-topbar compact" data-no-swipe gap={4} wrap="nowrap" justify="space-between" mih={60} px={8} bg="var(--cv-band)">
+    <Group component="header" className="action-bar playback-topbar compact" data-no-swipe gap={4} wrap="nowrap" justify="space-between" mih={60} px={8} bg="var(--cv-band)">
       <ActionIcon size="input-md" className="btn-exit" aria-label="Exit playback" onClick={onExit}><IconX size={22} aria-hidden /></ActionIcon>
       <TitleBlock title={title} position={position} layout={layout} />
       <Group gap={0} wrap="nowrap">

@@ -94,7 +94,7 @@ function AccountSettings() {
             {isAdmin ? ' As an admin, you can also bulk import ChordPro files into the library.' : ''}
           </Text>
           <Stack gap="sm">
-            <Group>
+            <Group className="action-bar">
               {isAdmin && (
                 <Button size="xs" onClick={openImport}>{t('admin.importSongs')}</Button>
               )}
@@ -135,7 +135,7 @@ function SettingLoadFeedback({ state, retry, message }: { state: 'loading' | 'er
   if (state === 'loading') return <Text size="sm" c="dimmed">{t('common.loading')}</Text>;
   return <Box>
     <LoadErrorAlert message={message} />
-    <Button mih={44} variant="default" onClick={retry}>{t('common.retry')}</Button>
+    <Button mih="var(--touch-target)" variant="default" onClick={retry}>{t('common.retry')}</Button>
   </Box>;
 }
 
@@ -211,7 +211,7 @@ function PromptSettings() {
         styles={{ input: { fontFamily: 'var(--font-mono)', fontSize: 12 } }} />
       <Text size="xs" c="dimmed" ta="right" mt={4}>{value.length} / {MAX_OCR_PROMPT}</Text>
     </Box>
-    <Group gap="xs">
+    <Group className="action-bar" gap="xs">
       <Button size="xs" disabled={busy} onClick={() => update(value)}>Save Prompt</Button>
       {!value && (
         <Button size="xs" variant="default" disabled={busy} onClick={() => edit(data.defaultPrompt)}>Copy Default</Button>

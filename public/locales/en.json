@@ -187,6 +187,7 @@
   "offline.title": "Offline library",
   "offline.updateReady": "A new version of ChordVault is ready.",
   "offline.reload": "Reload",
+  "offline.dismissUpdate": "Dismiss update",
   "offline.enable": "Keep my library offline",
   "offline.notPersisted": "Your browser may clear offline songs when storage is low. Adding ChordVault to your home screen helps keep them.",
   "offline.retryPersist": "Try again",

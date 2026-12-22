@@ -70,7 +70,7 @@ function SongPickerContent({ onPick }: Pick<SongPickerProps, 'onPick'>) {
         <SearchRow mb={8}>
           <SearchField label={t('songs.searchPlaceholder')} value={search} onChange={setSearch}
             onSearch={() => load(search)} onClear={() => { setSearch(''); load(''); }} modalAutoFocus />
-          <Button variant="default" size="xs" onClick={() => load(search)}>{t('songs.search')}</Button>
+          <Button variant="default" size="sm" onClick={() => load(search)}>{t('songs.search')}</Button>
         </SearchRow>
         <CardGrid>
           {songs.length === 0 ? (
