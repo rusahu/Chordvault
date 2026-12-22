@@ -121,7 +121,12 @@
   "admin.importSongs": "Import Songs",
   "admin.pendingCorrections": "Pending Corrections ({count})",
 
+  "settings.languagesLoadError": "Could not load your languages.",
+  "settings.modelLoadError": "Could not load the OCR model.",
+  "settings.promptLoadError": "Could not load the OCR prompt.",
+
   "common.loading": "Loading...",
+  "common.retry": "Retry",
   "common.confirm": "Confirm",
   "common.cancel": "Cancel",
   "common.demoDisabled": "Disabled in demo mode",
