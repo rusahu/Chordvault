@@ -10,8 +10,8 @@ export interface ToolbarProps {
   nashvilleDisabled?: boolean;
   onNashvilleChange: (checked: boolean) => void;
   twoCol: boolean;
+  canUseTwoCol: boolean;
   onTwoColToggle: () => void;
-  fontSize: number;
   onFontChange: (delta: number) => void;
   onReset: () => void;
   onPickKey: (key: string) => void;
@@ -23,17 +23,17 @@ export interface ToolbarProps {
   overrides?: { num?: boolean; twoCol?: boolean; font?: boolean };
   settingsPanel?: ReactNode;
   renderKey?: number | string;
-  canReset?: boolean;
+  canReset: boolean;
 }
 
 export function Toolbar({ dense, ...props }: ToolbarProps & { dense?: boolean }) {
-  const { twoCol, fontSize, onReset, onAutoFit, onExportPdf, settingsPanel, canReset = fontSize !== 0 || twoCol, overrides = {} } = props;
+  const { twoCol, onReset, onAutoFit, onExportPdf, settingsPanel, canReset, overrides = {} } = props;
   return (
     <Group className="action-bar transpose-bar" role="group" aria-label="Display" gap="xs">
       <KeyGroup {...props} dense={dense} numOverridden={overrides.num} />
       <TextSizeGroup dense={dense} onFontChange={props.onFontChange} overridden={overrides.font} />
       {onAutoFit && <FitButton dense={dense} onAutoFit={onAutoFit} />}
-      <ColumnsToggle twoCol={twoCol} onTwoColToggle={props.onTwoColToggle} overridden={overrides.twoCol} />
+      <ColumnsToggle twoCol={twoCol} canUseTwoCol={props.canUseTwoCol} onTwoColToggle={props.onTwoColToggle} overridden={overrides.twoCol} />
       <Divider orientation="vertical" mx={4} />
       {onExportPdf && (
         <ActionIcon variant="subtle" size="input-md" aria-label="Export PDF" title="Export as PDF" onClick={onExportPdf}>

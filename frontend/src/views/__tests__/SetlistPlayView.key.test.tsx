@@ -1,4 +1,5 @@
 import { render, waitFor, fireEvent, screen } from '@testing-library/react';
+import { columnViewport } from '../../test/columnViewport';
 import { SetlistPlayView } from '../SetlistPlayView';
 
 // Renders the real view against the real chord library: the only thing mocked
@@ -12,7 +13,7 @@ const { user } = vi.hoisted(() => ({ user: { id: 1 } }));
 vi.mock('../../hooks/usePlaybackLayout', () => ({ usePlaybackLayout: () => 'tablet' }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => mockApiCall }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user }) }));
-vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (k: string) => k }) }));
+vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 vi.mock('../../lib/notifications', () => ({ showStatusNotification: vi.fn() }));
 
 const ENTRY = {
@@ -52,6 +53,7 @@ const renderPlayer = async () => {
 describe('SetlistPlayView target key', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    columnViewport(700);
     localStorage.clear();
   });
 

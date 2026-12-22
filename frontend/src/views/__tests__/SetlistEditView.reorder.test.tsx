@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { SetlistEditView } from '../SetlistEditView';
 
 // Local setlists live entirely in localStorage, so these tests use the real
@@ -17,7 +17,7 @@ const { mockApiCall, mockToast, t } = vi.hoisted(() => ({
 
 vi.mock('../../hooks/useApi', () => ({ useApi: () => mockApiCall }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
-vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t }) }));
+vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t, tReplace: (key: string) => key }) }));
 vi.mock('../../lib/notifications', () => ({ showStatusNotification: (...args: unknown[]) => mockToast(...args) }));
 
 const STORED = [
@@ -36,6 +36,7 @@ const renderEdit = async () => {
   return (from: number, to: number) => {
     fireEvent.dragStart(cards()[from]);
     fireEvent.dragOver(cards()[to]);
+    fireEvent.drop(cards()[to]);
     fireEvent.dragEnd(cards()[0]);
   };
 };
@@ -52,7 +53,7 @@ describe('local setlist reorder', () => {
 
   it('keeps a legacy transpose that the view cannot see', async () => {
     const drag = await renderEdit();
-    drag(0, 2);
+    await act(async () => drag(0, 2));
 
     expect(titles()).toEqual(['Bravo', 'Charlie', 'Alpha']);
     expect(stored()[2].transpose).toBe(2);
@@ -67,7 +68,7 @@ describe('local setlist reorder', () => {
       'cv_local_setlists',
       JSON.stringify([{ id: 'local_1', name: 'SL', entries: STORED.slice(0, 2) }])
     );
-    drag(0, 1);
+    await act(async () => drag(0, 1));
 
     expect(titles()).toEqual(['Alpha', 'Bravo']);
     expect(stored()[0].transpose).toBe(2);
@@ -80,12 +81,22 @@ describe('local setlist reorder', () => {
     // holds no longer match storage positions. The permutation has to come
     // from the entries themselves, not from those ids.
     const drag = await renderEdit();
-    drag(0, 2);
-    drag(0, 1);
+    await act(async () => drag(0, 2));
+    await act(async () => drag(0, 1));
 
     expect(titles()).toEqual(['Charlie', 'Bravo', 'Alpha']);
     expect(stored()[2].transpose).toBe(2);
     expect(stored()[1].target_key).toBe('G');
+  });
+
+  it('refuses a same-length swap from another tab and refreshes the list', async () => {
+    const drag = await renderEdit();
+    const changed = { id: 'local_1', name: 'SL', entries: [STORED[1], STORED[0], STORED[2]] };
+    localStorage.setItem('cv_local_setlists', JSON.stringify([changed]));
+    await act(async () => drag(0, 2));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('setlist.reorderFailed', 'error'));
+    expect(stored()).toEqual(changed.entries);
+    expect(screen.getAllByTitle('admin.dragToReorder')[0].closest('[data-index]')).toHaveTextContent('Bravo');
   });
 
   it('plays a local setlist from the tapped entry (characterization)', async () => {

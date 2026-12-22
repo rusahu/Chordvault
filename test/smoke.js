@@ -154,6 +154,43 @@ async function checkChartFit(browser, baseUrl, route, rows, width = 800) {
   await page.close();
 }
 
+async function checkReordering(page, width) {
+  const orders = [];
+  await page.route('**/api/setlists/7/reorder', route => {
+    orders.push(route.request().postDataJSON().entry_ids);
+    return route.fulfill({ json: {} });
+  });
+  const grip = page.getByRole('button', { name: 'Move Repeated (2)', exact: true });
+  const first = page.getByRole('button', { name: 'Move Repeated (1)', exact: true });
+  if (width === 800) await grip.tap();
+  else await grip.press('Enter');
+  const up = page.getByRole('menuitem', { name: 'Move up' });
+  await up.waitFor();
+  assert.deepEqual(orders, []);
+  if (width === 800) await up.tap();
+  else await up.press('Enter');
+  await page.getByText('Repeated moved to position 1 of 2').waitFor();
+  assert.deepEqual(orders, [[32, 31]]);
+  assert.ok(await first.evaluate(button => button === document.activeElement));
+
+  if (width === 800) {
+    const from = await first.boundingBox();
+    const to = await grip.boundingBox();
+    const client = await page.context().newCDPSession(page);
+    const send = (type, touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints });
+    const center = box => ({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+    await send('touchStart', [center(from)]);
+    await send('touchMove', [center(to)]);
+    await send('touchEnd', []);
+    await client.detach();
+  } else {
+    await first.dragTo(grip);
+  }
+  await page.getByText('Repeated moved to position 2 of 2').waitFor();
+  assert.deepEqual(orders, [[32, 31], [31, 32]]);
+  assert.equal(await page.getByRole('menu').count(), 0);
+}
+
 async function checkDraft(browser, baseUrl, width) {
   const page = await browser.newPage({ viewport: { width, height: width === 800 ? 1190 : 900 }, hasTouch: true, serviceWorkers: 'block' });
   page.setDefaultTimeout(7000);
@@ -169,7 +206,8 @@ async function checkDraft(browser, baseUrl, width) {
   const first = page.locator('.setlist-song-item .card-primary-action').first();
   await first.click({ trial: true });
   await checkActionBar(page.locator('.setlist-toolbar'), 4);
-  await checkActionBar(page.locator('.setlist-song-item').first(), 4);
+  await checkActionBar(page.locator('.setlist-song-item').first(), 5);
+  await checkReordering(page, width);
   assert.ok(await first.evaluate(button => {
     const row = button.closest('.setlist-song-item').getBoundingClientRect();
     return document.elementFromPoint(row.left + 7, row.top + row.height / 2)?.closest('button') === button;

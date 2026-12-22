@@ -1,13 +1,10 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Mock } from 'vitest';
+import { columnViewport } from '../../test/columnViewport';
 import { SetlistPlayView } from '../SetlistPlayView';
 import { useSetlistPlayer } from '../../hooks/useSetlistPlayer';
 
-const layout = vi.hoisted(() => ({ current: 'phone' as 'desktop' | 'tablet' | 'phone' }));
-vi.mock('../../hooks/usePlaybackLayout', () => ({ usePlaybackLayout: () => layout.current }));
 vi.mock('../../hooks/useSetlistPlayer', () => ({ useSetlistPlayer: vi.fn() }));
-const columns = vi.hoisted(() => ({ twoCol: false }));
-vi.mock('../../hooks/useTwoCol', () => ({ useTwoCol: () => ({ twoCol: columns.twoCol, toggleTwoCol: vi.fn(), setTwoColTo: vi.fn() }) }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 1 } }) }));
 vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
@@ -15,17 +12,13 @@ vi.mock('../../components/CodeMirrorEditor', () => import('../../test/codeMirror
 vi.mock('../../lib/notifications', () => ({ showStatusNotification: vi.fn() }));
 vi.mock('../../hooks/useSwipe', () => ({ useSwipe: vi.fn() }));
 vi.mock('../../hooks/useKeyboardShortcuts', () => ({ useKeyboardShortcuts: vi.fn() }));
-const narrow = vi.hoisted(() => ({ current: false }));
-vi.mock('@mantine/hooks', async (orig) => ({
-  ...(await orig<typeof import('@mantine/hooks')>()),
-  useMediaQuery: (q: string, ...rest: unknown[]) => (q === '(max-width: 379px)' ? narrow.current : (rest[0] as boolean | undefined) ?? false),
-}));
 
+const widths = { phone: 390, tablet: 768, desktop: 1024 };
+let resize: ReturnType<typeof columnViewport>;
 const LONG = '奇異恩典 Amazing Grace (中英雙語版 bilingual arrangement)';
 
 beforeEach(() => {
-  columns.twoCol = false;
-  narrow.current = false;
+  resize = columnViewport(widths.tablet);
   (useSetlistPlayer as Mock).mockReturnValue({
     setlist: { id: 1, user_id: 1, name: 'Sunday worship', entries: [] },
     entry: { entry_id: 1, song_id: 42, title: LONG, content: '{key: G}\n[G]Amazing grace' },
@@ -35,8 +28,27 @@ beforeEach(() => {
 });
 
 describe('playback layouts', () => {
+  it('masks the entry override on a phone and restores it after rotation', async () => {
+    const player = (useSetlistPlayer as Mock)();
+    (useSetlistPlayer as Mock).mockReturnValue({ ...player, entry: { ...player.entry, _twoCol: true } });
+    resize(640);
+    const { container } = render(<SetlistPlayView setlistId={1} navigate={vi.fn()} />);
+    const sheet = container.querySelector('.chord-sheet-wrap');
+    const toggle = () => screen.queryByRole('button', { name: 'Multi-column layout', pressed: true });
+    expect(toggle()).toBeEnabled();
+    expect(sheet).toHaveClass('two-col');
+    resize(639);
+    expect(sheet).not.toHaveClass('two-col');
+    expect(toggle()).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Setlist defaults' }));
+    expect(await screen.findByRole('switch', { name: 'Multi-column layout' })).toBeDisabled();
+    resize(1024);
+    expect(toggle()).toBeEnabled();
+    expect(sheet).toHaveClass('two-col');
+  });
+
   it('phone: dock with prev and next, no columns toggle, swipe-proof', () => {
-    layout.current = 'phone';
+    resize(widths.phone);
     const { container } = render(<SetlistPlayView setlistId={1} navigate={vi.fn()} />);
     const dock = container.querySelector('.playback-dock')!;
     expect(dock).toHaveAttribute('data-no-swipe');
@@ -46,8 +58,7 @@ describe('playback layouts', () => {
   });
 
   it('very narrow phone: Fit keeps its name but shows only the icon', () => {
-    layout.current = 'phone';
-    narrow.current = true;
+    resize(360);
     render(<SetlistPlayView setlistId={1} navigate={vi.fn()} />);
     const fit = screen.getByRole('button', { name: 'Fit' });
     expect(fit).not.toHaveTextContent('Fit');
@@ -57,7 +68,7 @@ describe('playback layouts', () => {
   });
 
   it('tablet: dock includes the columns toggle', () => {
-    layout.current = 'tablet';
+    resize(widths.tablet);
     const { container } = render(<SetlistPlayView setlistId={1} navigate={vi.fn()} />);
     expect(container.querySelector('.playback-dock')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Multi-column layout' })).toBeInTheDocument();
@@ -65,7 +76,7 @@ describe('playback layouts', () => {
   });
 
   it('desktop: no dock, toolbar sits in the top bar', () => {
-    layout.current = 'desktop';
+    resize(widths.desktop);
     const { container } = render(<SetlistPlayView setlistId={1} navigate={vi.fn()} />);
     expect(container.querySelector('.playback-dock')).toBeNull();
     expect(container.querySelector('.playback-topbar [role="group"][aria-label="Display"]')).not.toBeNull();
@@ -73,25 +84,24 @@ describe('playback layouts', () => {
   });
 
   it.each(['phone', 'tablet', 'desktop'] as const)('%s: the owner can select either editor and keep a draft across rotation', async (initial) => {
-    layout.current = initial;
+    resize(widths[initial]);
     const navigate = vi.fn();
-    const view = <SetlistPlayView setlistId={1} navigate={navigate} />;
-    const { rerender } = render(view);
+    render(<SetlistPlayView setlistId={1} navigate={navigate} />);
     fireEvent.click(screen.getByRole('button', { name: initial === 'desktop' ? 'Edit song' : 'More display options' }));
     expect(await screen.findByRole('menuitem', { name: 'Edit library song' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Edit this setlist entry' }));
     fireEvent.change(screen.getByLabelText('Setlist chord sheet'), { target: { value: '[C]New draft' } });
-    layout.current = initial === 'desktop' ? 'tablet' : 'desktop';
-    rerender(<SetlistPlayView setlistId={1} navigate={navigate} />);
+    const rotated = initial === 'desktop' ? 'tablet' : 'desktop';
+    resize(widths[rotated]);
     expect(screen.getByLabelText('Setlist chord sheet')).toHaveValue('[C]New draft');
-    fireEvent.click(screen.getByRole('button', { name: layout.current === 'desktop' ? 'Edit song' : 'More display options' }));
+    fireEvent.click(screen.getByRole('button', { name: rotated === 'desktop' ? 'Edit song' : 'More display options' }));
     expect(await screen.findByRole('menuitem', { name: 'Edit library song' })).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'Edit this setlist entry' })).toBeInTheDocument();
     expect(navigate).not.toHaveBeenCalled();
   });
 
   it('desktop: the viewer pencil opens the library editor directly', () => {
-    layout.current = 'desktop';
+    resize(widths.desktop);
     const player = (useSetlistPlayer as Mock)();
     (useSetlistPlayer as Mock).mockReturnValue({ ...player, setlist: { ...player.setlist, user_id: 2 } });
     const navigate = vi.fn();
@@ -102,7 +112,7 @@ describe('playback layouts', () => {
   });
 
   it('desktop: shows the tempo and YouTube link in the top bar', () => {
-    layout.current = 'desktop';
+    resize(widths.desktop);
     (useSetlistPlayer as Mock).mockReturnValue({
       setlist: { id: 1, user_id: 1, name: 'Sunday worship', entries: [] },
       entry: { entry_id: 1, song_id: 42, title: 'It Is Well', content: '{key: C}\n[C]When peace', bpm: 72, youtube_url: 'https://youtube.com/watch?v=abc' },
@@ -115,13 +125,13 @@ describe('playback layouts', () => {
   });
 
   it.each(['desktop', 'tablet', 'phone'] as const)('%s: a swipe on the top bar cannot change songs', (l) => {
-    layout.current = l;
+    resize(widths[l]);
     const { container } = render(<SetlistPlayView setlistId={1} navigate={vi.fn()} />);
     expect(container.querySelector('.playback-topbar')).toHaveAttribute('data-no-swipe');
   });
 
   it('phone: a per-song number notation override shows on the dock and in the More menu', async () => {
-    layout.current = 'phone';
+    resize(widths.phone);
     const player = (useSetlistPlayer as Mock)();
     (useSetlistPlayer as Mock).mockReturnValue({ ...player, entry: { ...player.entry, _num: 1 } });
     render(<SetlistPlayView setlistId={1} navigate={vi.fn()} />);
@@ -131,8 +141,7 @@ describe('playback layouts', () => {
   });
 
   it('tablet: Reset stays off until this song has its own text size or columns', async () => {
-    layout.current = 'tablet';
-    columns.twoCol = true;
+    resize(widths.tablet);
     render(<SetlistPlayView setlistId={1} navigate={vi.fn()} />);
     fireEvent.click(screen.getByRole('button', { name: 'More display options' }));
     expect(await screen.findByRole('menuitem', { name: 'Reset text size and columns' })).toHaveAttribute('data-disabled', 'true');

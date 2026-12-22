@@ -149,3 +149,77 @@ it('signed out, a saved tag alone keeps the hero hidden and the Filters button f
   expect(screen.getByRole('searchbox')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Filters' })).toHaveAttribute('data-variant', 'filled');
 });
+
+describe('empty Browse results', () => {
+  const mount = () => render(<AuthProvider><BrowseView navigate={navigate} /></AuthProvider>);
+  const reset = () => screen.getByRole('button', { name: 'songs.clearSearchAndFilters' });
+
+  it.each([['query', 'quasars'], ['lang', 'zh'], ['tags', 'kids']])('offers recovery for a saved %s with filters collapsed', async (key, value) => {
+    localStorage.removeItem('cv_user');
+    sessionStorage.setItem(`cv_browse_${key}`, value);
+    mount();
+    await screen.findByText('songs.noMatches');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
+    expect(screen.getByRole('searchbox')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
+    fireEvent.click(reset());
+    expect(await screen.findByText('hero.tagline')).toBeInTheDocument();
+    expect(api).toHaveBeenLastCalledWith('GET', '/api/songs/public?page=1&limit=20');
+    expect(sessionStorage.getItem(`cv_browse_${key}`)).toBe('');
+  });
+
+  it('keeps a draft visible when the initial unfiltered guest response is empty', async () => {
+    localStorage.removeItem('cv_user');
+    mount();
+    const input = screen.getByRole('searchbox');
+    fireEvent.change(input, { target: { value: 'unfinished' } });
+    await screen.findByText('songs.noPublicSongs');
+    expect(input).toHaveValue('unfinished');
+    expect(screen.queryByText('songs.clearSearchAndFilters')).not.toBeInTheDocument();
+    expect(sessionStorage.getItem('cv_browse_query')).toBe('');
+  });
+
+  it('clears only text from the field, then resets all filters once without closing them', async () => {
+    sessionStorage.setItem('cv_browse_query', 'quasars');
+    sessionStorage.setItem('cv_browse_lang', 'zh');
+    sessionStorage.setItem('cv_browse_tags', 'kids');
+    sessionStorage.setItem('cv_browse_show_filters', 'true');
+    mount();
+    await screen.findByText('songs.noMatches');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    await waitFor(() => expect(sessionStorage.getItem('cv_browse_query')).toBe(''));
+    expect(api).toHaveBeenLastCalledWith('GET', '/api/songs/public?language=zh&tags=kids&page=1&limit=20');
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'unfinished' } });
+    api.mockClear();
+    fireEvent.click(reset());
+    await screen.findByText('songs.noPublicSongs');
+    expect(api).toHaveBeenCalledExactlyOnceWith('GET', '/api/songs/public?page=1&limit=20');
+    expect(screen.getByRole('searchbox')).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: 'songs.language' })).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: 'songs.tags' }).parentElement).not.toHaveTextContent('kids');
+    expect(sessionStorage.getItem('cv_browse_lang')).toBe('');
+    expect(sessionStorage.getItem('cv_browse_tags')).toBe('');
+  });
+
+  it('hides empty states while resetting and restores the last successful filters after failure', async () => {
+    sessionStorage.setItem('cv_browse_query', 'quasars');
+    sessionStorage.setItem('cv_browse_lang', 'zh');
+    sessionStorage.setItem('cv_browse_tags', 'kids');
+    const view = mount();
+    await screen.findByText('songs.noMatches');
+    let fail!: (error: Error) => void;
+    api.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
+    fireEvent.click(reset());
+    await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText('songs.noMatches')).not.toBeInTheDocument();
+    expect(screen.queryByText('songs.noPublicSongs')).not.toBeInTheDocument();
+    await act(async () => fail(new Error('Search failed')));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Search failed');
+    expect(screen.queryByText('songs.noMatches')).not.toBeInTheDocument();
+    expect(screen.queryByText('songs.noPublicSongs')).not.toBeInTheDocument();
+    view.unmount();
+    mount();
+    await screen.findByText('songs.noMatches');
+    expect(api).toHaveBeenLastCalledWith('GET', '/api/songs/public?q=quasars&language=zh&tags=kids&page=1&limit=20');
+  });
+});

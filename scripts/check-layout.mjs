@@ -69,7 +69,47 @@ function inspect() {
   };
 }
 
+// Exercise the CSS breakpoints and responsive defaults on the same mounted chart.
+async function checkColumns(browser, route, account) {
+  const context = await newAppContext(browser, { account, viewport: { width: 639, height: 900 }, isMobile: true, hasTouch: true });
+  const page = await context.newPage();
+  await page.goto(`${base}/${route}`);
+  await page.locator('.chord-sheet .lyrics:not(:empty)').first().waitFor();
+  await page.evaluate(() => document.fonts.ready);
+  const playback = route.startsWith('#setlist/');
+  const columns = page.getByRole('button', { name: 'Multi-column layout' });
+  const fit = page.getByRole('button', { name: 'Fit', exact: true });
+
+  async function check(width, twoCol) {
+    await page.setViewportSize({ width, height: width >= 1024 ? 768 : 900 });
+    await page.waitForFunction(({ width, twoCol, playback }) => {
+      const output = document.querySelector('#chord-output');
+      const button = document.querySelector('button[aria-label="Multi-column layout"]');
+      if (!output || innerWidth !== width) return false;
+      const count = getComputedStyle(output).columnCount;
+      if (twoCol ? count !== '2' : count !== 'auto' && count !== '1') return false;
+      if (playback && width < 640) return !button;
+      return button && button.disabled === (width < 640) && button.getAttribute('aria-pressed') === String(twoCol);
+    }, { width, twoCol, playback }, { timeout: 3000 }).catch(cause => {
+      throw new Error(`${route} at ${width}px: expected ${twoCol ? 'two columns' : 'one column'} and a matching Columns control`, { cause });
+    });
+  }
+
+  for (const width of [639, 640, 767, 768, 1023, 1024, 767, 640]) await check(width, width >= 768);
+  await columns.tap();
+  await check(640, true);
+  await check(639, false);
+  await fit.tap();
+  await fit.tap();
+  await check(639, false);
+  await check(640, true);
+  await check(1024, true);
+  await context.close();
+  console.log(`ok   columns ${route} across rotation and repeated Fit`);
+}
+
 const browser = await launchBrowser();
+await checkColumns(browser, `#setlist/${setlistId}/play/0`);
 let failures = 0;
 for (const scheme of ['light', 'dark']) {
   for (const vp of viewports) {
@@ -169,6 +209,7 @@ for (const width of [390, 768, 1280]) {
 const { CV_CHECK_USER: user, CV_CHECK_PASSWORD: password, CV_CHECK_SONG_ID: songId } = process.env;
 if (user && password && songId) {
   const account = await signIn(base, { username: user, password });
+  await checkColumns(browser, `#song/${songId}`, account);
   const pages = [['songs', '', null], ['setlists', '', 'Setlists'], ['song', `#song/${songId}`, null], ['setlist', `#setlist/${setlistId}`, null]];
   for (const width of [360, 384, 412, 768]) {
     for (const [name, route, click] of pages) {

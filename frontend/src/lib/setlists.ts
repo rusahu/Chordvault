@@ -1,7 +1,12 @@
+import { shallowEqual } from '@mantine/hooks';
 import { entryContent, legacyTransposeToTargetKey, localEntryId } from './setlistKeys';
 import { getSetlistOverrides, migrateOverride, saveSetlistOverride } from './storage';
 import { VISIBILITY } from './constants';
 import type { LocalSetlist, LocalSetlistEntry, Setlist, SetlistEntry, SetlistListItem, Song } from '../types';
+
+export function sameLocalEntries(expected: readonly Readonly<LocalSetlistEntry>[], current: readonly LocalSetlistEntry[]) {
+  return expected.length === current.length && expected.every((entry, i) => shallowEqual(entry, current[i]));
+}
 
 export function privateSetlistEntry({ entry_id, song_id, position }: SetlistEntry): SetlistEntry {
   return { entry_id, song_id, position, title: '[Private Song]', artist: '', content: '', content_override: null,

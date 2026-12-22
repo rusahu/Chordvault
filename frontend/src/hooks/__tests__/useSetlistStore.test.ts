@@ -59,7 +59,8 @@ it('reorders cloud entries by id and local entries by stored position', async ()
     { song_id: 1, title: 'A', artist: '', nashville: 0, transpose: 2 }, { song_id: 2, title: 'B', artist: '', nashville: 0 },
   ] }]));
   const local = renderHook(() => useSetlistStore(true)).result;
-  await act(() => local.current.reorder('local_1', [b, a], [a, b]));
+  await expect(local.current.reorder('local_1', [b, a], [a, b])).rejects.toThrow('setlist.reorderFailed');
+  await act(() => local.current.reorder('local_1', [b, a], [a, b], local.current.getOne('local_1')));
   expect(stored()[0].entries.map((e: { title: string }) => e.title)).toEqual(['B', 'A']);
   expect(stored()[0].entries[1].transpose).toBe(2);
   const cloud = renderHook(() => useSetlistStore(false)).result;

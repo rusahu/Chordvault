@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActionIcon, Box, Button, Divider, Flex, Group, Paper, Stack, Text, TextInput } from '@mantine/core';
 import { SectionTitle } from './SectionTitle';
-import { IconCheck, IconGripVertical, IconPencil, IconTrash, IconX } from '@tabler/icons-react';
+import { IconCheck, IconPencil, IconTrash, IconX } from '@tabler/icons-react';
 import { useApi } from '../hooks/useApi';
 import { useBusyAction } from '../hooks/useBusyAction';
+import { ReorderHandle } from './ReorderHandle';
 import { useDragReorder } from '../hooks/useDragReorder';
 import { useDemo } from '../context/DemoContext';
 import { useI18n } from '../context/I18nContext';
 import { showStatusNotification as toast } from '../lib/notifications';
 import { confirmAction, notifyError } from '../lib/errors';
 import { DEFAULT_TAGS } from '../lib/constants';
+import { formatSongCount } from '../lib/format';
 import { cleanTagName, tagLabel, tagNameError } from '../lib/tagName';
 import type { AdminTagList } from '../types';
 
@@ -46,7 +48,7 @@ export function AdminTags() {
     if (list.length === names.length && list.every((name, i) => name === names[i])) return true;
     return run(() => apiCall<AdminTagList>('PUT', '/api/admin/tags', { tags: list }));
   };
-  const { items, setItems, dragProps, handleProps } = useDragReorder(names, save);
+  const { items, setItems, dragProps, handleProps } = useDragReorder(names, save, disabled);
   useEffect(() => { restoreOrder.current = setItems; }, [setItems]);
   const countOf = (name: string) => data?.tags.find(tag => tag.name === name)?.count ?? 0;
 
@@ -65,8 +67,10 @@ export function AdminTags() {
 
   const remove = (name: string) => {
     const count = countOf(name);
-    confirmAction(count ? tReplace('admin.confirmRemoveTag', { name, count }) : tReplace('admin.confirmRemoveUnusedTag', { name }),
-      () => save(names.filter(other => other !== name)));
+    const prompt = count
+      ? tReplace('admin.confirmRemoveTag', { name, usage: formatSongCount(count, t) })
+      : tReplace('admin.confirmRemoveUnusedTag', { name });
+    confirmAction(prompt, () => save(names.filter(other => other !== name)));
   };
 
   const reset = () => confirmAction(tReplace('admin.confirmResetTags', { count: DEFAULT_TAGS.length }),
@@ -87,10 +91,8 @@ export function AdminTags() {
           {items.map((name, idx) => (
             <Box key={name}>
               <Divider />
-              <Group data-testid="admin-tag-row" data-name={name} wrap="nowrap" gap={8} py={6} {...dragProps(idx)}>
-                <Box className="setlist-drag-handle" title={t('admin.dragToReorder')} {...(disabled ? {} : handleProps(idx))}>
-                  <IconGripVertical size={20} aria-hidden />
-                </Box>
+              <Group className="action-bar" data-testid="admin-tag-row" data-name={name} wrap="nowrap" gap={8} py={6} {...dragProps(idx)}>
+                <ReorderHandle name={tagLabel(t, name)} {...handleProps(idx)} />
                 {editing?.name === name ? (
                   <>
                     <TextInput
@@ -113,7 +115,7 @@ export function AdminTags() {
                   <>
                     <Flex flex={1} miw={0} direction={{ base: 'column', xs: 'row' }} gap={{ base: 0, xs: 12 }} align={{ base: 'flex-start', xs: 'center' }}>
                       <Text fw={600}>{tagLabel(t, name)}</Text>
-                      <Text c="dimmed" fz={13}>{tReplace('admin.tagUsage', { count: countOf(name) })}</Text>
+                      <Text c="dimmed" fz={13}>{formatSongCount(countOf(name), t)}</Text>
                     </Flex>
                     <ActionIcon variant="subtle" size={44} aria-label={tReplace('admin.renameTag', { name })} onClick={() => setEditing({ name, value: name, error: null })} disabled={disabled}><IconPencil size={18} /></ActionIcon>
                     <ActionIcon variant="subtle" size={44} aria-label={tReplace('admin.removeTag', { name })} onClick={() => remove(name)} disabled={disabled}><IconTrash size={18} /></ActionIcon>

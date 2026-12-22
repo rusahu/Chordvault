@@ -12,7 +12,7 @@ export interface PaginatedSearchOptions<T, K extends string> {
   persist: (filters: LibraryQuery) => void;
   setQuery?: (query: string) => void;
   enabled?: boolean;
-  /** A new value reloads the last loaded search and page (e.g. the downloaded library changed). */
+  /** A new value retries the last requested search and page (e.g. the downloaded library changed). */
   reloadKey?: unknown;
 }
 
@@ -22,7 +22,8 @@ export function usePaginatedSearch<T, K extends string>({ pageKey, listKey, filt
   const [items, setItems] = useState<T[]>([]);
   const [page, setPage] = useState(() => searchPage(savedPage));
   const [totalPages, setTotalPages] = useState(1);
-  const [loaded, setLoaded] = useState(false);
+  const [appliedFilters, setAppliedFilters] = useState<LibraryQuery | null>(null);
+  const [loadSucceeded, setLoadSucceeded] = useState(false);
   const [loadError, setLoadError] = useState('');
   const active = useActiveRef();
   const latestRequest = useRef(0);
@@ -36,6 +37,7 @@ export function usePaginatedSearch<T, K extends string>({ pageKey, listKey, filt
     const request = ++latestRequest.current;
     const isCurrent = () => active.current && request === latestRequest.current;
     lastRequest.current = { query: next, page: targetPage };
+    setLoadSucceeded(false);
     setLoadError('');
     try {
       let data = await fetchPage({ ...next, page: targetPage });
@@ -46,10 +48,11 @@ export function usePaginatedSearch<T, K extends string>({ pageKey, listKey, filt
       setItems(lists[listKey]);
       setPage(data.page);
       setTotalPages(data.totalPages);
-      setLoaded(true);
+      setAppliedFilters(next);
       lastRequest.current = { query: next, page: data.page };
       latestPersist.current(next);
       savePage(String(data.page));
+      setLoadSucceeded(true);
     } catch (e) {
       if (isCurrent()) { setLoadError(errorMessage(e)); setItems([]); }
     }
@@ -57,7 +60,6 @@ export function usePaginatedSearch<T, K extends string>({ pageKey, listKey, filt
 
   const loadCurrent = useEffectEvent((run: typeof load, on: boolean) => {
     if (on) void run(filters, page);
-    else setLoaded(true);
   });
   useEffect(() => { loadCurrent(load, enabled); }, [load, enabled]);
 
@@ -85,5 +87,7 @@ export function usePaginatedSearch<T, K extends string>({ pageKey, listKey, filt
     window.scrollTo(0, 0);
   };
 
-  return { items, page, totalPages, loaded, loadError, search, refine, clear, goToPage };
+  const loaded = !enabled || appliedFilters !== null;
+  const empty = loadSucceeded && items.length === 0;
+  return { items, page, totalPages, appliedFilters, loaded, empty, loadError, search, refine, clear, goToPage };
 }

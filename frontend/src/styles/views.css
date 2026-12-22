@@ -28,12 +28,12 @@
 .setlist-song-item { transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease; }
 
 .setlist-drag-handle {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   color: var(--muted);
   width: var(--touch-target);
-  height: var(--touch-target);
   cursor: grab;
   font-size: 18px;
   user-select: none;

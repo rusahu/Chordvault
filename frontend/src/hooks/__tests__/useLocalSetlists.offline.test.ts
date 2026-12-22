@@ -24,7 +24,7 @@ it('writes nothing to an existing setlist while locked (characterization)', () =
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
   act(() => {
     expect(result.current.addEntry('local_1', entry(4))).toBe(false);
-    expect(result.current.reorderEntries('local_1', [2, 1, 0])).toBe(false);
+    expect(result.current.reorderEntries(result.current.getOne('local_1')!, [2, 1, 0])).toBe(false);
     result.current.rename('local_1', 'X');
     result.current.removeEntry('local_1', new LocalRemovalSnapshot(result.current.getOne('local_1')!, 0));
     result.current.updateEntry('local_1', 0, { target_key: 'D' });

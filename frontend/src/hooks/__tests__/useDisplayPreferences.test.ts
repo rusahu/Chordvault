@@ -1,12 +1,14 @@
 import { act, renderHook } from '@testing-library/react';
 import { useSetlistDisplay, useSongDisplay } from '../useDisplayPreferences';
 import { fitChordSheet } from '../../components/ChordSheet';
+import { columnViewport } from '../../test/columnViewport';
 import type { SetlistEntry } from '../../types';
 
 vi.mock('../../components/ChordSheet', () => ({ fitChordSheet: vi.fn() }));
-vi.mock('../useTwoCol', () => ({ useTwoCol: () => ({ twoCol: true, setTwoColTo: vi.fn() }) }));
+let resize: ReturnType<typeof columnViewport>;
 
 beforeEach(() => {
+  resize = columnViewport(768);
   localStorage.setItem('cv_fontsize', '2');
   vi.mocked(fitChordSheet).mockReturnValue({ fontSize: -3, twoCol: false, needsScroll: true });
 });
@@ -74,4 +76,53 @@ it('keeps entry choices when defaults change and lets the next entry inherit the
   expect(update).toHaveBeenLastCalledWith({ _font: 5 });
   result.current.controls.onNashvilleChange(false);
   expect(update).toHaveBeenLastCalledWith({ _num: 0 });
+});
+
+it.each([true, false, null])('keeps a song column choice of %s through two narrow fits', choice => {
+  resize(choice === true ? 640 : 768);
+  const { result } = renderHook(() => useSongDisplay(1));
+  if (choice != null) act(() => result.current.controls.onTwoColToggle());
+  resize(639);
+  expect(result.current.controls).toMatchObject({ canUseTwoCol: false, twoCol: false });
+  act(() => result.current.controls.onAutoFit());
+  act(() => result.current.controls.onAutoFit());
+  expect(fitChordSheet).toHaveBeenLastCalledWith(-3, false);
+  expect(result.current.savedFontSize).toBe(2);
+  resize(768);
+  expect(result.current.controls.twoCol).toBe(choice ?? true);
+  resize(640);
+  expect(result.current.controls.twoCol).toBe(choice ?? false);
+});
+
+it.each([true, false, null])('leaves entry columns %s untouched when fitting twice below 640px', _twoCol => {
+  const update = vi.fn();
+  const entry = { _twoCol } as SetlistEntry;
+  const { result, rerender } = renderHook(row => useSetlistDisplay(row, update), { initialProps: entry });
+  expect(result.current.controls.twoCol).toBe(_twoCol ?? true);
+  act(() => result.current.settings.onTwoColChange(true));
+  resize(639);
+  expect(result.current.controls).toMatchObject({ canUseTwoCol: false, twoCol: false });
+  expect(result.current.settings).toMatchObject({ canUseTwoCol: false, twoCol: false });
+  result.current.controls.onAutoFit();
+  rerender({ ...entry, ...update.mock.calls[0][0] });
+  result.current.controls.onAutoFit();
+  expect(update.mock.calls).toStrictEqual([[{ _font: -3 }], [{ _font: -3 }]]);
+  expect(fitChordSheet).toHaveBeenLastCalledWith(-3, false);
+  resize(640);
+  expect(result.current.settings.twoCol).toBe(true);
+  expect(result.current.controls.twoCol).toBe(_twoCol ?? true);
+  rerender({} as SetlistEntry);
+  expect(result.current.controls).toMatchObject({ twoCol: true, fontSize: 2 });
+});
+
+it('lets an explicit Reset clear a hidden wide-screen choice', () => {
+  localStorage.setItem('cv_fontsize', '0');
+  resize(640);
+  const { result } = renderHook(() => useSongDisplay(1));
+  act(() => result.current.controls.onTwoColToggle());
+  resize(639);
+  expect(result.current.controls.canReset).toBe(true);
+  act(() => result.current.controls.onReset());
+  resize(768);
+  expect(result.current.controls).toMatchObject({ fontSize: 0, twoCol: false });
 });

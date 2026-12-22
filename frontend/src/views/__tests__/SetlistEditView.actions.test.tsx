@@ -3,12 +3,13 @@ import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@te
 import userEvent from '@testing-library/user-event';
 import { MAX_SETLIST_NAME_LENGTH } from '../../lib/constants';
 import en from '../../../../public/locales/en.json';
+import { ApiError } from '../../lib/api';
 import { offlineLibrary } from '../../lib/offlineLibrary';
 import { SetlistEditView } from '../SetlistEditView';
 
 // Stable mock references: load() is a useCallback over them.
 const { api, toast, auth, offline } = vi.hoisted(() => ({
-  offline: { readOnly: false, reportSource: vi.fn() },
+  offline: { readOnly: false, reportSource: vi.fn(), refresh: vi.fn() },
   api: vi.fn(), toast: vi.fn(), auth: { user: null as { id: number } | null },
 }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => api }));
@@ -65,6 +66,17 @@ const confirmRemoval = async () => {
   fireEvent.click(within(await screen.findByRole('dialog', { name: t('setlist.removeTitle') })).getByRole('button', { name: 'Remove' }));
 };
 const play = () => fireEvent.click(screen.getByRole('button', { name: 'Play setlist' }));
+
+it.each([
+  { event_date: '2027-01-01', updated_at: '2026-10-15 23:30:00', label: `Event ${new Date(2027, 0, 1).toLocaleDateString()}` },
+  { event_date: null, updated_at: '2026-10-15 23:30:00', label: `Updated ${new Date('2026-10-15T23:30:00Z').toLocaleDateString()}` },
+  { event_date: null, updated_at: undefined, label: '' },
+])('shows read-only date metadata "$label"', async ({ event_date, updated_at, label }) => {
+  api.mockResolvedValueOnce({ ...cloudSetlist(), visibility: 'public', username: 'amy', event_date, updated_at });
+  render(<SetlistEditView setlistId={1} navigate={vi.fn()} />);
+  expect(await screen.findByText('By @amy')).toBeVisible();
+  expect(screen.queryAllByText(/^(Event|Updated) /).map(node => node.textContent)).toEqual(label ? [label] : []);
+});
 
 describe('cloud setlist', () => {
   beforeEach(() => { auth.user = { id: 1 }; });
@@ -432,4 +444,109 @@ it('edits the server copy of a cloud setlist, not an older download', async () =
   await open(1, 'Sunday');
   expect(api).toHaveBeenCalledWith('GET', '/api/setlists/1');
   vi.restoreAllMocks();
+});
+
+it('moves a repeated song by ID, locks pending changes and focuses the new position', async () => {
+  auth.user = { id: 1 };
+  const list = cloudSetlist();
+  list.entries.push({ ...list.entries[0], entry_id: 12, content: '[D]second' });
+  api.mockResolvedValueOnce(list);
+  const navigate = await open(1, 'Sunday');
+  let finish!: () => void;
+  api.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+  const grip = screen.getByRole('button', { name: 'Move Grace (2)' });
+  grip.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(await screen.findByRole('menuitem', { name: 'Move down' })).toBeDisabled();
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(grip).toHaveFocus());
+  expect(api).toHaveBeenCalledTimes(1);
+  await userEvent.keyboard(' ');
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Move up' }));
+  expect(api).toHaveBeenLastCalledWith('PUT', '/api/setlists/1/reorder', { entry_ids: [12, 11] });
+  expect(screen.getByRole('button', { name: 'Move Grace (1)' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Remove Grace (1)' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Play setlist' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '1. Grace' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Edit Grace (1)' })).toBeDisabled();
+  expect(navigate).not.toHaveBeenCalled();
+  await act(async () => finish());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Move Grace (1)' })).toHaveFocus());
+  expect(screen.getByText('Grace moved to position 1 of 2')).toBeInTheDocument();
+  expect(api).toHaveBeenCalledTimes(2);
+});
+
+const startCloudMove = async () => {
+  auth.user = { id: 1 };
+  const list = cloudSetlist();
+  list.entries.push({ ...list.entries[0], entry_id: 12, title: 'Other' });
+  api.mockResolvedValueOnce(list);
+  const navigate = await open(1, 'Sunday');
+  let finish!: () => void;
+  let reject!: (error: Error) => void;
+  api.mockImplementationOnce(() => new Promise<void>((resolve, fail) => { finish = resolve; reject = fail; }));
+  await userEvent.click(screen.getByRole('button', { name: 'Move Grace (1)' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Move down' }));
+  return { finish, reject, navigate, input: screen.getByDisplayValue('Sunday') };
+};
+
+it('keeps focus in a name being edited when a move finishes', async () => {
+  const { input, finish } = await startCloudMove();
+  await userEvent.type(input, ' draft');
+  await act(async () => finish());
+  expect(await screen.findByText('Grace moved to position 2 of 2')).toBeInTheDocument();
+  expect(input).toHaveFocus();
+  expect(api).toHaveBeenCalledTimes(2);
+});
+
+it('restores the previous rows without discarding a draft if the move and refresh both fail', async () => {
+  const { input, reject, navigate } = await startCloudMove();
+  await userEvent.clear(input);
+  api.mockRejectedValueOnce(new ApiError('Unavailable', 500));
+  await act(async () => reject(new ApiError('Move failed', 500)));
+  await waitFor(() => expect(toast).toHaveBeenCalledWith('Move failed', 'error'));
+  expect(navigate).not.toHaveBeenCalled();
+  expect(input).toHaveValue('');
+  expect(await screen.findByRole('button', { name: 'Move Grace (1)' })).toBeEnabled();
+  expect(screen.queryByText(/moved to position/)).toBeNull();
+});
+
+it.each([403, 404])('leaves the editor if access is lost during reorder recovery (%i)', async status => {
+  const { reject, navigate } = await startCloudMove();
+  api.mockRejectedValue(new ApiError('Unavailable', status));
+  await act(async () => reject(new ApiError('Move failed', 500)));
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith('setlists', {}, { leave: true }));
+});
+
+it('restores the original order after a rejected move and keeps the name draft', async () => {
+  auth.user = { id: 1 };
+  const list = cloudSetlist();
+  list.entries.push({ ...list.entries[0], entry_id: 12, title: 'Other' });
+  let recover!: () => void;
+  const recovery = new Promise(resolve => { recover = () => resolve(list); });
+  api.mockResolvedValueOnce(list).mockRejectedValueOnce(new Error('Move failed')).mockReturnValueOnce(recovery);
+  await open(1, 'Sunday');
+  fireEvent.change(screen.getByDisplayValue('Sunday'), { target: { value: 'New draft' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Move Grace (1)' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Move down' }));
+  await waitFor(() => expect(api).toHaveBeenCalledTimes(3));
+  expect(screen.getByRole('button', { name: 'Remove Other (1)' })).toBeDisabled();
+  await act(async () => recover());
+  await waitFor(() => expect(toast).toHaveBeenCalledWith('Move failed', 'error'));
+  expect(await screen.findByRole('button', { name: 'Move Grace (1)' })).toBeEnabled();
+  expect(screen.getByDisplayValue('New draft')).toBeInTheDocument();
+  expect(screen.queryByText(/moved to position/)).toBeNull();
+});
+
+it('returns focus to a locally moved occurrence and clears its announcement on removal', async () => {
+  localStorage.setItem('cv_local_setlists', JSON.stringify([{ id: 'local_1', name: 'Mine', entries: [grace, { ...grace, title: 'Other' }] }]));
+  await open('local_1', 'Mine');
+  await userEvent.click(screen.getByRole('button', { name: 'Move Other (2)' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Move up' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Move Other (1)' })).toHaveFocus());
+  expect(screen.getByText('Other moved to position 1 of 2')).toBeInTheDocument();
+  remove();
+  await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+  await waitFor(() => expect(stored()[0].entries).toEqual([grace]));
+  expect(screen.queryByText(/moved to position/)).toBeNull();
 });

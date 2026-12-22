@@ -5,12 +5,13 @@ import { CardTitle } from './CardTitle';
 interface CardPrimaryActionProps {
   onClick: () => void;
   children: ReactNode;
+  disabled?: boolean;
 }
 
-export function CardPrimaryAction({ children, onClick }: CardPrimaryActionProps) {
+export function CardPrimaryAction({ children, onClick, disabled }: CardPrimaryActionProps) {
   return (
     <CardTitle>
-      <UnstyledButton className="card-primary-action" onClick={onClick}>
+      <UnstyledButton className="card-primary-action" onClick={onClick} disabled={disabled}>
         {children}
       </UnstyledButton>
     </CardTitle>

@@ -15,6 +15,7 @@ it('restores the stored page, loads the current filters and saves the server pag
   sessionStorage.setItem(pageKey, '3');
   const opts = options({ fetchPage: vi.fn(async () => result(['a'], 2, 5)) });
   const hook = renderHook(() => usePaginatedSearch(opts));
+  expect(hook.result.current.appliedFilters).toBeNull();
   await waitFor(() => expect(hook.result.current.loaded).toBe(true));
   expect(opts.fetchPage).toHaveBeenCalledWith({ q: 'grace', page: 3 });
   expect(hook.result.current).toMatchObject({ items: ['a'], page: 2, totalPages: 5, loadError: '' });
@@ -30,6 +31,7 @@ it('reports a failed load, clears the list and keeps the saved filters', async (
   act(() => hook.result.current.refine({ q: 'other' }));
   await waitFor(() => expect(hook.result.current.loadError).toBe('Search failed'));
   expect(hook.result.current.items).toEqual([]);
+  expect(hook.result.current.appliedFilters).toEqual({ q: 'grace' });
   expect(opts.persist).toHaveBeenCalledOnce();
 });
 
@@ -80,10 +82,12 @@ it('keeps the latest request when an earlier one finishes last', async () => {
   const hook = renderHook(() => usePaginatedSearch(opts));
   await waitFor(() => expect(hook.result.current.items).toEqual(['initial']));
   act(() => hook.result.current.refine({ tags: ['kids'] }));
+  expect(hook.result.current.appliedFilters).toEqual({ q: 'grace' });
   act(() => hook.result.current.refine({ tags: ['kids', 'christmas'] }));
   await waitFor(() => expect(hook.result.current.items).toEqual(['kids or christmas']));
   await act(async () => { resolveSlow(result(['kids only'])); });
   expect(hook.result.current.items).toEqual(['kids or christmas']);
+  expect(hook.result.current.appliedFilters).toEqual({ q: 'grace', tags: ['kids', 'christmas'] });
   expect(opts.persist).toHaveBeenLastCalledWith({ q: 'grace', tags: ['kids', 'christmas'] });
 });
 
@@ -127,6 +131,7 @@ it('reloads the last search, not the draft, when reloadKey changes', async () =>
   hook.rerender({ ...props, reloadKey: 'r2' });
   await waitFor(() => expect(hook.result.current.items).toEqual(['b']));
   expect(fetchPage).toHaveBeenLastCalledWith({ q: 'a', page: 2 });
+  expect(hook.result.current.appliedFilters).toEqual({ q: 'a' });
 });
 
 it('steps back when the page no longer exists after a reload', async () => {
@@ -164,4 +169,23 @@ it('retries a failed first load when the download changes', async () => {
   await waitFor(() => expect(hook.result.current.loadError).toBe('offline'));
   hook.rerender({ ...props, reloadKey: 'r2' });
   await waitFor(() => expect(hook.result.current.items).toEqual(['a']));
+});
+
+it('retries a failed reset on download refresh without applying an unsent draft', async () => {
+  const fetchPage = vi.fn<Options['fetchPage']>()
+    .mockResolvedValueOnce(result([]))
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(result(['restored']));
+  const props = options({ fetchPage, reloadKey: 'r1' });
+  const hook = renderHook((p: Options) => usePaginatedSearch(p), { initialProps: props });
+  await waitFor(() => expect(hook.result.current.empty).toBe(true));
+  const reset = { q: '', language: '', tags: [] };
+  act(() => hook.result.current.refine(reset));
+  await waitFor(() => expect(hook.result.current.loadError).toBe('offline'));
+  expect(hook.result.current).toMatchObject({ empty: false, appliedFilters: props.filters });
+  hook.rerender({ ...props, filters: { q: 'unfinished' }, reloadKey: 'r2' });
+  await waitFor(() => expect(hook.result.current.items).toEqual(['restored']));
+  expect(fetchPage).toHaveBeenLastCalledWith({ ...reset, page: 1 });
+  expect(hook.result.current.appliedFilters).toEqual(reset);
+  expect(props.persist).toHaveBeenLastCalledWith(reset);
 });

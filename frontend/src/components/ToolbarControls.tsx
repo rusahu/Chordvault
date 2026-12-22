@@ -2,6 +2,8 @@ import { ActionIcon, Button, Indicator, Popover, Text, VisuallyHidden, type Mant
 import { useDisclosure } from '@mantine/hooks';
 import { IconArrowsMaximize, IconChevronDown, IconLayoutColumns } from '@tabler/icons-react';
 import { useEffect, type ReactNode } from 'react';
+import { useI18n } from '../context/I18nContext';
+import { TWO_COL_MIN_WIDTH } from '../lib/displayPreferences';
 import { KeyPicker } from './KeyPicker';
 
 export type ControlSize = Extract<MantineSize, 'md' | 'lg'>;
@@ -94,11 +96,21 @@ export function FitButton({ onAutoFit, size = 'md', dense, iconOnly }: { onAutoF
   );
 }
 
-export function ColumnsToggle({ twoCol, onTwoColToggle, overridden, size = 'md' }: { twoCol: boolean; onTwoColToggle: () => void; overridden?: boolean; size?: ControlSize }) {
+interface ColumnsToggleProps {
+  twoCol: boolean;
+  canUseTwoCol: boolean;
+  onTwoColToggle: () => void;
+  overridden?: boolean;
+  size?: ControlSize;
+}
+
+export function ColumnsToggle({ twoCol, canUseTwoCol, onTwoColToggle, overridden, size = 'md' }: ColumnsToggleProps) {
+  const { t, tReplace } = useI18n();
+  const hint = canUseTwoCol ? undefined : tReplace('display.columnsWidth', { width: TWO_COL_MIN_WIDTH });
   return (
-    <OverrideDot on={overridden}>
-      <ActionIcon size={`input-${size}`} variant={twoCol ? 'filled' : 'light'} aria-label="Multi-column layout" aria-pressed={twoCol}
-        onClick={onTwoColToggle} title={twoCol ? 'Single column' : 'Multi-column'}>
+    <OverrideDot on={canUseTwoCol && overridden}>
+      <ActionIcon size={`input-${size}`} variant={twoCol ? 'filled' : 'light'} aria-label={t('display.columns')} aria-pressed={twoCol}
+        disabled={!canUseTwoCol} aria-description={hint} onClick={onTwoColToggle} title={hint ?? (twoCol ? 'Single column' : 'Multi-column')}>
         <IconLayoutColumns size={20} aria-hidden />
       </ActionIcon>
     </OverrideDot>

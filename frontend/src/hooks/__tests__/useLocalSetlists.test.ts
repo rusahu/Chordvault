@@ -37,7 +37,7 @@ it('edits one setlist in storage and state (characterization)', () => {
   act(() => { expect(result.current.addEntry('local_1', entry(4))).toBe(true); });
   act(() => { result.current.removeEntry('local_1', new LocalRemovalSnapshot(result.current.getOne('local_1')!, 0)); });
   act(() => { result.current.updateEntry('local_1', 0, { target_key: 'D' }); });
-  act(() => { expect(result.current.reorderEntries('local_1', [2, 1, 0])).toBe(true); });
+  act(() => { expect(result.current.reorderEntries(result.current.getOne('local_1')!, [2, 1, 0])).toBe(true); });
   const expected = [{ id: 'local_1', name: 'Renamed', entries: [entry(4), entry(3), { ...entry(2), target_key: 'D' }] }];
   expect(stored()).toEqual(expected);
   expect(result.current.setlists).toEqual(expected);
@@ -50,7 +50,7 @@ it('refuses edits it cannot apply without writing (characterization)', () => {
   act(() => {
     expect(result.current.addEntry('local_1', entry(999))).toBe(false);
     expect(result.current.addEntry('missing', entry(1))).toBe(false);
-    expect(result.current.reorderEntries('local_1', [0, 0])).toBe(false);
+    expect(result.current.reorderEntries(result.current.getOne('local_1')!, [0, 0])).toBe(false);
     result.current.updateEntry('local_1', MAX_LOCAL_ENTRIES, { target_key: 'D' });
     result.current.rename('missing', 'X');
   });
@@ -105,7 +105,7 @@ it('keeps personal playback keys with duplicate songs through removal and reorde
   act(() => { result.current.removeEntry(id, new LocalRemovalSnapshot(list(), 0)); });
   expect(keys()).toEqual(['D', null]);
   expect(getSetlistOverrides(id)).toEqual({ local_0: { target_key: 'D', nashville: true } });
-  act(() => { result.current.reorderEntries(id, [1, 0]); });
+  act(() => { result.current.reorderEntries(result.current.getOne(id)!, [1, 0]); });
   expect(keys()).toEqual([null, 'D']);
   act(() => { result.current.removeEntry(id, new LocalRemovalSnapshot(list(), 1)); });
   expect(getSetlistOverrides(id)).toEqual({});
@@ -122,7 +122,7 @@ it('preserves the original order and keys if local storage rejects the edit', ()
     if (key === KEY) throw new Error('Storage full');
     original.call(this, key, value);
   });
-  expect(() => result.current.reorderEntries(id, [1, 0, 2])).toThrow('Storage full');
+  expect(() => result.current.reorderEntries(result.current.getOne(id)!, [1, 0, 2])).toThrow('Storage full');
   expect(getSetlistOverrides(id)).toEqual({ local_1: { target_key: 'A' } });
   expect(stored()[0].entries[0].song_id).toBe(1);
 });

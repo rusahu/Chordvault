@@ -1,5 +1,7 @@
 import { ActionIcon, Button, Group, Stack, Switch, Text } from '@mantine/core';
 import { IconRestore } from '@tabler/icons-react';
+import { useI18n } from '../context/I18nContext';
+import { TWO_COL_MIN_WIDTH } from '../lib/displayPreferences';
 
 const switchStyles = { body: { justifyContent: 'space-between' } };
 
@@ -9,6 +11,7 @@ interface SettingsPanelProps {
   hideYt: boolean;
   onHideYtChange: (val: boolean) => void;
   twoCol: boolean;
+  canUseTwoCol: boolean;
   onTwoColChange: (val: boolean) => void;
   fontSize: number;
   onFontChange: (delta: number) => void;
@@ -23,6 +26,7 @@ export function SettingsPanel({
   hideYt,
   onHideYtChange,
   twoCol,
+  canUseTwoCol,
   onTwoColChange,
   fontSize,
   onFontChange,
@@ -30,6 +34,8 @@ export function SettingsPanel({
   keepScreenOn,
   onKeepScreenOnChange,
 }: SettingsPanelProps) {
+  const { t, tReplace } = useI18n();
+  const columnsLabel = t('display.columns');
   return (
     <>
       <Text size="sm" fw={600} c="dimmed" mb="md">Setlist defaults for all songs</Text>
@@ -39,7 +45,9 @@ export function SettingsPanel({
         )}
         <Switch labelPosition="left" label="Number notation" checked={nashville} onChange={(e) => onNashvilleChange(e.target.checked)} styles={switchStyles} />
         <Switch labelPosition="left" label="Hide YouTube" checked={hideYt} onChange={(e) => onHideYtChange(e.target.checked)} styles={switchStyles} />
-        <Switch labelPosition="left" label="Multi-column layout" checked={twoCol} onChange={(e) => onTwoColChange(e.target.checked)} styles={switchStyles} />
+        <Switch labelPosition="left" label={columnsLabel} aria-label={columnsLabel} checked={twoCol} disabled={!canUseTwoCol}
+          description={canUseTwoCol ? undefined : tReplace('display.columnsWidth', { width: TWO_COL_MIN_WIDTH })}
+          onChange={(e) => onTwoColChange(e.target.checked)} styles={switchStyles} />
         <Group justify="space-between" wrap="nowrap">
           <Text size="sm">Font size</Text>
           <Group className="action-bar" gap={6} wrap="nowrap">

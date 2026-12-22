@@ -1,3 +1,8 @@
+.jump-to-chart {
+  min-height: var(--touch-target);
+  scroll-margin-top: var(--editor-bar-h, 0px);
+}
+
 /* Split Pane Layout */
 .editor-split {
   display: flex;

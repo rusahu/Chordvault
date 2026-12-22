@@ -32,7 +32,7 @@ export function SettingsView() {
 
 function AccountSettings() {
   const { readOnly } = useOffline();
-  const { t } = useI18n();
+  const { t, tReplace } = useI18n();
   const apiCall = useApi();
   const { demoMode } = useDemo();
   const { user, isAdmin } = useAuth();
@@ -73,7 +73,12 @@ function AccountSettings() {
           ) : (
             <Stack gap="sm" renderRoot={(props) => <form {...props} onSubmit={passwordForm.onSubmit(changePassword)} />}>
               <PasswordInput label={<>Current Password</>} {...passwordForm.getInputProps('currentPw')} autoComplete="current-password" />
-              <PasswordInput label={<>New Password</>} {...passwordForm.getInputProps('newPw')} autoComplete="new-password" />
+              <PasswordInput
+                label={<>New Password</>}
+                description={tReplace('settings.passwordMinimum', { count: MIN_PASSWORD_LENGTH })}
+                {...passwordForm.getInputProps('newPw')}
+                autoComplete="new-password"
+              />
               <PasswordInput label={<>Confirm New Password</>} {...passwordForm.getInputProps('confirmPw')} autoComplete="new-password" />
               <Button style={{ alignSelf: 'flex-start' }} type="submit" loading={passwordAction.busy} disabled={passwordAction.busy}>Change Password</Button>
               <StatusText status={pwStatus.status} />

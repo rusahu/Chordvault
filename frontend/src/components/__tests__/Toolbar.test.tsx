@@ -1,13 +1,16 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { Toolbar, type ToolbarProps } from '../Toolbar';
 
+vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
+
 const base: ToolbarProps = {
   currentKey: 'G',
   nashville: false,
   onNashvilleChange: vi.fn(),
+  canUseTwoCol: true,
   twoCol: false,
   onTwoColToggle: vi.fn(),
-  fontSize: 0,
+  canReset: false,
   onFontChange: vi.fn(),
   onReset: vi.fn(),
   onPickKey: vi.fn(),
@@ -15,6 +18,16 @@ const base: ToolbarProps = {
 };
 
 describe('Toolbar', () => {
+  it('explains why columns are disabled and hides the override dot', () => {
+    render(<Toolbar {...base} canUseTwoCol={false} overrides={{ twoCol: true }} />);
+    const button = screen.getByRole('button', { name: 'Multi-column layout', pressed: false });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(/640 px/);
+    expect(button.closest('[data-overridden]')).toBeNull();
+    fireEvent.click(button);
+    expect(base.onTwoColToggle).not.toHaveBeenCalled();
+  });
+
   it('is a labelled group, not a toolbar without arrow-key navigation', () => {
     render(<Toolbar {...base} />);
     expect(screen.getByRole('group', { name: 'Display' })).toBeInTheDocument();
@@ -22,7 +35,7 @@ describe('Toolbar', () => {
   });
 
   it('disables Reset when the caller says there is nothing to reset', () => {
-    render(<Toolbar {...base} twoCol fontSize={0} canReset={false} />);
+    render(<Toolbar {...base} twoCol canReset={false} />);
     expect(screen.getByRole('button', { name: 'Reset font and columns' })).toBeDisabled();
   });
 

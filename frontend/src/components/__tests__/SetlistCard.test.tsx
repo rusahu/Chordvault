@@ -1,12 +1,17 @@
 import { render, screen, fireEvent } from '@testing-library/react';
+import en from '../../../../public/locales/en.json';
 import { SetlistCard } from '../SetlistCard';
 
-const t = (key: string) => ({ 'admin.song': 'song', 'admin.songPlural': 'songs', 'setlist.play': 'Play setlist' }[key] ?? key);
+const t = (key: string) => (en as Record<string, string>)[key] ?? key;
 vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t }) }));
 
-it('shows owner, song count and event date', () => {
-  render(<SetlistCard setlist={{ id: 1, name: 'Sunday', visibility: 'public', event_date: '2026-10-18', song_count: 1, username: 'amy' }} onClick={vi.fn()} showUsername />);
-  expect(screen.getByText('@amy · 1 song · 2026-10-18')).toBeInTheDocument();
+it.each([
+  { event_date: '2026-10-18', updated_at: '2026-10-15 23:30:00', suffix: ` · Event ${new Date(2026, 9, 18).toLocaleDateString()}` },
+  { event_date: null, updated_at: '2026-10-15 23:30:00', suffix: ` · Updated ${new Date('2026-10-15T23:30:00Z').toLocaleDateString()}` },
+  { event_date: null, updated_at: undefined, suffix: '' },
+])('shows owner, song count and date metadata "$suffix"', ({ event_date, updated_at, suffix }) => {
+  render(<SetlistCard setlist={{ id: 1, name: 'Sunday', visibility: 'public', event_date, updated_at, song_count: 1, username: 'amy' }} onClick={vi.fn()} showUsername />);
+  expect(screen.getByText(`@amy · 1 song${suffix}`)).toBeInTheDocument();
 });
 
 it('pluralizes and offers Play only for a non-empty setlist', () => {

@@ -1,8 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { formatBpm, parseDbTime, formatDbDate, formatSongCount, versionLabel, formatTimestamp } from '../format';
+import { formatBpm, parseDbTime, formatDbDate, formatEventDate, formatSongCount, versionLabel, formatTimestamp } from '../format';
 
 it('includes the tempo unit', () => {
   expect(formatBpm(88)).toBe('88 bpm');
+});
+
+it('keeps an event on its calendar day across the UTC midnight boundary', () => {
+  expect(formatEventDate('2027-01-01')).toBe(new Date(2027, 0, 1).toLocaleDateString());
 });
 
 describe('database timestamps', () => {

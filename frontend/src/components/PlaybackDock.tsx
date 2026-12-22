@@ -41,7 +41,7 @@ export function PlaybackDock({ layout, nav, toolbar }: PlaybackDockProps) {
             onSaveOnline={toolbar.onSaveOnline} onSaveLocal={toolbar.onSaveLocal} renderKey={toolbar.renderKey} nashville={toolbar.nashville} numOverridden={overrides.num} />
           <TextSizeGroup size="lg" dense onFontChange={toolbar.onFontChange} overridden={overrides.font} />
           {toolbar.onAutoFit && <FitButton size="lg" dense iconOnly={tiny} onAutoFit={toolbar.onAutoFit} />}
-          {labeled && <ColumnsToggle size="lg" twoCol={toolbar.twoCol} onTwoColToggle={toolbar.onTwoColToggle} overridden={overrides.twoCol} />}
+          {labeled && <ColumnsToggle size="lg" twoCol={toolbar.twoCol} canUseTwoCol={toolbar.canUseTwoCol} onTwoColToggle={toolbar.onTwoColToggle} overridden={overrides.twoCol} />}
         </Group>
         <NavButton labeled={labeled} label="Next Song" text={t('setlist.next')} icon="next" disabled={!nav.hasNext} onClick={nav.onNext} />
       </Group>
