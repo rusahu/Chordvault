@@ -122,3 +122,18 @@ it('withdraws an authorized public replacement on a later public denial', async 
   await waitFor(() => expect(result.current.loadError).toBe('Setlist not found'));
   expect(getSetlistForViewer).toHaveBeenCalledTimes(2);
 });
+
+it.each([
+  ['#setlist/7/play/99', 32, '#setlist/7/play/1?entry=32'],
+  ['#setlist/7/play', 31, '#setlist/7/play?entry=31'],
+] as const)('checks %s against the loaded entries before replacing an entry link', async (hash, expectedId, expectedHash) => {
+  const playbackRoute = createRef<PlaybackRouteHandler>();
+  const { result } = renderHook(() => useSetlistPlayer({ setlistId: 7, initialEntry: '32', navigate, playbackRoute }));
+  act(() => {
+    history.replaceState(null, '', hash);
+    playbackRoute.current?.(parseHash(hash));
+  });
+  await waitFor(() => expect(result.current.setlist).not.toBeNull());
+  expect(result.current.entry?.entry_id).toBe(expectedId);
+  expect(location.hash).toBe(expectedHash);
+});

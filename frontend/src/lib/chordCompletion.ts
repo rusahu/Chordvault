@@ -1,5 +1,6 @@
 import { startCompletion, type CompletionContext, type CompletionResult } from '@codemirror/autocomplete';
 import type { Command } from '@codemirror/view';
+import { ALL_KEYS, ALL_KEYS_MINOR } from './keys';
 import { chordAt } from './chordTokens';
 import { suggestChords } from './chordSuggestions';
 
@@ -19,7 +20,8 @@ export function chordCompletionSource(context: CompletionContext): CompletionRes
     ? { from: token.from + 1, to: token.to - 1 }
     : typedChordRange(context);
   if (!range) return null;
-  const names = suggestChords(context.state.doc.toString());
+  const suggestions = suggestChords(context.state.doc.toString());
+  const names = token && !suggestions.length ? [...ALL_KEYS, ...ALL_KEYS_MINOR] : suggestions;
   return {
     ...range,
     // Boost keeps the order (song chords first); CodeMirror would otherwise sort ties alphabetically.

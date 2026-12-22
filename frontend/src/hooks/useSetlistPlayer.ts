@@ -1,5 +1,5 @@
 import { useOfflineActivity } from '../context/OfflineContext';
-import { useState, useCallback, useRef, useImperativeHandle, type Ref } from 'react';
+import { useState, useCallback, useRef, useLayoutEffect, useImperativeHandle, type Ref } from 'react';
 import { useTimeout } from '@mantine/hooks';
 import { useSetlistLoader } from './useSetlistLoader';
 import { useEntryKeySave } from './useEntryKeySave';
@@ -41,7 +41,11 @@ export function useSetlistPlayer({
     document.querySelector('.chord-sheet-wrap')?.scrollTo(0, 0);
   }, 40);
 
+  const pendingIndex = useRef<number | null>(null);
   const goTo = useCallback((newIdx: number, requestedEntry?: string) => {
+    // Validate positional links only once the order is known. A newer entry link supersedes them.
+    pendingIndex.current = !setlist && !requestedEntry ? newIdx : null;
+    if (pendingIndex.current !== null) return;
     // An entry link takes priority over its position, even if the loader needs a fresh copy.
     if (requestedEntry ? requestedEntry === selection.entry : newIdx === index) return;
     if (!requestedEntry && setlist && !setlist.entries[newIdx]) {
@@ -57,6 +61,10 @@ export function useSetlistPlayer({
     clearScroll();
     startScroll();
   }, [setlist, onNavigate, setlistId, index, selection.entry, entry?.entry_id, clearScroll, startScroll]);
+
+  useLayoutEffect(() => {
+    if (setlist && pendingIndex.current !== null) goTo(pendingIndex.current);
+  }, [setlist, goTo]);
 
   const blockHash = useRef<() => boolean>(null);
   useImperativeHandle(playbackRoute, () => ({ view, params }) => {

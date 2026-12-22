@@ -47,3 +47,7 @@ it.each(['G (Em)', 'A / Db'])('explicit Change replaces all of [%s]', name => {
   expect([result?.from, result?.to]).toEqual([6, 6 + name.length]);
   expect(complete(`[C]a [${name}|]b`)).toBeNull();
 });
+
+it('offers a replacement when a compound chord is the only token in a keyless song', () => {
+  expect(complete('[G (Em)|]Amazing', true)?.options.length).toBeGreaterThan(0);
+});

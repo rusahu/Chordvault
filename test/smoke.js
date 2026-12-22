@@ -176,6 +176,17 @@ async function checkDraft(browser, baseUrl, width) {
   await editor.waitFor({ state: 'detached' });
   assert.match(await chart.innerText(), /second/);
   assert.equal(page.url(), second);
+
+  await chart.click();
+  await page.keyboard.press('e');
+  await editor.waitFor();
+  await editor.press('ControlOrMeta+a');
+  await page.keyboard.insertText('[G (Em)]Amazing');
+  await editor.press('Home');
+  await editor.press('ArrowRight');
+  await page.getByRole('button', { name: 'Change chord', exact: true }).tap();
+  await page.getByRole('option', { name: 'Am', exact: true }).tap();
+  assert.equal(await editor.innerText(), '[Am]Amazing');
   await page.close();
 }
 
