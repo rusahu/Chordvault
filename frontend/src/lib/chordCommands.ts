@@ -13,10 +13,19 @@ function neighbour(state: EditorState, token: ChordToken, direction: 1 | -1): { 
   const line = state.doc.lineAt(token.from);
   const edge = direction === 1 ? token.to : token.from;
   if (direction === 1 ? edge >= line.to : edge <= line.from) return null;
-  const chord = chordTokens(line.text, line.from).find((t) => (direction === 1 ? t.from === edge : t.to === edge));
-  if (chord) return chord;
-  const step = findClusterBreak(line.text, edge - line.from, direction === 1) + line.from;
-  return direction === 1 ? { from: edge, to: step } : { from: step, to: edge };
+  const tokens = chordTokens(line.text, line.from);
+  const index = tokens.findIndex(t => t.from === token.from);
+  if (index < 0) return null;
+  const next = tokens[index + direction];
+  const forward = direction === 1;
+  if (next && (forward ? next.from === edge : next.to === edge)) return next;
+
+  // A combining mark or joiner must never absorb a neighbouring chord's bracket.
+  const from = forward ? edge : next?.to ?? line.from;
+  const to = forward ? next?.from ?? line.to : edge;
+  const lyrics = state.sliceDoc(from, to);
+  const step = from + findClusterBreak(lyrics, forward ? 0 : lyrics.length, forward);
+  return forward ? { from, to: step } : { from: step, to };
 }
 
 /** Moves `token` past one letter or one neighbouring chord, keeping the cursor at the same spot inside it. */

@@ -10,9 +10,7 @@ import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { useLocalStorage } from '@mantine/hooks';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { useSetlistPlayer } from '../hooks/useSetlistPlayer';
-import { useFontScale } from '../hooks/useFontScale';
-import { useTwoCol } from '../hooks/useTwoCol';
-import { ChordSheet, fitChordSheet } from '../components/ChordSheet';
+import { ChordSheet } from '../components/ChordSheet';
 import type { ToolbarProps } from '../components/Toolbar';
 import { usePlaybackLayout } from '../hooks/usePlaybackLayout';
 import { PlaybackTopBar } from '../components/PlaybackTopBar';
@@ -22,9 +20,8 @@ import { SettingsPanel } from '../components/SettingsPanel';
 import { EmptyState } from '../components/EmptyState';
 import { SetlistEntryEditor } from '../components/SetlistEntryEditor';
 import { Loading } from '../components/Loading';
-import { clampFontSize } from '../lib/chords';
 import { useRenderedChords } from '../hooks/useRenderedChords';
-import { useSetlistPreferences } from '../hooks/useSetlistPreferences';
+import { useSetlistDisplay } from '../hooks/useDisplayPreferences';
 import { stepKey } from '../lib/keys';
 import { entryContent } from '../lib/setlistKeys';
 import { songEditFromSetlist } from '../lib/songEditRoute';
@@ -55,11 +52,6 @@ export function SetlistPlayView({ blockHash, setlistId, isLocal: _isLocal, initi
   }, []);
   const cancelEdit = useCallback(() => leave(() => setEditing(false)), [leave]);
 
-  // Global setlist settings
-  const [slNashville, setSlNashville] = useState(false);
-  const [slHideYt, setSlHideYt] = useState(false);
-  const fontScale = useFontScale();
-  const twoColState = useTwoCol();
   const layout = usePlaybackLayout();
 
   const { loadError, missingEntry, setlist, entry, index, total, prev, next, exit, updateEntry, isModified, saveOnline, saveLocal } = useSetlistPlayer({
@@ -79,20 +71,9 @@ export function SetlistPlayView({ blockHash, setlistId, isLocal: _isLocal, initi
   const [keepScreenOn, setKeepScreenOn] = useLocalStorage({ key: 'cv_keep_screen_on', defaultValue: true, getInitialValueInEffect: false });
   const wakeLock = useWakeLock(keepScreenOn && !!setlist);
 
-  // Effective values for current entry
-  const globalPrefs = useMemo(() => ({
-    nashville: slNashville,
-    twoCol: twoColState.twoCol,
-    fontSize: fontScale.fontSize,
-    hideYt: slHideYt,
-  }), [slNashville, twoColState.twoCol, fontScale.fontSize, slHideYt]);
-
-  const effectivePrefs = useSetlistPreferences(entry, globalPrefs);
-  const effNum = effectivePrefs.nashville;
-  const effTwoCol = effectivePrefs.twoCol;
-  const effFont = effectivePrefs.fontSize;
-  const hideYt = effectivePrefs.hideYt;
-  const { renderedHtml, currentKey: keyDisplay, sourceKey, hasKey } = useRenderedChords(content, entry?.target_key, !!effNum);
+  const { controls, settings, hideYt } = useSetlistDisplay(entry, updateEntry);
+  const { nashville, onNashvilleChange } = controls;
+  const { renderedHtml, currentKey: keyDisplay, sourceKey, hasKey } = useRenderedChords(content, entry?.target_key, nashville);
 
   // Key stepping
   const stepEntryKey = useCallback((direction: 1 | -1) => {
@@ -101,27 +82,6 @@ export function SetlistPlayView({ blockHash, setlistId, isLocal: _isLocal, initi
     if (!current) return;
     updateEntry({ target_key: stepKey(current, direction) });
   }, [entry, sourceKey, updateEntry]);
-
-  // Per-song overrides
-  const toggleEntryNum = useCallback((checked: boolean) => {
-    if (!entry) return;
-    const globalVal = slNashville;
-    updateEntry({
-      _num: (checked === !!globalVal) ? null : (checked ? 1 : 0),
-    });
-  }, [entry, slNashville, updateEntry]);
-
-  const toggleEntryTwoCol = useCallback(() => {
-    if (!entry) return;
-    const nextVal = !effTwoCol;
-    updateEntry({ _twoCol: nextVal === (!!twoColState.twoCol) ? null : nextVal });
-  }, [entry, effTwoCol, twoColState.twoCol, updateEntry]);
-
-  const changeEntryFont = useCallback((delta: number) => {
-    if (!entry) return;
-    const nextVal = clampFontSize(effFont + delta);
-    updateEntry({ _font: nextVal === fontScale.fontSize ? null : nextVal });
-  }, [entry, effFont, fontScale.fontSize, updateEntry]);
 
   // Key picker
   const pickKey = useCallback((targetKey: string) => {
@@ -147,34 +107,21 @@ export function SetlistPlayView({ blockHash, setlistId, isLocal: _isLocal, initi
     'ArrowRight': (e: KeyboardEvent) => { e.preventDefault(); onNext(); },
     'ArrowUp': (e: KeyboardEvent) => { e.preventDefault(); stepEntryKey(1); },
     'ArrowDown': (e: KeyboardEvent) => { e.preventDefault(); stepEntryKey(-1); },
-    'n': () => { if (entry) toggleEntryNum(!effNum); },
-    'N': () => { if (entry) toggleEntryNum(!effNum); },
+    'n': () => { if (entry) onNashvilleChange(!nashville); },
+    'N': () => { if (entry) onNashvilleChange(!nashville); },
     'e': (e: KeyboardEvent) => { e.preventDefault(); openEditor(); },
     'E': (e: KeyboardEvent) => { e.preventDefault(); openEditor(); },
     'Escape': () => { if (editing) cancelEdit(); else exit(); },
-  }), [onPrev, onNext, cancelEdit, stepEntryKey, entry, effNum, toggleEntryNum, openEditor, editing, exit]);
+  }), [onPrev, onNext, cancelEdit, stepEntryKey, entry, nashville, onNashvilleChange, openEditor, editing, exit]);
 
   useKeyboardShortcuts(shortcuts, !!setlist);
-
-  const resetFont = () => {
-    fontScale.resetFontSize();
-    if (entry) updateEntry({ _font: null });
-  };
 
   const exportPdf = usePdfExport();
   const handleExportAllPdf = () => {
     if (!setlist) return;
     void exportPdf('Setlist PDF exported', async () => (await import('../lib/pdf-export')).exportSetlistPdf(setlist, {
-      nashville: slNashville, fontSize: fontScale.fontSize,
+      nashville: settings.nashville, fontSize: settings.fontSize,
     }));
-  };
-
-  const doFit = () => {
-    const result = fitChordSheet(effFont, effTwoCol);
-    updateEntry({
-      _font: result.fontSize === fontScale.fontSize ? null : result.fontSize,
-      _twoCol: result.twoCol === !!twoColState.twoCol ? null : result.twoCol
-    });
   };
 
   if (loadError) return <Alert title="Setlist unavailable" color="red">{loadError}<Button mt="sm" display="block" onClick={() => navigate('setlists')}>Back to setlists</Button></Alert>;
@@ -184,50 +131,31 @@ export function SetlistPlayView({ blockHash, setlistId, isLocal: _isLocal, initi
   if (!setlist || (index === -1 && !entry)) return <Loading />;
   if (!entry) return <EmptyState text={t('setlist.noSongsYet')} />;
 
-  const resetEntryLayout = () => { if (entry) updateEntry({ _font: null, _twoCol: null }); };
-  const canReset = entry._font != null || entry._twoCol != null;
   const toolbar: ToolbarProps = {
+    ...controls,
     currentKey: keyDisplay,
-    nashville: !!effNum,
     nashvilleDisabled: !hasKey,
-    onNashvilleChange: toggleEntryNum,
-    twoCol: !!effTwoCol,
-    onTwoColToggle: toggleEntryTwoCol,
-    fontSize: effFont || 0,
-    onFontChange: changeEntryFont,
-    onReset: resetEntryLayout,
     onPickKey: pickKey,
-    onAutoFit: doFit,
     onSaveOnline: !readOnly && isOwner ? saveOnline : undefined,
     onSaveLocal: readOnly ? undefined : saveLocal,
     onExportPdf: handleExportAllPdf,
     settingsPanel: (
       <SettingsPanel
-        nashville={slNashville}
-        onNashvilleChange={setSlNashville}
-        hideYt={slHideYt}
-        onHideYtChange={setSlHideYt}
-        twoCol={twoColState.twoCol}
-        onTwoColChange={twoColState.setTwoColTo}
-        fontSize={fontScale.fontSize}
-        onFontChange={fontScale.changeFontSize}
-        onFontReset={resetFont}
+        {...settings}
         keepScreenOn={wakeLock.supported ? keepScreenOn : undefined}
         onKeepScreenOnChange={wakeLock.supported ? setKeepScreenOn : undefined}
       />
     ),
     isModified,
     renderKey: index,
-    overrides: { num: entry._num != null, twoCol: entry._twoCol != null, font: entry._font != null },
-    canReset,
   };
   const editSong = user && !readOnly && !entry.is_private_placeholder
     ? () => leave(() => navigate('song-edit', songEditFromSetlist(entry.song_id, 'setlist-play', setlistId, index, setlist.isLocal ? undefined : entry.entry_id)))
     : undefined;
   const nav: PlaybackNav = { onPrev, onNext, hasPrev: index > 0, hasNext: index < total - 1 };
   const more = (
-    <PlaybackMoreMenu nashville={!!effNum} nashvilleDisabled={toolbar.nashvilleDisabled} onNashvilleChange={toggleEntryNum}
-      onExportPdf={handleExportAllPdf} onReset={resetEntryLayout} canReset={canReset}
+    <PlaybackMoreMenu nashville={nashville} nashvilleDisabled={toolbar.nashvilleDisabled} onNashvilleChange={onNashvilleChange}
+      onExportPdf={handleExportAllPdf} onReset={controls.onReset} canReset={controls.canReset}
       bpm={entry.bpm} youtubeUrl={hideYt ? null : entry.youtube_url} onEdit={editSong} />
   );
 
@@ -251,8 +179,8 @@ export function SetlistPlayView({ blockHash, setlistId, isLocal: _isLocal, initi
           ) : (
             <ChordSheet
               html={renderedHtml}
-              twoCol={!!effTwoCol}
-              fontSize={effFont || 0}
+              twoCol={controls.twoCol}
+              fontSize={controls.fontSize}
             />
           )}
         </>

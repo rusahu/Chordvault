@@ -1,6 +1,7 @@
+import { findClusterBreak } from '@codemirror/state';
 import { chordTokens, lineRanges, type ChordToken } from './chordTokens';
 
-export interface LyricSegment {
+interface LyricSegment {
   chord: ChordToken | null;
   text: string;
   /** Document offset of the segment's first lyric character. */
@@ -8,7 +9,7 @@ export interface LyricSegment {
 }
 
 export type LayoutLine =
-  | { kind: 'lyrics'; from: number; to: number; segments: LyricSegment[] }
+  | { kind: 'lyrics'; from: number; to: number; segments: LyricSegment[]; words: WordPiece[][] }
   | { kind: 'other'; from: number; text: string };
 
 const isOther = (text: string) => !text.trim() || /^\s*[{#]/.test(text);
@@ -26,32 +27,43 @@ function segments(text: string, from: number): LyricSegment[] {
 
 /** The song as chords over lyrics, keeping every document offset so a tap maps back to the source. */
 export function chordLayout(text: string): LayoutLine[] {
-  return lineRanges(text).map(({ text: line, from }) => (isOther(line)
-    ? { kind: 'other', from, text: line }
-    : { kind: 'lyrics', from, to: from + line.length, segments: segments(line, from) }));
+  return lineRanges(text).map(({ text: line, from }) => {
+    if (isOther(line)) return { kind: 'other', from, text: line };
+    const parts = segments(line, from);
+    return { kind: 'lyrics', from, to: from + line.length, segments: parts, words: lineWords(parts) };
+  });
 }
 
-// Where a line may wrap: around spaces, and around each Chinese, Japanese or Korean character.
-const BREAK = /(\s+|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}])/u;
+interface WordPiece {
+  chord: ChordToken | null;
+  from: number;
+  letters: { text: string; from: number }[];
+}
 
-/**
- * Regroups a line's segments into words, each a list of pieces that must stay on one row.
- * A mid-word chord (`som[E]ething`) ends up inside one word, so the word never wraps apart.
- */
-export function lineWords(segments: LyricSegment[]): LyricSegment[][] {
-  const words: LyricSegment[][] = [];
-  let word: LyricSegment[] = [];
+const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+
+/** Keep mid-word chords together, but allow breaks around spaces and each CJK character. */
+function lineWords(segments: LyricSegment[]): WordPiece[][] {
+  const words: WordPiece[][] = [];
+  let word: WordPiece[] = [];
   const flush = () => { if (word.length) words.push(word); word = []; };
-  for (const segment of segments) {
-    let chord = segment.chord;
-    let from = segment.from;
-    if (!segment.text) word.push({ chord, text: '', from });
-    for (const part of segment.text.split(BREAK)) {
-      if (!part) continue;
-      const piece = { chord, text: part, from };
-      if (BREAK.test(part)) { flush(); words.push([piece]); } else word.push(piece);
-      chord = null;
-      from += part.length;
+  for (const { chord, text, from } of segments) {
+    if (!text) word.push({ chord, from, letters: [] });
+    let piece: WordPiece | undefined;
+    let previousKind = '';
+    for (let i = 0; i < text.length;) {
+      // Find the editor's character boundary before deciding where the word can wrap.
+      const end = findClusterBreak(text, i);
+      const letter = text.slice(i, end);
+      const kind = CJK.test(letter) ? 'cjk' : /\s/.test(letter) ? 'space' : 'word';
+      if (!piece || kind === 'cjk' || kind !== previousKind) {
+        piece = { chord: i === 0 ? chord : null, from: from + i, letters: [] };
+        if (kind === 'word') word.push(piece);
+        else { flush(); words.push([piece]); }
+      }
+      piece.letters.push({ text: letter, from: from + i });
+      previousKind = kind;
+      i = end;
     }
   }
   flush();

@@ -4,6 +4,7 @@ import { modals } from '@mantine/modals';
 import { SongView } from '../SongView';
 import { TestWrapper } from '../../test/wrappers';
 import { ApiError } from '../../lib/api';
+import { exportSongPdf } from '../../lib/pdf-export';
 import type { Song } from '../../types';
 
 const { reads, offline, apiCall, auth } = vi.hoisted(() => ({
@@ -13,6 +14,8 @@ const { reads, offline, apiCall, auth } = vi.hoisted(() => ({
   offline: { readOnly: false, state: { revision: '"r1"' } as { revision: string; removedSongs?: number[] } | undefined },
 }));
 vi.mock('../../hooks/useLibraryRead', () => ({ useLibraryRead: () => reads }));
+vi.mock('../../lib/pdf-export', () => ({ exportSongPdf: vi.fn().mockResolvedValue([]) }));
+vi.mock('../../lib/autoFit', () => ({ autoFit: () => ({ fontSize: -3, twoCol: false, needsScroll: true }) }));
 vi.mock('../../context/OfflineContext', () => ({ useOffline: () => offline }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => apiCall }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
@@ -26,6 +29,16 @@ const newDownload = (view: ReturnType<typeof show>, revision: string) => {
 };
 
 beforeEach(() => { vi.clearAllMocks(); auth.user = null; auth.isAdmin = false; reads.getSong.mockReset(); offline.state = { revision: '"r1"' }; });
+
+it('exports with the saved size after a temporary partial Fit', async () => {
+  localStorage.setItem('cv_fontsize', '2');
+  reads.getSong.mockResolvedValue(song('Long chart'));
+  const { container } = show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Fit' }));
+  expect(container.querySelector('.chord-sheet-wrap')).toHaveStyle({ '--font-scale': '0.64' });
+  fireEvent.click(screen.getByRole('button', { name: 'Export PDF' }));
+  await waitFor(() => expect(exportSongPdf).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ fontSize: 2 })));
+});
 
 it('updates the open song when the download changes without blanking it', async () => {
   let finish!: (value: Song) => void;

@@ -51,6 +51,17 @@ async function checkChartFit(browser, baseUrl, route, rows, width = 800) {
     assert.ok(await sheet.locator('.lyrics').first().evaluate(el =>
       el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1), 'Prefer an intact lyric when one column fits');
   }
+  if (rows === 46) {
+    for (const [width, height] of [[1190, 800], [639, 980], [640, 980], [800, 1190]]) {
+      await page.setViewportSize({ width, height });
+      await fit.tap();
+      const columns = await sheet.evaluate(el => getComputedStyle(el).columnCount);
+      assert.equal(columns, width < 640 ? 'auto' : '2', route + ' column count at ' + width);
+      const wrap = page.locator('.chord-sheet-wrap');
+      assert.ok(await wrap.evaluate(el => el.scrollWidth <= el.clientWidth), route + ' overflow at ' + width);
+    }
+    assert.equal(await height(), after, route + ' should recover its portrait layout after rotation');
+  }
   if (longSong) {
     assert.equal(await page.evaluate(() => localStorage.getItem('cv_fontsize')), '1', 'Partial Fit changed the saved font');
     await page.getByRole('button', { name: 'Increase font size' }).tap();

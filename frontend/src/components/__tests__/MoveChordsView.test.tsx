@@ -102,3 +102,17 @@ it('forgets a tapped spot once the text changes elsewhere', () => {
   expect(screen.queryByRole('button', { name: 'Use chord G' })).not.toBeInTheDocument();
   expect(text()).toBe('x\n[G]grace');
 });
+
+it.each(['e\u0301', '👍🏽', '👩‍🎤', 'か\u3099', '漢\uFE00'])('uses one tap target for %s, matching a chord nudge', (cluster) => {
+  const original = '[G]' + cluster + 'a';
+  const { container } = renderDoc(original);
+  expect(letter(container, 3).textContent).toBe(cluster);
+  for (let i = 1; i < cluster.length; i++) expect(letter(container, 3 + i)).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Chord G' }));
+  fireEvent.click(letter(container, 3 + cluster.length));
+  expect(text()).toBe(cluster + '[G]a');
+  fireEvent.click(screen.getByRole('button', { name: 'Move chord left' }));
+  expect(text()).toBe(original);
+  act(() => { undo(view); });
+  expect(text()).toBe(cluster + '[G]a');
+});

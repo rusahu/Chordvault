@@ -1,5 +1,6 @@
 import React from 'react';
-import { autoFit, fontScaleValue } from '../lib/chords';
+import { autoFit } from '../lib/autoFit';
+import { fontScaleValue } from '../lib/displayPreferences';
 import { showStatusNotification } from '../lib/notifications';
 
 interface ChordSheetProps {

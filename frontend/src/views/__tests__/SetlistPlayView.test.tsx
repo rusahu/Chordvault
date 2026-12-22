@@ -10,13 +10,9 @@ import { SONG_ERRORS } from '../../../../shared/song-errors.mjs';
 
 vi.mock('../../components/CodeMirrorEditor', () => import('../../test/codeMirrorMock'));
 vi.mock('../../hooks/usePlaybackLayout', () => ({ usePlaybackLayout: () => 'tablet' }));
-vi.mock('../../lib/chords', async () => {
-  const actual = await vi.importActual('../../lib/chords');
-  return {
-    ...actual,
-    autoFit: vi.fn().mockReturnValue({ fontSize: -1, twoCol: true }),
-  };
-});
+vi.mock('../../lib/autoFit', () => ({
+  autoFit: vi.fn().mockReturnValue({ fontSize: -1, twoCol: true }),
+}));
 
 vi.mock('../../hooks/useSetlistPlayer', () => ({
   useSetlistPlayer: vi.fn(),
