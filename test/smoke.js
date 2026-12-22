@@ -3,6 +3,53 @@ const assert = require('node:assert/strict');
 const { launchBrowser } = require('../scripts/lib/browser.mjs');
 const { setTimeout: sleep } = require('node:timers/promises');
 
+// Composite the translucent badge over its actual ancestors before computing WCAG contrast.
+async function textContrast(locator, pseudo = null) {
+  return locator.evaluate((element, pseudo) => {
+    const ctx = document.createElement('canvas').getContext('2d');
+    function paint(color) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+    }
+    function luminance() {
+      const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, channel => {
+        const v = channel / 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      return r * 0.2126 + g * 0.7152 + b * 0.0722;
+    }
+    const layers = [];
+    for (let el = element; el; el = el.parentElement) layers.push(getComputedStyle(el).backgroundColor);
+    layers.reverse().forEach(paint);
+    const background = luminance();
+    const style = getComputedStyle(element, pseudo);
+    ctx.globalAlpha = Number(style.opacity);
+    paint(style.color);
+    const text = luminance();
+    return (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
+  }, pseudo);
+}
+
+async function checkReadability(browser, baseUrl, theme) {
+  const page = await browser.newPage({ colorScheme: theme, serviceWorkers: 'block' });
+  page.setDefaultTimeout(7000);
+  await page.addInitScript(theme => {
+    localStorage.setItem('cv_user', JSON.stringify({ id: 1, username: 'tester', token: 'test' }));
+    localStorage.setItem('cv_theme', theme);
+  }, theme);
+  await page.route('**/api/songs/1', r => r.fulfill({ json: { id: 1, title: 'Test', content: '[C]Verse [G]one' } }));
+  await page.route('**/api/settings/*', r => r.fulfill({ json: { languages: [], models: [], model: '', defaultPrompt: '', prompt: null, hasKey: false } }));
+  await page.goto(baseUrl + '/#song/1/edit');
+  await page.getByRole('textbox', { name: 'Song chord chart' }).waitFor();
+  const hint = await textContrast(page.locator('input[type=url]'), '::placeholder');
+  const badge = await textContrast(page.locator('.mantine-Badge-root').filter({ hasText: 'ChordPro' }));
+  assert.ok(hint >= 4.5 && badge >= 4.5, theme + ' contrast for placeholder ' + hint + ' and ChordPro ' + badge);
+  await page.goto(baseUrl + '/#settings');
+  const keyLink = page.getByRole('link', { name: 'aistudio.google.com/apikey' });
+  assert.equal(await keyLink.evaluate(el => getComputedStyle(el).textDecorationLine), 'underline');
+  await page.close();
+}
+
 async function checkTabletFit(browser, baseUrl) {
   for (const route of ['song/1', 'setlist/1/play/0']) {
     for (const rows of [8, 46, 96]) await checkChartFit(browser, baseUrl, route, rows);
@@ -309,7 +356,7 @@ async function run() {
   const songsResult = await songsResponse;
   if (!songsResult.ok()) throw new Error(`Public song picker request failed: HTTP ${songsResult.status()}`);
   const publicSongs = await songsResult.json();
-  const songCards = picker.locator('.song-card[role="button"]');
+  const songCards = picker.locator('.song-card .card-primary-action');
   const songCount = publicSongs.length;
   if (songCount > 0) {
     console.log(`Found ${songCount} public songs in picker. Adding the first one...`);
@@ -365,6 +412,7 @@ async function run() {
   }
 
   await checkTabletFit(browser, baseUrl);
+  for (const theme of ['light', 'dark']) await checkReadability(browser, baseUrl, theme);
   await checkDraft(browser, baseUrl, 800);
   await checkDraft(browser, baseUrl, 1440);
   await browser.close();

@@ -110,7 +110,7 @@ export function AddToSetlistModal({
 
 
         <CardGrid>
-          <ListCard title={<Group gap={6}><IconPlus size={16} aria-hidden />{t('setlist.newSetlist')}</Group>} onClick={createAndAdd} />
+          <ListCard title={<Group component="span" gap={6}><IconPlus size={16} aria-hidden />{t('setlist.newSetlist')}</Group>} onClick={createAndAdd} />
           {userSetlists.map((sl) => (
             <ListCard
               key={sl.id}

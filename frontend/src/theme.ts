@@ -58,6 +58,7 @@ function schemeVariables(c: typeof light): Record<string, string> {
     '--mantine-color-default-border': c.lineStrong,
     '--mantine-color-text': c.text,
     '--mantine-color-dimmed': c.muted,
+    '--mantine-color-placeholder': c.muted,
     '--mantine-color-disabled': c.band,
     '--mantine-color-disabled-color': c.muted,
     '--mantine-color-disabled-border': c.line,

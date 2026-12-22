@@ -1,7 +1,7 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { SetlistCard } from '../SetlistCard';
 
-const t = (key: string) => ({ 'admin.song': 'song', 'admin.songPlural': 'songs', 'setlist.play': 'Play' }[key] ?? key);
+const t = (key: string) => ({ 'admin.song': 'song', 'admin.songPlural': 'songs', 'setlist.play': 'Play setlist' }[key] ?? key);
 vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t }) }));
 
 it('shows owner, song count and event date', () => {
@@ -10,9 +10,15 @@ it('shows owner, song count and event date', () => {
 });
 
 it('pluralizes and offers Play only for a non-empty setlist', () => {
-  const { rerender } = render(<SetlistCard setlist={{ id: 1, name: 'A', visibility: 'private', event_date: null, song_count: 2 }} onClick={vi.fn()} onPlay={vi.fn()} />);
+  const onClick = vi.fn(), onPlay = vi.fn();
+  const { rerender } = render(<SetlistCard setlist={{ id: 1, name: 'A', visibility: 'private', event_date: null, song_count: 2 }} onClick={onClick} onPlay={onPlay} />);
   expect(screen.getByText('2 songs')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
-  rerender(<SetlistCard setlist={{ id: 1, name: 'A', visibility: 'private', event_date: null, song_count: 0 }} onClick={vi.fn()} onPlay={vi.fn()} />);
-  expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Play setlist A' }));
+  expect(onPlay).toHaveBeenCalledOnce();
+  expect(onClick).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'A' }));
+  expect(onClick).toHaveBeenCalledOnce();
+  expect(onPlay).toHaveBeenCalledOnce();
+  rerender(<SetlistCard setlist={{ id: 1, name: 'A', visibility: 'private', event_date: null, song_count: 0 }} onClick={onClick} onPlay={onPlay} />);
+  expect(screen.queryByRole('button', { name: /Play setlist/ })).toBeNull();
 });
