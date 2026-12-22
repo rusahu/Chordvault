@@ -25,6 +25,7 @@
   "songs.newSong": "New Song",
   "songs.noSongs": "No songs yet",
   "songs.noMatches": "No matching songs",
+  "songs.clearSearchAndFilters": "Clear search and filters",
   "songs.addFirst": "Add your first song",
   "songs.search": "Search",
   "songs.versionCount": "{count} Versions",

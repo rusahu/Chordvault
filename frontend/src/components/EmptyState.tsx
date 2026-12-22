@@ -18,7 +18,7 @@ export function EmptyState({ icon, text, action }: EmptyStateProps) {
       styles={{ indicator: { opacity: 0.3, width: 56, height: 56 }, description: { fontSize: 17, fontWeight: 400 }, actions: { marginTop: 20 } }}
     >
       {action && (
-        <MantineEmptyState.Actions>
+        <MantineEmptyState.Actions className="action-bar">
           <Button onClick={action.onClick}>{action.label}</Button>
         </MantineEmptyState.Actions>
       )}

@@ -37,14 +37,21 @@ export function BrowseView({ navigate }: BrowseViewProps) {
   const filters = { q: query, language: langFilter, tags: tagFilter };
   const hasFilters = Boolean(langFilter || tagFilter.length);
   const [showFilters, toggleFilters] = useSessionToggle(searchKey('browse', 'show_filters'));
-  const { items: songs, page, totalPages, loaded, loadError, search, refine, clear, goToPage } = usePaginatedSearch({
+  const { items: songs, page, totalPages, appliedFilters, empty, loadError, search, refine, clear, goToPage } = usePaginatedSearch({
     reloadKey: `${offlineState?.revision ?? ''}/${offlineState?.localRevision ?? 0}`,
     pageKey: searchKey('browse', 'page'), listKey: 'songs', fetchPage: querySongs,
     filters, setQuery,
     persist: ({ q = '', language = '', tags = [] }) => { saveQuery(q); saveLangFilter(language); saveTagFilter(tags.join(',')); },
   });
 
-  const showHero = !user && !query && !hasFilters && !loadError && loaded && songs.length === 0 && page === 1;
+  const filtered = Boolean(appliedFilters?.q || appliedFilters?.language || appliedFilters?.tags?.length);
+  const showHero = empty && !filtered && !user && !query && !hasFilters && page === 1;
+  const clearSearchAndFilters = () => {
+    setQuery('');
+    setLangFilter('');
+    setTagFilter([]);
+    refine({ q: '', language: '', tags: [] });
+  };
 
   return (
     <>
@@ -86,8 +93,12 @@ export function BrowseView({ navigate }: BrowseViewProps) {
             </Flex>
           )}
           <CardGrid>
-            {!loadError && loaded && songs.length === 0 ? (
-              <EmptyState icon={<IconSearch size={56} aria-hidden />} text={t('songs.noPublicSongs')} />
+            {empty ? (
+              <EmptyState
+                icon={<IconSearch size={56} aria-hidden />}
+                text={filtered ? t('songs.noMatches') : t('songs.noPublicSongs')}
+                action={filtered ? { label: t('songs.clearSearchAndFilters'), onClick: clearSearchAndFilters } : undefined}
+              />
             ) : (
               songs.map((s) => (
                 <SongCard

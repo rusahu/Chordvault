@@ -6,7 +6,7 @@ const credentials = scriptCredentials();
 const browser = await launchBrowser();
 try {
   for (const width of [390, 768, 1440]) {
-    const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
+    const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width < 1024, reducedMotion: 'reduce' });
     page.setDefaultTimeout(15000);
     await page.goto(base);
     await page.locator('.song-card').first().waitFor();
@@ -32,8 +32,22 @@ try {
     await page.getByRole('button', { name: 'Songs', exact: true }).click();
     await page.waitForFunction(() => document.querySelector('input[type=search]')?.value === 'Grace');
     assert.equal(await search.inputValue(), 'Grace');
-    await page.getByRole('button', { name: 'Clear search' }).click();
+    await page.getByRole('button', { name: 'Clear search', exact: true }).click();
     await page.waitForFunction(() => sessionStorage.getItem('cv_browse_query') === '');
+    const filters = page.getByRole('button', { name: 'Filters', exact: true });
+    await filters.click();
+    await search.fill('quasars-no-matching-song');
+    await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh');
+    await filters.click();
+    await page.getByText('No matching songs', { exact: true }).waitFor();
+    await search.fill('unfinished draft');
+    const reset = page.getByRole('button', { name: 'Clear search and filters', exact: true });
+    if (width < 1024) assert.ok((await reset.boundingBox()).height >= 44, 'Search reset requires a 44px touch target');
+    await reset.click();
+    await page.locator('.song-card').first().waitFor();
+    assert.equal(await search.inputValue(), '');
+    assert.equal(await filters.getAttribute('aria-pressed'), 'false');
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('cv_browse_lang')), '');
     let release;
     let started;
     let finished;
@@ -58,6 +72,6 @@ try {
     assert.notEqual(await page.evaluate(() => sessionStorage.getItem('cv_browse_query')), 'Late');
     assert.equal(await search.inputValue(), '');
     await page.close();
-    console.log(`PASS ${width}: login, submitted search, detail/back, draft loss, clear, logout with delayed response`);
+    console.log(`PASS ${width}: login, submitted search, detail/back, draft loss, clear, hidden filter reset, logout with delayed response`);
   }
 } finally { await browser.close(); }
