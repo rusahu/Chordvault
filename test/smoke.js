@@ -157,6 +157,25 @@ async function checkDraft(browser, baseUrl, width) {
   await page.getByRole('button', { name: 'Previous Song' }).tap();
   await page.waitForURL(playback);
   assert.doesNotMatch(await chart.innerText(), /second/);
+  await chart.click();
+  await page.keyboard.press('e');
+  await editor.waitFor();
+  await page.keyboard.insertText('unsaved ');
+  for (const discard of [false, true]) {
+    const prompt = page.waitForEvent('dialog');
+    await page.evaluate(url => { window.location.hash = new URL(url).hash; }, second);
+    const dialog = await prompt;
+    assert.equal(dialog.type(), 'confirm');
+    if (discard) await dialog.accept();
+    else {
+      await dialog.dismiss();
+      await page.waitForURL(playback);
+      assert.match(await editor.innerText(), /unsaved/);
+    }
+  }
+  await editor.waitFor({ state: 'detached' });
+  assert.match(await chart.innerText(), /second/);
+  assert.equal(page.url(), second);
   await page.close();
 }
 

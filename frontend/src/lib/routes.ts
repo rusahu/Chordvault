@@ -18,6 +18,9 @@ export const WRITE_LOCKED_VIEWS: readonly string[] = ['song-edit', 'correction',
 /** `leave` moves off the current page for good (save, cancel, back, redirect) rather than adding a history step. */
 export type Navigate = (view: string, params?: Record<string, string>, options?: { leave?: boolean; playback?: Setlist }) => void;
 
+/** True when the player handled the destination or guarded an unsaved draft. */
+export type PlaybackRouteHandler = (route: Destination) => boolean;
+
 export const isLocalSetlistId = (id: number | string): id is string => typeof id === 'string' && id.startsWith(LOCAL_PREFIX);
 export const parseSetlistId = (id: string): number | string => (isLocalSetlistId(id) ? id : parseInt(id));
 export const newLocalSetlistId = () => `${LOCAL_PREFIX}${Date.now()}`;
@@ -108,4 +111,4 @@ export function writeHash(hash: string, leave: boolean) {
 }
 
 /** Changes the hash without a hashchange event or a history entry. */
-export const replaceHash = (hash: string) => history.replaceState(null, '', location.pathname + location.search + hash);
+export const replaceHash = (hash: string, state: unknown = null) => history.replaceState(state, '', location.pathname + location.search + hash);

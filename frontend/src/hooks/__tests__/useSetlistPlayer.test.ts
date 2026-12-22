@@ -1,3 +1,5 @@
+import { createRef } from 'react';
+import { parseHash, type PlaybackRouteHandler } from '../../lib/routes';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { useSetlistPlayer } from '../useSetlistPlayer';
 import { resolveEffectivePreferences } from '../../lib/displayPreferences';
@@ -101,16 +103,17 @@ describe('useSetlistPlayer Hook', () => {
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
-  it('uses the current index for hash navigation and removes the listener on unmount', async () => {
+  it('uses the current index for hash navigation and clears the route handler on unmount', async () => {
     const onNavigate = vi.fn();
+    const playbackRoute = createRef<PlaybackRouteHandler>();
     const entries = [0, 1, 2].map(i => ({ ...mockSetlist.entries[0], entry_id: `entry_${i}` }));
     mockApiCall.mockResolvedValue({ ...mockSetlist, entries });
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
-    const { result, unmount } = renderHook(() => useSetlistPlayer({ setlistId: 1, navigate, onNavigate }));
+    const { result, unmount } = renderHook(() => useSetlistPlayer({ setlistId: 1, navigate, onNavigate, playbackRoute }));
     await waitFor(() => expect(result.current.setlist).not.toBeNull());
     const changeHash = (hash: string) => act(() => {
       history.replaceState(null, '', hash);
-      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      playbackRoute.current?.(parseHash(hash));
     });
     try {
       changeHash('#setlist/1/play/2');
@@ -124,6 +127,7 @@ describe('useSetlistPlayer Hook', () => {
       expect(result.current.index).toBe(1);
       expect(location.hash).toBe('#setlist/1/play/1');
       unmount();
+      expect(playbackRoute.current).toBeNull();
       changeHash('#setlist/1/play/2');
       expect(onNavigate).not.toHaveBeenCalled();
     } finally {

@@ -1,4 +1,5 @@
-import { StrictMode } from 'react';
+import { parseHash, type PlaybackRouteHandler } from '../../lib/routes';
+import { createRef, StrictMode } from 'react';
 import { renderHook, act, waitFor } from '@testing-library/react';
 import { useSetlistPlayer } from '../useSetlistPlayer';
 import type { Setlist, SetlistEntry } from '../../types';
@@ -49,13 +50,31 @@ it('plays the selected occurrence followed by the displayed order after Strict M
   expect(getSetlistForViewer).not.toHaveBeenCalled();
 });
 
+it('honors a newer positional link while the initial setlist is loading', async () => {
+  const playbackRoute = createRef<PlaybackRouteHandler>();
+  const { result } = renderHook(() => useSetlistPlayer({ setlistId: 7, navigate, playbackRoute }));
+  act(() => { playbackRoute.current?.(parseHash('#setlist/7/play/1')); });
+  await waitFor(() => expect(result.current.entry).not.toBeNull());
+  expect(result.current.entry?.entry_id).toBe(32);
+});
+
+it('retains the Back destination when stepping between repeated songs', async () => {
+  history.replaceState({ from: '#setlist/7' }, '', '#setlist/7/play?entry=31');
+  const { result } = renderHook(() => useSetlistPlayer({ setlistId: 7, navigate }));
+  await waitFor(() => expect(result.current.entry?.entry_id).toBe(31));
+  act(() => result.current.next());
+  expect(history.state).toEqual({ from: '#setlist/7' });
+  expect(location.hash).toBe('#setlist/7/play/1?entry=32');
+});
+
 it('resolves a direct hash by entry ID and asks for a fresh copy for a newly added entry', async () => {
   getSetlistForViewer.mockImplementation((_id, options) => Promise.resolve(list(options?.fresh ? [a, b, c] : [a, b])));
-  const { result } = renderHook(() => useSetlistPlayer({ setlistId: 7, initialEntry: '32', navigate }));
+  const playbackRoute = createRef<PlaybackRouteHandler>();
+  const { result } = renderHook(() => useSetlistPlayer({ setlistId: 7, initialEntry: '32', navigate, playbackRoute }));
   await waitFor(() => expect(result.current.entry?.entry_id).toBe(32));
   act(() => {
     history.replaceState(null, '', '#setlist/7/play?entry=33');
-    window.dispatchEvent(new HashChangeEvent('hashchange'));
+    playbackRoute.current?.(parseHash(location.hash));
   });
   await waitFor(() => expect(result.current.entry?.entry_id).toBe(33));
   expect(result.current.index).toBe(2);

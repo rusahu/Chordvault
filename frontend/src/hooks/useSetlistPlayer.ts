@@ -1,9 +1,9 @@
 import { useOfflineActivity } from '../context/OfflineContext';
-import { useState, useCallback } from 'react';
-import { useTimeout, useWindowEvent } from '@mantine/hooks';
+import { useState, useCallback, useRef, useImperativeHandle, type Ref } from 'react';
+import { useTimeout } from '@mantine/hooks';
 import { useSetlistLoader } from './useSetlistLoader';
 import { useEntryKeySave } from './useEntryKeySave';
-import { setlistPlayHash, parsePlayHash, replaceHash, type Navigate } from '../lib/routes';
+import { setlistPlayHash, replaceHash, type Navigate, type PlaybackRouteHandler } from '../lib/routes';
 import type { Setlist, SetlistEntry } from '../types';
 
 interface UseSetlistPlayerOptions {
@@ -12,6 +12,7 @@ interface UseSetlistPlayerOptions {
   initialIndex?: number;
   initialEntry?: string;
   playback?: Setlist;
+  playbackRoute?: Ref<PlaybackRouteHandler>;
   navigate: Navigate;
   onNavigate?: () => void;
 }
@@ -19,7 +20,7 @@ interface UseSetlistPlayerOptions {
 export function useSetlistPlayer({
   setlistId,
   isLocal,
-  initialIndex, initialEntry, playback,
+  initialIndex, initialEntry, playback, playbackRoute,
   navigate,
   onNavigate,
 }: UseSetlistPlayerOptions) {
@@ -40,34 +41,30 @@ export function useSetlistPlayer({
     document.querySelector('.chord-sheet-wrap')?.scrollTo(0, 0);
   }, 40);
 
-  const goTo = useCallback((newIdx: number) => {
-    if (!setlist) return;
-
-    if (newIdx < 0 || newIdx >= setlist.entries.length) {
-      // Revert URL to current valid index
-      if (!setlist.isLocal) replaceHash(setlistPlayHash(setlistId, index, entry?.entry_id));
+  const goTo = useCallback((newIdx: number, requestedEntry?: string) => {
+    // An entry link takes priority over its position, even if the loader needs a fresh copy.
+    if (requestedEntry ? requestedEntry === selection.entry : newIdx === index) return;
+    if (!requestedEntry && setlist && !setlist.entries[newIdx]) {
+      if (!setlist.isLocal) replaceHash(setlistPlayHash(setlistId, index, entry?.entry_id), history.state);
       return;
     }
 
-    const entryId = setlist.isLocal ? undefined : String(setlist.entries[newIdx].entry_id);
+    const server = setlist && !setlist.isLocal;
+    const entryId = requestedEntry ?? (server ? String(setlist.entries[newIdx].entry_id) : undefined);
     setSelection({ index: newIdx, entry: entryId });
     onNavigate?.();
-
-    if (!setlist.isLocal) replaceHash(setlistPlayHash(setlistId, newIdx, entryId));
+    if (server && !requestedEntry) replaceHash(setlistPlayHash(setlistId, newIdx, entryId), history.state);
     clearScroll();
     startScroll();
-  }, [setlist, onNavigate, setlistId, index, entry?.entry_id, clearScroll, startScroll]);
+  }, [setlist, onNavigate, setlistId, index, selection.entry, entry?.entry_id, clearScroll, startScroll]);
 
-  useWindowEvent('hashchange', () => {
-    const play = parsePlayHash(location.hash);
-    if (!play || play.id !== String(setlistId)) return;
-    if (play.entry) {
-      if (play.entry !== selection.entry) {
-        setSelection({ index: play.index, entry: play.entry });
-        onNavigate?.();
-      }
-    } else if (play.index !== index) goTo(play.index);
-  });
+  const blockHash = useRef<() => boolean>(null);
+  useImperativeHandle(playbackRoute, () => ({ view, params }) => {
+    if (blockHash.current?.()) return true;
+    if (view !== 'setlist-play' || params.id !== String(setlistId)) return false;
+    goTo(Number(params.index ?? 0), params.entry);
+    return true;
+  }, [setlistId, goTo]);
 
   const prev = useCallback(() => goTo(index - 1), [goTo, index]);
   const next = useCallback(() => goTo(index + 1), [goTo, index]);
@@ -85,5 +82,5 @@ export function useSetlistPlayer({
     if (setlist) { navigate('setlist-edit', { id: String(setlist.id) }); }
   }, [setlist, navigate]);
 
-  return { loadError, missingEntry, setlist, entry, index, total, goTo, prev, next, exit, updateEntry, isModified, saveOnline, saveLocal };
+  return { blockHash, loadError, missingEntry, setlist, entry, index, total, goTo, prev, next, exit, updateEntry, isModified, saveOnline, saveLocal };
 }

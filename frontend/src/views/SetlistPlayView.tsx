@@ -27,10 +27,10 @@ import { entryContent } from '../lib/setlistKeys';
 import { songEditFromSetlist } from '../lib/songEditRoute';
 import { usePdfExport } from '../hooks/usePdfExport';
 import type { Setlist } from '../types';
-import type { Navigate } from '../lib/routes';
+import type { Navigate, PlaybackRouteHandler } from '../lib/routes';
 
 interface SetlistPlayViewProps {
-  blockHash?: Ref<() => boolean>;
+  playbackRoute?: Ref<PlaybackRouteHandler>;
   setlistId: number | string;
   isLocal?: boolean;
   initialIndex?: number;
@@ -39,7 +39,7 @@ interface SetlistPlayViewProps {
   navigate: Navigate;
 }
 
-export function SetlistPlayView({ blockHash, setlistId, isLocal: _isLocal, initialIndex, initialEntry, playback, navigate }: SetlistPlayViewProps) {
+export function SetlistPlayView({ playbackRoute, setlistId, isLocal: _isLocal, initialIndex, initialEntry, playback, navigate }: SetlistPlayViewProps) {
   const { t } = useI18n();
 
   const { readOnly } = useOffline();
@@ -54,10 +54,10 @@ export function SetlistPlayView({ blockHash, setlistId, isLocal: _isLocal, initi
 
   const layout = usePlaybackLayout();
 
-  const { loadError, missingEntry, setlist, entry, index, total, prev, next, exit, updateEntry, isModified, saveOnline, saveLocal } = useSetlistPlayer({
+  const { blockHash, loadError, missingEntry, setlist, entry, index, total, prev, next, exit, updateEntry, isModified, saveOnline, saveLocal } = useSetlistPlayer({
     setlistId,
     isLocal: _isLocal,
-    initialIndex, initialEntry, playback,
+    initialIndex, initialEntry, playback, playbackRoute,
     navigate,
     onNavigate: () => {
       setEditing(false);
