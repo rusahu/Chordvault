@@ -60,7 +60,10 @@ async function checkTabletFit(browser, baseUrl) {
 async function checkChartFit(browser, baseUrl, route, rows, width = 800) {
   const line = '[G]One [C]two [D]three\n';
   const first = rows === 46 ? line : '[G]' + '世界和平'.repeat(rows === 8 ? 5 : 10) + '\n';
-  const song = { id: 1, title: 'Tablet chart', content: '{key: G}\n' + first + line.repeat(rows - 1) };
+  const chart = first + line.repeat(rows - 1);
+  const song = { id: 1, title: 'Tablet chart', content: '{key: G}\n' + (rows === 96
+    ? '{start_of_verse: Verse 1}\n' + chart + '{end_of_verse}\n\n{start_of_chorus: Chorus}\n' + line + '{end_of_chorus}'
+    : chart) };
   const setlist = { id: 1, name: 'Tablet', entries: [
     { ...song, song_id: 1, entry_id: 1 },
     { ...song, song_id: 2, entry_id: 2, title: 'Next chart', content: line },
@@ -73,7 +76,7 @@ async function checkChartFit(browser, baseUrl, route, rows, width = 800) {
   await page.route('**/api/setlists/public/1', r => r.fulfill({ json: setlist }));
   await page.goto(baseUrl + '/#' + route);
   const sheet = page.locator('#chord-output');
-  await sheet.locator('.lyrics').first().waitFor();
+  await sheet.locator('.lyrics:not(:empty)').first().waitFor();
   await page.evaluate(() => document.fonts.ready);
   const height = () => sheet.evaluate(el => el.scrollHeight);
   const longSong = rows === 96 && route === 'song/1';
@@ -108,6 +111,16 @@ async function checkChartFit(browser, baseUrl, route, rows, width = 800) {
       assert.ok(await wrap.evaluate(el => el.scrollWidth <= el.clientWidth), route + ' overflow at ' + width);
     }
     assert.equal(await height(), after, route + ' should recover its portrait layout after rotation');
+  }
+  if (rows === 96) {
+    const headings = sheet.locator('h3.label');
+    assert.equal(await headings.count(), 2);
+    const ink = await sheet.locator('.lyrics:not(:empty)').first().evaluate(el => getComputedStyle(el).color);
+    assert.ok(await headings.evaluateAll((nodes, color) => nodes.every(el => getComputedStyle(el).color === color), ink));
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    assert.ok(await sheet.locator('.lyrics:not(:empty)').last().evaluate(el =>
+      el.getBoundingClientRect().bottom <= (document.querySelector('.playback-dock')?.getBoundingClientRect().top ?? innerHeight)));
+    await page.evaluate(() => window.scrollTo(0, 0));
   }
   if (longSong) {
     assert.equal(await page.evaluate(() => localStorage.getItem('cv_fontsize')), '1', 'Partial Fit changed the saved font');
