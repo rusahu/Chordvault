@@ -50,6 +50,7 @@ it('reorders by drag and restores the list when a save fails', async () => {
   fireEvent.mouseDown(screen.getAllByTitle('admin.dragToReorder')[0]);
   fireEvent.dragStart(rows[0]);
   fireEvent.dragOver(rows[2]);
+  fireEvent.drop(screen.getAllByTestId('admin-tag-row')[2]);
   fireEvent.dragEnd(screen.getAllByTestId('admin-tag-row')[2]);
   await waitFor(() => expect(puts()).toEqual([['hymn', 'kids', 'worship']]));
   await waitFor(() => expect(rowNames()).toEqual(['worship', 'hymn', 'kids']));
@@ -98,4 +99,14 @@ it('does not save when nothing changed', async () => {
   await new Promise(resolve => setTimeout(resolve, 50));
   expect(puts()).toEqual([]);
   expect(toast).not.toHaveBeenCalled();
+});
+
+it('moves a tag from the same grip without dragging', async () => {
+  render(<AdminTags />);
+  const grip = (await screen.findAllByTitle('admin.dragToReorder'))[1];
+  await userEvent.click(grip);
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'reorder.up' }));
+  await waitFor(() => expect(rowNames()).toEqual(['hymn', 'worship', 'kids']));
+  expect(puts()).toEqual([['hymn', 'worship', 'kids']]);
+  await waitFor(() => expect(grip).toHaveFocus());
 });

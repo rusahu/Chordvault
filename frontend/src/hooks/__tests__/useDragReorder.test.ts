@@ -14,7 +14,7 @@ describe('useDragReorder Hook', () => {
       result.current.dragProps(3).onDragOver(event);
     });
     expect(result.current.items).toEqual(['B', 'C', 'D', 'A']);
-    act(() => result.current.dragProps(3).onDragEnd());
+    act(() => result.current.dragProps(3).onDrop(event));
     expect(save).toHaveBeenCalledExactlyOnceWith(['B', 'C', 'D', 'A']);
   });
 
@@ -71,7 +71,7 @@ describe('useDragReorder Hook', () => {
 
     // End drag
     act(() => {
-      result.current.dragProps(1).onDragEnd();
+      result.current.dragProps(1).onDrop({ preventDefault: vi.fn() } as unknown as React.DragEvent);
     });
 
     expect(result.current.draggedIdx).toBeNull();
@@ -173,4 +173,54 @@ describe('canceled touch reordering', () => {
     act(() => result.current.handleProps(0).onTouchEnd());
     expect(save).not.toHaveBeenCalled(); expect(result.current.items).toEqual(initial);
   });
+});
+
+it('saves one step once and refuses out-of-range moves', async () => {
+  const save = vi.fn().mockResolvedValue(true);
+  const { result } = renderHook(() => useDragReorder(['A', 'B', 'C'], save));
+  await act(async () => {
+    expect(await result.current.moveBy(0, -1)).toBe(false);
+    expect(await result.current.moveBy(2, 1)).toBe(false);
+    expect(await result.current.moveBy(1, -1)).toBe(true);
+  });
+  expect(result.current.items).toEqual(['B', 'A', 'C']);
+  expect(save).toHaveBeenCalledExactlyOnceWith(result.current.items);
+});
+
+it('does not persist a tap, round trip drag or canceled desktop drag', () => {
+  const save = vi.fn();
+  const { result, rerender } = renderHook(({ items }) => useDragReorder(items, save), { initialProps: { items: ['A', 'B'] } });
+  const event = { preventDefault: vi.fn() } as unknown as React.DragEvent;
+  act(() => result.current.handleProps(0).onTouchStart({ touches: [{}] } as unknown as React.TouchEvent));
+  act(() => result.current.handleProps(0).onTouchEnd());
+  act(() => result.current.dragProps(0).onDragStart());
+  act(() => result.current.dragProps(1).onDragOver(event));
+  act(() => result.current.dragProps(0).onDragOver(event));
+  act(() => result.current.dragProps(0).onDragEnd());
+  act(() => result.current.dragProps(0).onDragStart());
+  rerender({ items: ['X', 'Y'] });
+  act(() => result.current.dragProps(0).onDragEnd());
+  expect(save).not.toHaveBeenCalled();
+});
+
+it('rolls back a desktop drag ended outside the list without a drop', () => {
+  const save = vi.fn();
+  const { result } = renderHook(() => useDragReorder(['A', 'B'], save));
+  act(() => result.current.dragProps(0).onDragStart());
+  act(() => result.current.dragProps(1).onDragOver({ preventDefault: vi.fn() } as unknown as React.DragEvent));
+  act(() => result.current.dragProps(1).onDragEnd());
+  expect(save).not.toHaveBeenCalled();
+  expect(result.current.items).toEqual(['A', 'B']);
+});
+
+it('abandons an unsaved gesture when write access is lost', () => {
+  const save = vi.fn();
+  const { result, rerender } = renderHook(locked => useDragReorder(['A', 'B'], save, locked), { initialProps: false });
+  act(() => result.current.dragProps(0).onDragStart());
+  act(() => result.current.dragProps(1).onDragOver({ preventDefault: vi.fn() } as unknown as React.DragEvent));
+  rerender(true);
+  rerender(false);
+  expect(result.current.items).toEqual(['A', 'B']);
+  expect(result.current.draggedIdx).toBeNull();
+  expect(save).not.toHaveBeenCalled();
 });

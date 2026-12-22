@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Badge, Box, Button, VisuallyHidden, ActionIcon, Flex, Group, Text } from '@mantine/core';
-import { IconGripVertical, IconLock, IconPencil, IconX } from '@tabler/icons-react';
+import { ReorderHandle, type ReorderHandleProps } from './ReorderHandle';
+import { IconLock, IconPencil, IconX } from '@tabler/icons-react';
 import { parseChordPro, playInKey } from '../lib/chords';
 import { entryContent } from '../lib/setlistKeys';
 import type { SetlistEntry } from '../types';
@@ -19,7 +20,7 @@ interface SetlistEntryCardProps {
   onClick: (idx: number) => void;
   onEdit?: (idx: number) => void;
   dragProps?: React.HTMLAttributes<HTMLDivElement>;
-  handleProps?: React.HTMLAttributes<HTMLDivElement>;
+  handleProps?: ReorderHandleProps;
   isDragging?: boolean;
 }
 
@@ -41,7 +42,8 @@ export function SetlistEntryCard({
   const song = useMemo(() => parseChordPro(content), [content]);
   const { currentKey: keyDisplay, sourceKey } = useMemo(() => playInKey(song, entry.target_key), [song, entry.target_key]);
   const actionLabel = (action: string) => `${action} ${entry.title} (${idx + 1})`;
-  const canStep = !!(entry.target_key || sourceKey);
+  const busy = handleProps?.disabled;
+  const canStep = !busy && !!(entry.target_key || sourceKey);
 
   return (
     <Flex
@@ -55,19 +57,10 @@ export function SetlistEntryCard({
       mih={72}
       {...dragProps}
     >
-      {isEditable && (
-        <Box
-          className="setlist-drag-handle"
-          mr={{ base: 0, xs: 16 }}
-          {...handleProps}
-          title={t('admin.dragToReorder')}
-        >
-          <IconGripVertical size={20} aria-hidden />
-        </Box>
-      )}
+      {isEditable && handleProps && <ReorderHandle name={entry.title} {...handleProps} />}
       <Text component="div" fz={15} fw={700} c="dimmed" ta="center" mr={{ base: 4, xs: 16 }} w={{ base: 20, xs: 24 }} style={{ fontVariantNumeric: 'tabular-nums' }}>{idx + 1}</Text>
       <Box className="song-card-info" flex={1} miw={0}>
-        <CardPrimaryAction onClick={() => onClick(idx)}>
+        <CardPrimaryAction disabled={busy} onClick={() => onClick(idx)}>
           <VisuallyHidden>{idx + 1}.</VisuallyHidden>{' '}{entry.title}{' '}
           {entry.visibility === VISIBILITY.PRIVATE && (
             <Badge component="span" ml={8} px={8} title="Private"><IconLock size={14} aria-hidden /><VisuallyHidden>Private</VisuallyHidden></Badge>
@@ -84,7 +77,7 @@ export function SetlistEntryCard({
       {(isEditable || onEdit) && (
         <Group className="setlist-entry-controls" gap={4} wrap="nowrap" justify="flex-end" w={{ base: '100%', xs: 'auto' }}>
           {onEdit && (
-            <Button variant="default" size="xs" aria-label={actionLabel(t('songView.edit'))} leftSection={<IconPencil size={14} aria-hidden />} onClick={() => onEdit(idx)}>
+            <Button variant="default" size="xs" disabled={busy} aria-label={actionLabel(t('songView.edit'))} leftSection={<IconPencil size={14} aria-hidden />} onClick={() => onEdit(idx)}>
               {t('songView.edit')}
             </Button>
           )}
@@ -102,6 +95,7 @@ export function SetlistEntryCard({
       )}
       {isEditable && (
         <ActionIcon
+          disabled={busy}
           size="input-xs"
           aria-label={actionLabel(t('setlist.removeSong', 'Remove'))}
           title={t('setlist.removeSong', 'Remove')}

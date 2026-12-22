@@ -433,3 +433,66 @@ it('edits the server copy of a cloud setlist, not an older download', async () =
   expect(api).toHaveBeenCalledWith('GET', '/api/setlists/1');
   vi.restoreAllMocks();
 });
+
+it('moves a repeated song by ID, locks pending changes and focuses the new position', async () => {
+  auth.user = { id: 1 };
+  const list = cloudSetlist();
+  list.entries.push({ ...list.entries[0], entry_id: 12, content: '[D]second' });
+  api.mockResolvedValueOnce(list);
+  const navigate = await open(1, 'Sunday');
+  let finish!: () => void;
+  api.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
+  const grip = screen.getByRole('button', { name: 'Move Grace (2)' });
+  grip.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(await screen.findByRole('menuitem', { name: 'Move down' })).toBeDisabled();
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(grip).toHaveFocus());
+  expect(api).toHaveBeenCalledTimes(1);
+  await userEvent.keyboard(' ');
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Move up' }));
+  expect(api).toHaveBeenLastCalledWith('PUT', '/api/setlists/1/reorder', { entry_ids: [12, 11] });
+  expect(screen.getByRole('button', { name: 'Move Grace (1)' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Remove Grace (1)' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Play setlist' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '1. Grace' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Edit Grace (1)' })).toBeDisabled();
+  expect(navigate).not.toHaveBeenCalled();
+  await act(async () => finish());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Move Grace (1)' })).toHaveFocus());
+  expect(screen.getByText('Grace moved to position 1 of 2')).toBeInTheDocument();
+  expect(api).toHaveBeenCalledTimes(2);
+});
+
+it('restores the original order after a rejected move and keeps the name draft', async () => {
+  auth.user = { id: 1 };
+  const list = cloudSetlist();
+  list.entries.push({ ...list.entries[0], entry_id: 12, title: 'Other' });
+  let recover!: () => void;
+  const recovery = new Promise(resolve => { recover = () => resolve(list); });
+  api.mockResolvedValueOnce(list).mockRejectedValueOnce(new Error('Move failed')).mockReturnValueOnce(recovery);
+  await open(1, 'Sunday');
+  fireEvent.change(screen.getByDisplayValue('Sunday'), { target: { value: 'New draft' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Move Grace (1)' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Move down' }));
+  await waitFor(() => expect(api).toHaveBeenCalledTimes(3));
+  expect(screen.getByRole('button', { name: 'Remove Other (1)' })).toBeDisabled();
+  await act(async () => recover());
+  await waitFor(() => expect(toast).toHaveBeenCalledWith('Move failed', 'error'));
+  expect(await screen.findByRole('button', { name: 'Move Grace (1)' })).toBeEnabled();
+  expect(screen.getByDisplayValue('New draft')).toBeInTheDocument();
+  expect(screen.queryByText(/moved to position/)).toBeNull();
+});
+
+it('returns focus to a locally moved occurrence and clears its announcement on removal', async () => {
+  localStorage.setItem('cv_local_setlists', JSON.stringify([{ id: 'local_1', name: 'Mine', entries: [grace, { ...grace, title: 'Other' }] }]));
+  await open('local_1', 'Mine');
+  await userEvent.click(screen.getByRole('button', { name: 'Move Other (2)' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Move up' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Move Other (1)' })).toHaveFocus());
+  expect(screen.getByText('Other moved to position 1 of 2')).toBeInTheDocument();
+  remove();
+  await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
+  await waitFor(() => expect(stored()[0].entries).toEqual([grace]));
+  expect(screen.queryByText(/moved to position/)).toBeNull();
+});

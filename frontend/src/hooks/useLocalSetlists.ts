@@ -1,3 +1,4 @@
+import { sameLocalEntries } from '../lib/setlists';
 import type { LocalRemovalSnapshot } from '../lib/LocalRemovalSnapshot';
 import { useState, useCallback } from 'react';
 import type { LocalSetlist, LocalSetlistEntry } from '../types';
@@ -72,11 +73,12 @@ export function useLocalSetlists() {
    * Returns false when nothing was written, so the caller can tell the user and
    * resync instead of leaving the view showing an order storage never took.
    */
-  const reorderEntries = useCallback((id: string, order: number[]) => mutate(id, (sl) => {
+  const reorderEntries = useCallback((source: LocalSetlist, order: number[]) => mutate(source.id, (sl) => {
+    if (!sameLocalEntries(source.entries, sl.entries)) return false;
     const isPermutation =
       order.length === sl.entries.length &&
       new Set(order).size === order.length &&
-      order.every((i) => i >= 0 && i < sl.entries.length);
+      order.every((i) => Number.isInteger(i) && i >= 0 && i < sl.entries.length);
     return isPermutation ? order : false;
   }), [mutate]);
 

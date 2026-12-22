@@ -4,7 +4,7 @@ import { useApi } from './useApi';
 import { useLocalSetlists } from './useLocalSetlists';
 import { useI18n } from '../context/I18nContext';
 import { MAX_LOCAL_SETLISTS } from '../lib/constants';
-import type { SetlistEntry } from '../types';
+import type { LocalSetlist, SetlistEntry } from '../types';
 
 interface SongRef { id: number; title: string; artist?: string | null }
 interface KeyPick { targetKey: string | null; nashville: boolean }
@@ -51,12 +51,12 @@ export function useSetlistStore(local: boolean) {
       else await apiCall('DELETE', `/api/setlists/${setlistId}`);
     },
     /** Local entries move by their positions in `previous`, so stored fields the view never loads survive. */
-    async reorder(setlistId: string, next: SetlistEntry[], previous: SetlistEntry[]) {
+    async reorder(setlistId: string, next: SetlistEntry[], previous: SetlistEntry[], source?: LocalSetlist) {
       if (!local) {
         await apiCall('PUT', `/api/setlists/${setlistId}/reorder`, { entry_ids: next.map((e) => e.entry_id) });
         return;
       }
-      if (!reorderEntries(setlistId, next.map((e) => previous.indexOf(e)))) throw new Error(t('setlist.reorderFailed'));
+      if (!source || source.id !== setlistId || !reorderEntries(source, next.map((e) => previous.indexOf(e)))) throw new Error(t('setlist.reorderFailed'));
     },
   }), [local, apiCall, t, createLocal, addEntry, removeLocalEntry, updateEntry, reorderEntries, rename, removeLocal]);
 

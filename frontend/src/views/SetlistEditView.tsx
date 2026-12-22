@@ -57,6 +57,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   const [setlist, setSetlist] = useState<(Setlist & { localSource?: LocalSetlist }) | null>(null);
   const isEditable = !readOnly && (isLocal || (setlist?.user_id != null && user != null && setlist.user_id === user.id));
   const { active, run: runRemoval, busy: removing } = useBusyAction();
+  const { busy: reordering, run: runReorder } = useBusyAction();
   const focusRow = useRef<number | null>(null);
   const addSongsButton = useRef<HTMLButtonElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -77,7 +78,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
     (!isLocal && (values.visibility !== (setlist.visibility === VISIBILITY.PUBLIC) ||
       values.event_date !== (setlist.event_date || ''))));
   const dirty = hasChanges(metadata.values);
-  useDraftReloadGuard(dirty || pendingSaves > 0);
+  useDraftReloadGuard(dirty || pendingSaves > 0 || reordering);
 
   const nameChanged = setlist?.name !== metadata.values.name;
   const currentView = useRef({ id, isEditable, entries: setlist?.entries ?? [], nameChanged });
@@ -115,16 +116,22 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   } = useDragReorder(
     setlist?.entries || [],
     async (newEntries) => {
-      if (isWriteLocked() || !setlist) return;
-      setSetlist((prev) => prev ? { ...prev, entries: newEntries } : null);
-      try {
-        await store.reorder(id, newEntries, setlist.entries);
-        if (isLocal) void load(true);
-      } catch (e) {
-        notifyError(e);
-        void load(true);
+      if (!isEditable || isWriteLocked() || !setlist) {
+        await load(true);
+        return false;
       }
-    }
+      return runReorder(async () => {
+        setSetlist(prev => prev && { ...prev, entries: newEntries });
+        try {
+          await store.reorder(id, newEntries, setlist.entries, setlist.localSource);
+        } catch (error) {
+          if (active.current) await load(true);
+          throw error;
+        }
+        if (isLocal && active.current) await load(true);
+      });
+    },
+    !isEditable || reordering || removing
   );
   const reorderedEntries = maskRemovedSongs(orderedEntries, removedSongs);
 
@@ -185,7 +192,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
 
   const removeEntry = (entryId: number | string, idx: number) => {
     const entry = reorderedEntries[idx];
-    if (!setlist || !isEditable || isWriteLocked() || removing || entry?.entry_id !== entryId) return;
+    if (!setlist || !isEditable || isWriteLocked() || reordering || removing || entry?.entry_id !== entryId) return;
     const snapshot = setlist.localSource && new LocalRemovalSnapshot(setlist.localSource, idx);
     const message = tReplace('setlist.confirmRemoval', { position: idx + 1, title: entry.title });
     confirmAction(message, () => runRemoval(async () => {
@@ -221,7 +228,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   };
 
   const handleStepEntryKey = async (entryId: number | string, idx: number, direction: 1 | -1) => {
-    if (isWriteLocked() || !setlist) return;
+    if (isWriteLocked() || reordering || !setlist) return;
     const current = entryStartKey(reorderedEntries[idx]);
     if (!current) return;
     const newKey = stepKey(current, direction);
@@ -235,7 +242,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   };
 
   const leaveWithMetadata = (leave: (sl: Setlist) => void) => {
-    if (!setlist) return;
+    if (!setlist || reordering) return;
     if (isEditable && metadata.validateField('name').hasError) {
       nameInput.current?.focus();
       return;
@@ -282,12 +289,12 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
           <BackButton onClick={() => navigate(isEditable ? 'setlists' : 'public-setlists', {}, { leave: true })}>{t('songView.back')}</BackButton>
           <Group gap="xs">
             {setlist.entries.length > 0 && (
-              <Button size="xs" onClick={() => play(0)}>{t('setlist.play')}</Button>
+              <Button size="xs" disabled={reordering} onClick={() => play(0)}>{t('setlist.play')}</Button>
             )}
             {!isLocal && setlist.visibility === VISIBILITY.PUBLIC && (
               <Button variant="default" size="xs" onClick={copyShareLink}>{t('setlist.share')}</Button>
             )}
-            {isEditable && <Button color="red" size="xs" onClick={deleteSetlist}>{t('admin.delete')}</Button>}
+            {isEditable && <Button color="red" size="xs" disabled={reordering} onClick={deleteSetlist}>{t('admin.delete')}</Button>}
           </Group>
         </Group>
         <Box mb={12}>
@@ -365,7 +372,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
 
       {isEditable && (
         <Center mt={20}>
-          <Button mih="var(--touch-target)" ref={addSongsButton} onClick={() => setPickerOpen(true)}>{t('setlist.addSongs')}</Button>
+          <Button mih="var(--touch-target)" ref={addSongsButton} disabled={reordering} onClick={() => setPickerOpen(true)}>{t('setlist.addSongs')}</Button>
         </Center>
       )}
 
