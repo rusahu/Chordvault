@@ -81,6 +81,7 @@ describe('cloud setlist', () => {
     remove();
     expect(api).not.toHaveBeenCalledWith('DELETE', expect.anything());
     const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByRole('button', { name: '' })).toBeNull();
     const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
     await waitFor(() => expect(cancel).toHaveFocus());
     if (how === 'Cancel') fireEvent.click(cancel);

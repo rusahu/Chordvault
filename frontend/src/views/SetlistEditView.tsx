@@ -204,6 +204,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
     }), {
       labels: { cancel: t('common.cancel'), confirm: t('setlist.removeSong', 'Remove') },
       title: t('setlist.removeTitle'),
+      withCloseButton: false,
       cancelProps: { 'data-autofocus': true, mih: 44 },
       confirmProps: { mih: 44 },
     });

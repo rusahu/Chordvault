@@ -11,7 +11,9 @@ export const notifyError = (error: unknown, fallback?: string) => showStatusNoti
 
 /** Asks first, then runs; a failed run shows as an error notification. */
 export const confirmAction = (
-  message: ReactNode, run: () => unknown, options?: Pick<OpenConfirmModal, 'labels' | 'cancelProps' | 'confirmProps' | 'title'>,
+  message: ReactNode,
+  run: () => unknown,
+  options?: Pick<OpenConfirmModal, 'labels' | 'cancelProps' | 'confirmProps' | 'title' | 'withCloseButton'>,
 ) => modals.openConfirmModal({
   ...options,
   children: message,
