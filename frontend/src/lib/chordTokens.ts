@@ -1,3 +1,4 @@
+import * as ChordSheetJS from 'chordsheetjs';
 import type { EditorState } from '@codemirror/state';
 import { normalizeChord } from './keys';
 
@@ -29,6 +30,20 @@ export function chordAt(state: EditorState, pos: number): ChordToken | null {
 
 /** Spaces around a slash removed and the preferred spelling applied: `A / Db` becomes `A/C#`. */
 export const cleanChordName = (inner: string) => normalizeChord(inner.replace(/\s*\/\s*/g, '/'));
+
+const SECTION_NAMES = 'Verse|Chorus|Bridge|Intro|Outro|Interlude|Pre[- ]?Chorus|Ending|Tag|Coda|Break|Solo|Instrumental|Refrain';
+// Matches a section label with or without surrounding brackets and a trailing colon,
+// e.g. "Chorus", "Verse 2", "[Bridge]", "Pre-Chorus:".
+export const SECTION_LABEL_RE = new RegExp(`^\\[?(?:${SECTION_NAMES})\\s*\\d*:?\\]?$`, 'i');
+
+const NOTATION = /^(N\.?C\.?|x\d*|%|\||\*.*|[.-]+)$/i;
+
+/** A bracket may hold a section, repeat, rest or several chords such as [G (Em)]. */
+export function readChordName(inner: string) {
+  const name = cleanChordName(inner.trim());
+  const notation = !name || NOTATION.test(name) || SECTION_LABEL_RE.test(name) || /\s/.test(name);
+  return { name, notation, chord: notation ? null : ChordSheetJS.Chord.parse(name) };
+}
 
 /** Each line of `text` with the document offset it starts at. */
 export function lineRanges(text: string): { text: string; from: number }[] {

@@ -1,7 +1,6 @@
 import * as ChordSheetJS from 'chordsheetjs';
-import { chordTokens, cleanChordName } from './chordTokens';
+import { chordTokens, cleanChordName, readChordName } from './chordTokens';
 import { getSongKey } from './chords';
-import { isChordName } from './chordProblems';
 
 const MAJOR_STEPS = [0, 2, 4, 5, 7, 9, 11];
 const MAJOR_QUALITIES = ['', 'm', 'm', '', '', 'm', 'dim'];
@@ -22,8 +21,8 @@ export function keyChords(key: string): string[] {
 export function songChords(text: string): string[] {
   const counts = new Map<string, number>();
   for (const { name } of chordTokens(text)) {
-    if (!isChordName(name)) continue;
-    const clean = cleanChordName(name);
+    const { name: clean, chord } = readChordName(name);
+    if (!chord) continue;
     counts.set(clean, (counts.get(clean) ?? 0) + 1);
   }
   return [...counts].sort((a, b) => b[1] - a[1]).map(([name]) => name);

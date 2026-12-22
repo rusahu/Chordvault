@@ -1,7 +1,7 @@
 import * as ChordSheetJS from 'chordsheetjs';
 import { escHtml } from './util';
 import { normalizeKey, normalizeChord, getTransposeDelta } from './keys';
-import { CHORD_TOKEN, cleanChordName } from './chordTokens';
+import { CHORD_TOKEN, cleanChordName, SECTION_LABEL_RE } from './chordTokens';
 import { extractDirective } from '../../../shared/chordpro.mjs';
 
 // preserveWhitespace is only an option on UltimateGuitarParser; the other two take
@@ -16,11 +16,6 @@ const PARSERS = [
 const DIRECTIVE_RE = /^\{([a-z_]+):\s*([^}]*)\}$/i;
 const DIRECTIVE_LINE_RE = /^\{[a-z_]+:.*\}$/i;
 const DIRECTIVE_ORDER = ['title', 'artist', 'key', 'tempo', 'capo', 'x_youtube', 'x_tags', 'x_language'];
-
-const SECTION_NAMES = 'Verse|Chorus|Bridge|Intro|Outro|Interlude|Pre[- ]?Chorus|Ending|Tag|Coda|Break|Solo|Instrumental|Refrain';
-// Matches a section label with or without surrounding brackets and a trailing colon,
-// e.g. "Chorus", "Verse 2", "[Bridge]", "Pre-Chorus:".
-export const SECTION_LABEL_RE = new RegExp(`^\\[?(?:${SECTION_NAMES})\\s*\\d*:?\\]?$`, 'i');
 
 export { extractDirective };
 

@@ -14,7 +14,7 @@ it('keeps flagging the rest of the song after a typo', () => {
   expect(found('{title: x}\n[G]a\n[Am b\n[Xq7]c')).toEqual([['unclosed', '[Am b', null], ['unknown', '[Xq7]', 'Xq7']]);
 });
 
-it.each(['[N.C.]', '[NC]', '[x]', '[%]', '[*Riff]', '[|]', '[Bbmaj]', '[Hm]', '[A / C#]', '[Chorus]', '[Verse 1]', '[]', '[F#m7b5]', '[G/B]'])('accepts %s', (chord) => {
+it.each(['[N.C.]', '[NC]', '[x]', '[x2]', '[X12]', '[%]', '[*Riff]', '[|]', '[Bbmaj]', '[Hm]', '[A / C#]', '[Chorus]', '[Verse 1]', '[]', '[F#m7b5]', '[G/B]'])('accepts %s', (chord) => {
   expect(found(`{title: x}\n${chord}la`)).toEqual([]);
 });
 
@@ -46,4 +46,11 @@ it('says nothing about chords-over-lyrics or Ultimate Guitar text', () => {
 
 it('says nothing about a clean song', () => {
   expect(chordProblems('{title: x}\n{start_of_chorus}\n[G]Amazing [D/F#]grace\n{end_of_chorus}')).toEqual([]);
+});
+
+it('reports missing opening brackets only for recognizable chords', () => {
+  expect(found('G]Amazing')).toEqual([['missingOpen', 'G]', 'G']]);
+  expect(found('{title: G]}\n😀 G]Amazing D/F#]grace words] Grace] God]')).toEqual([
+    ['missingOpen', 'G]', 'G'], ['missingOpen', 'D/F#]', 'D/F#'],
+  ]);
 });
