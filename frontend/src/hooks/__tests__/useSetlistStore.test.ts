@@ -72,6 +72,7 @@ it('writes edits, metadata and deletes to the right side', async () => {
   localStorage.setItem(KEY, JSON.stringify([{ id: 'local_1', name: 'L', entries: [{ song_id: 1, title: 'A', artist: '', nashville: 0 }] }]));
   const local = renderHook(() => useSetlistStore(true)).result;
   await act(() => local.current.setEntryKey('local_1', 'local_0', 0, 'E'));
+  expect(api).not.toHaveBeenCalled();
   await act(() => local.current.saveMeta('local_1', { name: 'Renamed', visibility: 'public', event_date: '2026-01-01' }));
   expect(stored()[0]).toMatchObject({ name: 'Renamed', entries: [{ target_key: 'E' }] });
   await act(() => local.current.removeEntry('local_1', 'local_0', new LocalRemovalSnapshot(local.current.getOne('local_1')!, 0)));

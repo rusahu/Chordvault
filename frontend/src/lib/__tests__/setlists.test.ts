@@ -1,6 +1,6 @@
 import { MAX_SETLIST_NAME_LENGTH } from '../constants';
 import { validateSetlistName } from '../setlistName';
-import { applyStoredOverrides, formatLocalEntry, localSetlistToListItem, localSetlistToSetlist } from '../setlists';
+import { updateSetlistEntry, applyStoredOverrides, formatLocalEntry, localSetlistToListItem, localSetlistToSetlist } from '../setlists';
 import { getSetlistOverrides, saveSetlistOverride } from '../storage';
 import type { SetlistEntry } from '../../types';
 
@@ -42,4 +42,14 @@ it('validates the trimmed setlist name at the shared limit', () => {
   expect(validateSetlistName(limit)).toBeNull();
   expect(validateSetlistName('  ' + limit + '  ')).toBeNull();
   expect(validateSetlistName(limit + 'a')).toBe('tooLong');
+});
+
+it('distinguishes an explicit key reset from an empty content override', async () => {
+  const call = vi.fn();
+  await updateSetlistEntry(call, 4, 11, { target_key: null });
+  await updateSetlistEntry(call, 4, 11, { content_override: '' });
+  expect(call.mock.calls).toEqual([
+    ['PUT', '/api/setlists/4/entries/11', { target_key: null }],
+    ['PUT', '/api/setlists/4/entries/11', { content_override: '' }],
+  ]);
 });

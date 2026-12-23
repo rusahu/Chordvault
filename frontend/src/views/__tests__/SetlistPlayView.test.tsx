@@ -232,6 +232,7 @@ describe('SetlistPlayView inline editor save as version', () => {
     fireEvent.click(screen.getByText('Save as New Version'));
     await waitFor(() => expect(updateEntry).toHaveBeenCalledTimes(1));
     expect(apiCall.mock.calls.map(call => call[0])).toEqual(['POST', 'PUT', 'PUT']);
+    expect(apiCall.mock.calls[2]).toEqual(apiCall.mock.calls[1]);
   });
 
   it('saves chords over lyrics as ChordPro with a key', async () => {

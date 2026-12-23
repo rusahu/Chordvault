@@ -189,6 +189,19 @@ describe('useSetlistPlayer Hook', () => {
     expect(result.current.isModified).toBe(true);
   });
 
+  it('resets the second appearance of a song without changing the first', async () => {
+    const entries = [7, 11].map(entry_id => ({ ...mockSetlist.entries[0], entry_id }));
+    mockApiCall.mockResolvedValue({ ...mockSetlist, entries });
+    const { result } = renderHook(() => useSetlistPlayer({ setlistId: 1, initialEntry: '11', navigate }));
+    await waitFor(() => expect(result.current.entry?.entry_id).toBe(11));
+    act(() => result.current.updateEntry({ target_key: null }));
+    await act(async () => { await result.current.saveOnline(); });
+    expect(mockApiCall.mock.calls.filter(([method]) => method === 'PUT')).toEqual([
+      ['PUT', '/api/setlists/1/entries/11', { target_key: null }],
+    ]);
+    expect(result.current.setlist?.entries.map(e => e.target_key)).toEqual(['A', null]);
+  });
+
   it('saves only the target key to server during saveOnline', async () => {
     mockApiCall.mockResolvedValue(mockSetlist);
 
@@ -231,6 +244,7 @@ describe('useSetlistPlayer Hook', () => {
     mockApiCall.mockRejectedValueOnce(new Error('Entry not found'));
     await act(async () => { await result.current.saveOnline(); });
     expect(mockToast).toHaveBeenLastCalledWith('Entry not found', 'error');
+    expect(result.current.isModified).toBe(true);
   });
 
   it('saves only the target key locally during saveLocal', async () => {
