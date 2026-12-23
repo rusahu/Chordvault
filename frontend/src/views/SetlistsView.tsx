@@ -1,26 +1,24 @@
+import { libraryReloadKey } from '../lib/libraryQuery';
 import { Button, Group, Text } from '@mantine/core';
 import { useLibraryRead } from '../hooks/useLibraryRead';
 import { useOffline } from '../context/OfflineContext';
-import { SearchField } from '../components/SearchField';
-import { SearchRow } from '../components/SearchRow';
-import { IconCalendar, IconPlus, IconMusic } from '@tabler/icons-react';
+import { SetlistSearch } from '../components/SetlistSearch';
+import { IconPlus, IconMusic } from '@tabler/icons-react';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import { showStatusNotification as toast } from '../lib/notifications';
 import { notifyError } from '../lib/errors';
 import { useSetlistStore } from '../hooks/useSetlistStore';
-import { SetlistCard } from '../components/SetlistCard';
+import { SetlistCards } from '../components/SetlistCard';
 import { EmptyState } from '../components/EmptyState';
 import { CardGrid } from '../components/CardGrid';
 import { Pagination } from '../components/Pagination';
 import { useSetlistSearchFilters } from '../hooks/useSearchSessionValue';
 import { LoadErrorAlert } from '../components/LoadErrorAlert';
-import { FilterToggle } from '../components/FilterToggle';
-import { DateRangeFilter, type DateRange } from '../components/DateRangeFilter';
 import { SetlistTabs } from '../components/SetlistTabs';
 import { usePaginatedSearch } from '../hooks/usePaginatedSearch';
 import { PageTitle } from '../components/PageTitle';
-import { setlistPlayParams, type Navigate } from '../lib/routes';
+import type { Navigate } from '../lib/routes';
 import { localSetlistToListItem } from '../lib/setlists';
 import { openSetlistNameModal } from '../components/appModals';
 
@@ -33,13 +31,13 @@ export function SetlistsView({ navigate }: SetlistsViewProps) {
   const { t } = useI18n();
   const { readOnly, state: offlineState } = useOffline();
   const { querySetlists } = useLibraryRead();
-  const activeTab = user ? 'cloud' : 'local';
-  const store = useSetlistStore(activeTab === 'local');
+  const local = !user;
+  const store = useSetlistStore(local);
 
-  const { query, setQuery, dateFrom, dateTo, setDates, showDates, toggleDates, search: searchOptions } = useSetlistSearchFilters('setlists');
+  const filters = useSetlistSearchFilters('setlists');
   const { items: setlists, page, totalPages, loaded, loadError, search, refine, clear, goToPage } = usePaginatedSearch({
-    reloadKey: `${offlineState?.revision ?? ''}/${offlineState?.localRevision ?? 0}`,
-    ...searchOptions, listKey: 'setlists', fetchPage: querySetlists, enabled: activeTab === 'cloud',
+    reloadKey: libraryReloadKey(offlineState),
+    ...filters.search, listKey: 'setlists', fetchPage: querySetlists, enabled: !local,
   });
 
   const create = async (name: string) => {
@@ -51,11 +49,10 @@ export function SetlistsView({ navigate }: SetlistsViewProps) {
     } catch (e) { notifyError(e); }
   };
 
-  const changeDates = (range: DateRange) => { setDates(range); refine(range); };
-
-  const localSetlistsToRender = query.trim()
-    ? store.setlists.filter(sl => sl.name.toLowerCase().includes(query.toLowerCase()))
-    : store.setlists;
+  const query = filters.query.trim() ? filters.query.toLowerCase() : '';
+  const visible = !local ? setlists : store.setlists
+    .filter(sl => !query || sl.name.toLowerCase().includes(query))
+    .map(localSetlistToListItem);
 
   return (
     <>
@@ -65,55 +62,22 @@ export function SetlistsView({ navigate }: SetlistsViewProps) {
         <Button disabled={readOnly} size="xs" leftSection={<IconPlus size={14} aria-hidden />} onClick={() => openSetlistNameModal(t('setlist.enterName'), create)}>{t('setlist.newSetlist')}</Button>
       </Group>
       <SetlistTabs value="mine" navigate={navigate} />
-      {!user && (
+      {local && (
         <Text fz={13} c="dimmed" mb={16}>
           These setlists are saved in your browser. Sign in to create server-synced setlists.
         </Text>
       )}
-      <SearchRow>
-        <SearchField label={t('setlist.searchPlaceholder')} value={query} onSearch={search} onClear={clear}
-          onChange={(val) => {
-            setQuery(val);
-            if (activeTab === 'local') refine({ q: val });
-          }} />
-        <Button variant="default" size="sm" onClick={search}>{t('songs.search')}</Button>
-        {activeTab === 'cloud' && (
-          <FilterToggle label="Filter by date" icon={<IconCalendar size={18} aria-hidden />} pressed={showDates} onToggle={toggleDates} />
-        )}
-      </SearchRow>
-      {activeTab === 'cloud' && showDates && <DateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={changeDates} />}
+      <SetlistSearch filters={filters} search={search} clear={clear} refine={refine} local={local} />
       <CardGrid>
         {!loadError && loaded && (
-          activeTab === 'cloud' ? (
-            setlists.length === 0 ? (
-              <EmptyState icon={<IconMusic size={56} aria-hidden />} text={t('setlist.noSetlists')} />
-            ) : (
-              setlists.map((sl) => (
-                <SetlistCard
-                  key={sl.id}
-                  setlist={sl}
-                  onClick={() => navigate('setlist-edit', { id: String(sl.id) })}
-                  onPlay={() => navigate('setlist-play', setlistPlayParams(sl.id))}
-                />
-              ))
-            )
+          visible.length === 0 ? (
+            <EmptyState icon={<IconMusic size={56} aria-hidden />} text={t('setlist.noSetlists')} />
           ) : (
-            localSetlistsToRender.length === 0 ? (
-              <EmptyState icon={<IconMusic size={56} aria-hidden />} text={t('setlist.noSetlists')} />
-            ) : (
-              localSetlistsToRender.map((sl) => (
-                <SetlistCard
-                  key={sl.id}
-                  setlist={localSetlistToListItem(sl)}
-                  onClick={() => navigate('setlist-edit', { id: sl.id })}
-                  onPlay={() => navigate('setlist-play', setlistPlayParams(sl.id))}
-                />
-              ))
-            )
+            <SetlistCards setlists={visible} navigate={navigate} scope="mine" />
           )
         )}
       </CardGrid>
-      {activeTab === 'cloud' && (
+      {!local && (
         <Pagination page={page} totalPages={totalPages} onPageChange={goToPage} />
       )}
     </>

@@ -1,3 +1,4 @@
+import { libraryReloadKey } from '../lib/libraryQuery';
 import { Button, NativeSelect, Box, Title, Text, Group, Flex } from '@mantine/core';
 import { useLibraryRead } from '../hooks/useLibraryRead';
 import { useOffline } from '../context/OfflineContext';
@@ -7,7 +8,7 @@ import { IconAdjustmentsHorizontal, IconPlus, IconSearch } from '@tabler/icons-r
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
-import { SongCard } from '../components/SongCard';
+import { SongCards } from '../components/SongCard';
 import { EmptyState } from '../components/EmptyState';
 import { CardGrid } from '../components/CardGrid';
 import { Pagination } from '../components/Pagination';
@@ -38,7 +39,7 @@ export function BrowseView({ navigate }: BrowseViewProps) {
   const hasFilters = Boolean(langFilter || tagFilter.length);
   const [showFilters, toggleFilters] = useSessionToggle(searchKey('browse', 'show_filters'));
   const { items: songs, page, totalPages, appliedFilters, empty, loadError, search, refine, clear, goToPage } = usePaginatedSearch({
-    reloadKey: `${offlineState?.revision ?? ''}/${offlineState?.localRevision ?? 0}`,
+    reloadKey: libraryReloadKey(offlineState),
     pageKey: searchKey('browse', 'page'), listKey: 'songs', fetchPage: querySongs,
     filters, setQuery,
     persist: ({ q = '', language = '', tags = [] }) => { saveQuery(q); saveLangFilter(language); saveTagFilter(tags.join(',')); },
@@ -100,15 +101,7 @@ export function BrowseView({ navigate }: BrowseViewProps) {
                 action={filtered ? { label: t('songs.clearSearchAndFilters'), onClick: clearSearchAndFilters } : undefined}
               />
             ) : (
-              songs.map((s) => (
-                <SongCard
-                  key={s.id}
-                  song={s}
-                  isOwner={user?.username === s.username}
-                  onClick={() => navigate('song-view', { id: String(s.id) })}
-                  onEdit={readOnly ? undefined : () => navigate('song-edit', { id: String(s.id) })}
-                />
-              ))
+              <SongCards songs={songs} navigate={navigate} isOwner={song => user?.username === song.username} readOnly={readOnly} />
             )}
           </CardGrid>
           <Pagination page={page} totalPages={totalPages} onPageChange={goToPage} />

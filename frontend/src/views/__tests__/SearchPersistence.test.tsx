@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import * as offline from '../../context/OfflineContext';
+import { act, fireEvent, renderHook, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BrowseView } from '../BrowseView';
 import { MySongsView } from '../MySongsView';
@@ -21,6 +22,7 @@ const cases = [
 const data = { songs: [], setlists: [{ id: 1, name: 'Sunday', song_count: 1, username: 'demo' }], page: 1, totalPages: 1 };
 
 beforeEach(() => {
+  navigate.mockClear();
   sessionStorage.clear(); localStorage.clear();
   localStorage.setItem('cv_user', JSON.stringify(user));
   api.mockReset().mockResolvedValue(data); toast.mockReset();
@@ -97,6 +99,7 @@ for (const { View, prefix, path } of cases.filter(c => c.prefix.includes('setlis
     api.mockRejectedValueOnce(new Error('Date search failed'));
     fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-09-01' } });
     expect(await screen.findByRole('alert')).toHaveTextContent('Date search failed');
+    expect(api).toHaveBeenCalledTimes(2);
     expect(sessionStorage.getItem(`${prefix}_date_from`)).toBe('2026-10-01');
   });
 }
@@ -222,4 +225,52 @@ describe('empty Browse results', () => {
     await screen.findByText('songs.noMatches');
     expect(api).toHaveBeenLastCalledWith('GET', '/api/songs/public?q=quasars&language=zh&tags=kids&page=1&limit=20');
   });
+});
+
+it('keeps unsent text visible while a local revision reloads the submitted search', async ({ onTestFinished }) => {
+  const defaults = renderHook(offline.useOffline).result.current;
+  const context = vi.spyOn(offline, 'useOffline').mockReturnValue(defaults);
+  onTestFinished(() => { context.mockRestore(); });
+  sessionStorage.setItem('cv_mysongs_query', 'grace');
+  const view = render(<AuthProvider><MySongsView navigate={navigate} /></AuthProvider>);
+  await screen.findByText('songs.noMatches');
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'draft' } });
+  context.mockReturnValue({ ...defaults, state: {
+    id: 'current', accountId: 1, enabled: true, epoch: 'a', requestSerial: 0, revision: null, localRevision: 1,
+    checkedAt: null, contractVersion: null, downloadedAt: null, songCount: 0, setlistCount: 0,
+  } });
+  view.rerender(<AuthProvider><MySongsView navigate={navigate} /></AuthProvider>);
+  await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
+  expect(api).toHaveBeenLastCalledWith('GET', '/api/songs?q=grace&page=1&limit=20');
+  expect(screen.getByRole('searchbox')).toHaveValue('draft');
+});
+
+it('filters guest setlists immediately and keeps Play local', () => {
+  localStorage.removeItem('cv_user');
+  localStorage.setItem('cv_local_setlists', JSON.stringify(['Sunday', 'Practice'].map((name, i) =>
+    ({ id: 'local_' + i, name, entries: [{ song_id: 7, title: 'Song' }] }))));
+  render(<AuthProvider><SetlistsView navigate={navigate} /></AuthProvider>);
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'prac' } });
+  expect(screen.queryByText('Sunday')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'setlist.play Practice' }));
+  expect(navigate).toHaveBeenCalledWith('setlist-play', { id: 'local_1', local: '1' });
+  expect(api).not.toHaveBeenCalled();
+});
+
+it('shows the public owner and opens the setlist without a Play shortcut', async () => {
+  render(<AuthProvider><PublicSetlistsView navigate={navigate} /></AuthProvider>);
+  expect(await screen.findByText(/@demo/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /setlist.play/ })).toBeNull();
+  fireEvent.click(screen.getByText('Sunday'));
+  expect(navigate).toHaveBeenCalledWith('setlist-edit', { id: '1' });
+});
+
+it('offers editing only on owned Browse cards', async () => {
+  api.mockResolvedValue({ ...data, songs: [{ id: 7, title: 'Grace', username: 'demo' }, { id: 8, title: 'Peace', username: 'other' }] });
+  render(<AuthProvider><BrowseView navigate={navigate} /></AuthProvider>);
+  fireEvent.click(await screen.findByRole('button', { name: 'songView.edit Grace' }));
+  expect(navigate).toHaveBeenCalledWith('song-edit', { id: '7' });
+  expect(screen.queryByRole('button', { name: 'songView.edit Peace' })).toBeNull();
+  fireEvent.click(screen.getByText('Peace'));
+  expect(navigate).toHaveBeenLastCalledWith('song-view', { id: '8' });
 });

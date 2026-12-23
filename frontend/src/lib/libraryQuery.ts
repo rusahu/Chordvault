@@ -1,4 +1,4 @@
-import type { LibraryQuery } from '../types/offline';
+import type { LibraryQuery, OfflineState } from '../types/offline';
 
 export function libraryQueryString(query: LibraryQuery) {
   const params = new URLSearchParams();
@@ -10,4 +10,8 @@ export function libraryQueryString(query: LibraryQuery) {
   params.set('page', String(query.page || 1));
   params.set('limit', String(query.limit || 20));
   return `?${params.toString().replace(/\+/g, '%20')}`;
+}
+
+export function libraryReloadKey(state?: Pick<OfflineState, 'revision' | 'localRevision'>): string {
+  return `${state?.revision ?? ''}/${state?.localRevision ?? 0}`;
 }

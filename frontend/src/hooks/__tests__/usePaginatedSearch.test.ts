@@ -130,6 +130,7 @@ it('reloads the last search, not the draft, when reloadKey changes', async () =>
   fetchPage.mockResolvedValueOnce(result(['b'], 2, 3));
   hook.rerender({ ...props, reloadKey: 'r2' });
   await waitFor(() => expect(hook.result.current.items).toEqual(['b']));
+  expect(fetchPage).toHaveBeenCalledTimes(2);
   expect(fetchPage).toHaveBeenLastCalledWith({ q: 'a', page: 2 });
   expect(hook.result.current.appliedFilters).toEqual({ q: 'a' });
 });

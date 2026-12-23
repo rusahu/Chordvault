@@ -1,3 +1,4 @@
+import type { Navigate } from '../lib/routes';
 import { Badge, Button, Group, VisuallyHidden } from '@mantine/core';
 import { IconLock } from '@tabler/icons-react';
 import { formatBpm } from '../lib/format';
@@ -46,4 +47,23 @@ export function SongCard({ song, isOwner, onClick, onEdit }: SongCardProps) {
       )}
     </ListCard>
   );
+}
+
+interface SongCardsProps {
+  songs: SongListItem[];
+  navigate: Navigate;
+  isOwner: (song: SongListItem) => boolean;
+  readOnly: boolean;
+}
+
+export function SongCards({ songs, navigate, isOwner, readOnly }: SongCardsProps) {
+  return songs.map(song => (
+    <SongCard
+      key={song.id}
+      song={song}
+      isOwner={isOwner(song)}
+      onClick={() => navigate('song-view', { id: String(song.id) })}
+      onEdit={readOnly ? undefined : () => navigate('song-edit', { id: String(song.id) })}
+    />
+  ));
 }
