@@ -227,7 +227,22 @@ Browser sessions use HttpOnly cookies. Reload and sign in again when a session e
 
 Set `BETTER_AUTH_URL` to the public HTTPS origin, enable `MCP_ENABLED`, restart and open **Settings → Integrations**. Open **Setup guides** and expand **Codex**, **Claude Code**, **Claude.ai** or **Other MCP clients** for setup instructions using this server’s endpoint. Local HTTP is allowed on localhost and 127.0.0.1 for development. Forward the original host through your reverse proxy, including the discovery paths under `/.well-known/`. Restrict direct access to the backend port. Demo mode disables MCP.
 
-**Personal tokens.** Use a separate token per client. Read access is selected by default. Add Write for private edits and Publish for public changes, independently for songs and setlists. Creating setlists with songs also needs song read access. Tokens expire after 90 days by default, with a range of 1 to 365 days. Copy the secret once into a secret manager. Have it populate `CHORDVAULT_TOKEN` in your client environment. Never put the secret in a URL, prompt, repository or shell history.
+### OAuth
+
+Add the MCP endpoint to your assistant and start the connection there. Clients that support dynamic client registration (DCR) register automatically. No owner action is needed. Sign in to ChordVault, check the app name and callback destination, and approve only the permissions you need. Names are supplied by the app. Decline unexpected requests. Choose continued access only if the app should be able to refresh its authorization for up to 30 days.
+
+- **Codex**. Add the server URL to the TOML example below, omit `bearer_token_env_var` and run `codex mcp login chordvault`.
+- **Claude Code**. Add the HTTP server to a trusted project's configuration as shown below, omit `headers` and authenticate through `/mcp`.
+- **Claude.ai**. In [Connectors](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), add a custom connector with the public HTTPS endpoint. Choose OAuth and Automatic registration (DCR).
+- **Other clients**. Use Streamable HTTP, OAuth discovery, dynamic registration, authorization code with S256 PKCE and the MCP endpoint as the resource.
+
+An assistant may ask to store its credentials in your operating system’s keychain. Only approve prompts for connections you started. Manage authorized apps under **Settings → Integrations → OAuth**. Disconnecting one app revokes its access and refresh tokens for your account. Existing registered clients can continue to use their original IDs and callbacks.
+
+With MCP enabled the authorization server advertises a rate-limited public registration endpoint. Registration alone grants no library access. The server accepts HTTPS or native loopback HTTP callbacks, limits the client to this instance’s MCP resource, and requires explicit consent. Use a separate client registration for each app.
+
+### Personal access tokens
+
+Use a separate token per client. Read access is selected by default. Add Write for private edits and Publish for public changes, independently for songs and setlists. Creating setlists with songs also needs song read access. Tokens expire after 90 days by default, with a range of 1 to 365 days. Copy the secret once into a secret manager. Have it populate `CHORDVAULT_TOKEN` in your client environment. Never put the secret in a URL, prompt, repository or shell history.
 
 For [Codex](https://developers.openai.com/codex/mcp/), use this configuration in your local `config.toml`.
 
@@ -250,8 +265,6 @@ For [Claude Code](https://code.claude.com/docs/en/mcp), use environment expansio
   }
 }
 ```
-
-**Hosted Claude.** The owner opens **Integrations → OAuth** and selects **Set up Claude OAuth** once. In [Claude's custom connector settings](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), enter the HTTPS MCP endpoint and choose your own OAuth client. Paste the displayed client ID and leave the client secret empty. The callback is `https://claude.ai/api/mcp/auth_callback`. The authorization server is your origin plus `/api/auth`. It uses authorization codes with S256 PKCE and disables dynamic registration. Sign in to ChordVault and review the requested permissions. Allow continued access only if you want the connector to refresh its authorization for up to 30 days.
 
 **Other MCP clients.** Use Streamable HTTP with the displayed endpoint. Enter a personal token in the client’s bearer token field or configure an `Authorization: Bearer <YOUR_TOKEN>` header using its secure credential settings.
 

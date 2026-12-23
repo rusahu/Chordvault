@@ -3,30 +3,16 @@ import { Button, Group, Stack, Text, TextInput, NumberInput, Modal, Divider, Tit
 import { useSettingLoad } from '../hooks/useSettingLoad';
 import { useBusyAction } from '../hooks/useBusyAction';
 import { useApi } from '../hooks/useApi';
-import { useAuth } from '../context/AuthContext';
 import { useOffline } from '../context/OfflineContext';
 import { confirmAction } from '../lib/errors';
-import { getMcpSettings, createMcpToken, revokeMcpToken, disconnectApp, registerClient } from '../lib/settingsApi';
+import { getMcpSettings, createMcpToken, revokeMcpToken, disconnectApp } from '../lib/settingsApi';
 import { SettingsSection } from './SettingsSection';
 import { McpPermissions } from './McpPermissions';
 import { validateScopes, type Scope } from '../../../shared/mcpScopes.mjs';
 import { CopyValue } from './CopyValue';
 import { McpClientSetup } from './McpClientSetup';
 
-function ClaudeOAuth({ clientId, register, disabled }: { clientId?: string; register?: () => void; disabled: boolean }) {
-  if (clientId) return <>
-    <Text size="sm">Add a custom connector in Claude.ai using the MCP endpoint and this client ID. You’ll approve access in ChordVault.</Text>
-    <CopyValue label="Claude OAuth client ID" value={clientId} />
-  </>;
-  if (!register) return <Text size="sm">Ask the ChordVault owner to set up Claude OAuth. Your client ID will appear here.</Text>;
-  return <>
-    <Text size="sm">Set up Claude.ai once for this server. Each person signs in and chooses what Claude can access.</Text>
-    <Button variant="default" disabled={disabled} onClick={register}>Set up Claude OAuth</Button>
-  </>;
-}
-
 export function McpTokenSettings() {
-  const { user } = useAuth();
   const { readOnly } = useOffline();
   const call = useApi();
   const settings = useSettingLoad(getMcpSettings);
@@ -66,19 +52,23 @@ export function McpTokenSettings() {
       {(data.enabled || data.connections.length > 0) && <>
         <Divider />
         <Title order={4} size="sm">OAuth</Title>
-        {data.enabled && <ClaudeOAuth clientId={data.client_id} disabled={disabled}
-          register={user?.role === 'owner' ? () => perform(() => registerClient(call)) : undefined} />}
+        {data.enabled && <Text size="sm">Add the MCP endpoint in your assistant and choose OAuth. Sign in to ChordVault and approve the permissions you want to share.</Text>}
+        <Text size="sm" fw={500}>Connected apps</Text>
+        {!data.connections.length && <Text size="sm" c="dimmed">No apps connected yet.</Text>}
       </>}
       {data.connections.map(app => <Group key={app.id} justify="space-between">
-        <div><Text fw={600}>{app.name}</Text><Text size="xs">{app.scopes.join(', ')}</Text>
+        <div style={{ overflowWrap: 'anywhere' }}>
+          <Text fw={600}>{app.name}</Text>
+          <Text size="xs" c="dimmed">{app.origins.join(', ')}</Text>
+          <Text size="xs">{app.scopes.join(', ')}</Text>
           <Text size="xs" c="dimmed">Connected {new Date(app.created_at).toLocaleDateString()} · Last used {app.last_used_at ? new Date(app.last_used_at).toLocaleString() : 'never'}</Text></div>
-        <Button variant="default" disabled={disabled} onClick={() => confirmAction('Disconnect ' + app.name + '?', () => perform(() => disconnectApp(call, app.id)),
+        <Button variant="default" aria-label={'Disconnect ' + app.name} disabled={disabled} onClick={() => confirmAction('Disconnect ' + app.name + '?', () => perform(() => disconnectApp(call, app.id)),
           { labels: { confirm: 'Disconnect', cancel: 'Cancel' } })}>Disconnect</Button>
       </Group>)}
       {(data.enabled || data.tokens.length > 0) && <>
         <Divider />
         <Title order={4} size="sm">Personal access tokens</Title>
-        {data.enabled && <Text size="sm">For Codex, Claude Code and other clients that use a token. Create a separate token for each app.</Text>}
+        {data.enabled && <Text size="sm">For scripts or apps that need a secret key. Create one token per app and store it securely.</Text>}
       </>}
       {data.tokens.map(token => <Group key={token.id} justify="space-between">
         <div><Text fw={600}>{token.name}</Text><Text size="xs">{token.scopes.join(', ')}</Text>

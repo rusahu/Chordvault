@@ -1,12 +1,10 @@
-import { screen, render, fireEvent, waitFor } from '@testing-library/react';
+import { screen, render, fireEvent, waitFor, within } from '@testing-library/react';
 import { McpTokenSettings } from '../McpTokenSettings';
-const { api, user } = vi.hoisted(() => ({ api: vi.fn(), user: { role: 'user' } }));
+const { api } = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => api }));
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user }) }));
 vi.mock('../../context/OfflineContext', () => ({ useOffline: () => ({ readOnly: false }) }));
 
 beforeEach(() => {
-  user.role = 'user';
   api.mockReset().mockImplementation(async (method, path) => {
     if (method === 'POST') return { secret: 'once-only' };
     if (path.endsWith('connections')) return { connections: [] };
@@ -57,7 +55,8 @@ it('shows both access methods and preserves the token form when guides close', a
   fireEvent.click(screen.getByLabelText('Write songs'));
   expect(screen.getByRole('heading', { name: 'OAuth' })).toBeVisible();
   expect(screen.getByRole('heading', { name: 'Personal access tokens' })).toBeVisible();
-  expect(screen.getByText(/Codex, Claude Code/)).toBeVisible();
+  expect(screen.queryByText(/Codex|Claude/)).toBeNull();
+  expect(screen.getByText(/No apps connected/i)).toBeVisible();
   expect(screen.queryByRole('button', { name: /Codex|Claude Code|Other MCP clients/ })).toBeNull();
   await openGuides();
   expect(screen.getByText('Codex')).toBeVisible();
@@ -96,29 +95,29 @@ it('offers all four clients and copies instance-specific configuration without c
   }
 });
 
-it('offers OAuth registration directly to the owner without opening a guide', async () => {
-  user.role = 'owner';
-  render(<McpTokenSettings />);
-  const setup = await screen.findByRole('button', { name: 'Set up Claude OAuth' });
-  expect(screen.queryByRole('dialog')).toBeNull();
-  expect(screen.getByRole('button', { name: 'Create token' })).toBeVisible();
-  fireEvent.click(setup);
-  await waitFor(() => expect(api).toHaveBeenCalledWith('POST', '/api/settings/mcp-connections', {}));
-});
-
-it('tells members how to request OAuth setup without offering the owner action', async () => {
-  render(<McpTokenSettings />);
-  expect(await screen.findByText(/ask the ChordVault owner/i)).toBeVisible();
-  expect(screen.queryByText('Set up Claude OAuth')).toBeNull();
-});
-
-it('shows the client ID on the main page and keeps detailed steps in the guide', async () => {
+it('shows each approved app and disconnects only the selected grant', async () => {
+  const connections = ['Rehearsal', 'Songbook'].map(name => ({
+    id: name.toLowerCase(), name, origins: ['https://' + name.toLowerCase() + '.example.org'], scopes: ['songs:read'], created_at: '2026-12-23', last_used_at: null,
+  }));
   api.mockResolvedValueOnce({ enabled: true, endpoint: 'https://example.org/mcp', tokens: [] })
-    .mockResolvedValueOnce({ connections: [], client_id: 'public-id' });
+    .mockResolvedValueOnce({ connections });
   render(<McpTokenSettings />);
-  expect(await screen.findByLabelText('Claude OAuth client ID')).toHaveValue('public-id');
-  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(await screen.findByText('Rehearsal')).toBeVisible();
+  expect(screen.getByText('Songbook')).toBeVisible();
+  expect(screen.getByText('https://songbook.example.org')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Disconnect Songbook' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+  await waitFor(() => expect(api).toHaveBeenCalledWith('DELETE', '/api/settings/mcp-connections/songbook'));
+});
+
+it('offers OAuth and token setup without registering an app from Settings', async () => {
+  render(<McpTokenSettings />);
   await openGuides();
-  fireEvent.click(screen.getByText('Claude.ai'));
-  await waitFor(() => expect(screen.getByText(/leave the client secret blank/i)).toBeVisible());
+  for (const name of ['Codex', 'Claude Code', 'Claude.ai', 'Other MCP clients']) {
+    fireEvent.click(screen.getByText(name));
+    const panel = await screen.findByRole('region', { name: new RegExp(name) });
+    await waitFor(() => expect(within(panel).getByText('OAuth setup')).toBeVisible());
+  }
+  expect(screen.queryByText('Set up Claude OAuth')).toBeNull();
+  expect(api.mock.calls.every(([method]) => method === 'GET')).toBe(true);
 });
