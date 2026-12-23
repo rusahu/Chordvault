@@ -225,7 +225,7 @@ Browser sessions use HttpOnly cookies. Reload and sign in again when a session e
 
 ## Connecting an assistant
 
-Set `BETTER_AUTH_URL` to the public HTTPS origin, enable `MCP_ENABLED`, restart and open **Settings → Integrations**. Local HTTP is allowed on localhost and 127.0.0.1 for development. Forward the original host through your reverse proxy, including the discovery paths under `/.well-known/`. Restrict direct access to the backend port. Demo mode disables MCP.
+Set `BETTER_AUTH_URL` to the public HTTPS origin, enable `MCP_ENABLED`, restart and open **Settings → Integrations**. Expand **Codex**, **Claude Code**, **Claude.ai** or **Other MCP clients** for setup instructions using this server’s endpoint. Local HTTP is allowed on localhost and 127.0.0.1 for development. Forward the original host through your reverse proxy, including the discovery paths under `/.well-known/`. Restrict direct access to the backend port. Demo mode disables MCP.
 
 **Personal tokens.** Use a separate token per client. Read access is selected by default. Add Write for private edits and Publish for public changes, independently for songs and setlists. Creating setlists with songs also needs song read access. Tokens expire after 90 days by default, with a range of 1 to 365 days. Copy the secret once into a secret manager. Have it populate `CHORDVAULT_TOKEN` in your client environment. Never put the secret in a URL, prompt, repository or shell history.
 
@@ -251,7 +251,9 @@ For [Claude Code](https://code.claude.com/docs/en/mcp), use environment expansio
 }
 ```
 
-**Hosted Claude.** The owner selects **Set up Claude OAuth** once. In [Claude's custom connector settings](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), enter the HTTPS MCP endpoint and choose your own OAuth client. Paste the displayed client ID and leave the client secret empty. The callback is `https://claude.ai/api/mcp/auth_callback`. The authorization server is your origin plus `/api/auth`. It uses authorization codes with S256 PKCE and disables dynamic registration. Sign in to ChordVault and review the requested permissions. Allow continued access only if you want the connector to refresh its authorization for up to 30 days.
+**Hosted Claude.** The owner opens **Claude.ai** under **Integrations** and selects **Set up Claude OAuth** once. In [Claude's custom connector settings](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), enter the HTTPS MCP endpoint and choose your own OAuth client. Paste the displayed client ID and leave the client secret empty. The callback is `https://claude.ai/api/mcp/auth_callback`. The authorization server is your origin plus `/api/auth`. It uses authorization codes with S256 PKCE and disables dynamic registration. Sign in to ChordVault and review the requested permissions. Allow continued access only if you want the connector to refresh its authorization for up to 30 days.
+
+**Other MCP clients.** Use Streamable HTTP with the displayed endpoint. Enter a personal token in the client’s bearer token field or configure an `Authorization: Bearer <YOUR_TOKEN>` header using its secure credential settings.
 
 **Working with the library.** Ask the assistant to find a song, create a private arrangement, or build a dated setlist with each occurrence in the right key. Read the latest revision before an edit or copy. On `REVISION_CONFLICT`, reread and reconcile changes. Give each write a new UUID in `idempotency_key`. Retry an interrupted write with the identical arguments and UUID within 24 hours. External edits follow the usual offline refresh schedule. Use **Refresh now** before going offline. MCP cannot permanently delete a song or setlist, or use administrator privileges to edit another account's library.
 

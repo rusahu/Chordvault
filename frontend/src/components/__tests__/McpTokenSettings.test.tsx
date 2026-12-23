@@ -35,6 +35,51 @@ it('allows confirmed revocation while issuance is off', async () => {
   render(<McpTokenSettings />);
   fireEvent.click(await screen.findByRole('button', { name: 'Revoke' }));
   expect(screen.queryByLabelText('Token name')).toBeNull();
+  expect(screen.queryByText('Codex')).toBeNull();
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm revoke' }));
   await waitFor(() => expect(api).toHaveBeenCalledWith('DELETE', '/api/settings/mcp-tokens/key1'));
+});
+
+it('offers all four clients and copies instance-specific configuration without credentials', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  try {
+    render(<McpTokenSettings />);
+    expect(await screen.findByLabelText('MCP endpoint')).toHaveValue('https://example.org/mcp');
+    for (const client of ['Codex', 'Claude Code', 'Claude.ai', 'Other MCP clients']) {
+      expect(screen.getByRole('button', { name: new RegExp(client) })).toBeVisible();
+    }
+    fireEvent.click(screen.getByText('Codex'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy Codex configuration' }));
+    expect(writeText).toHaveBeenLastCalledWith('[mcp_servers.chordvault]\nurl = "https://example.org/mcp"\nbearer_token_env_var = "CHORDVAULT_TOKEN"');
+    fireEvent.click(screen.getByText('Claude Code'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy Claude Code configuration' }));
+    expect(JSON.parse(writeText.mock.lastCall![0])).toEqual({
+      mcpServers: { chordvault: { type: 'http', url: 'https://example.org/mcp', headers: { Authorization: 'Bearer ${CHORDVAULT_TOKEN}' } } },
+    });
+    fireEvent.click(screen.getByText('Other MCP clients'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy authorization header' }));
+    expect(writeText).toHaveBeenLastCalledWith('Authorization: Bearer <YOUR_TOKEN>');
+    expect(api.mock.calls.every(([method]) => method === 'GET')).toBe(true);
+  } finally {
+    if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
+});
+
+it('tells members how to request OAuth setup without offering the owner action', async () => {
+  render(<McpTokenSettings />);
+  fireEvent.click(await screen.findByText('Claude.ai'));
+  await waitFor(() => expect(screen.getByText(/ask the ChordVault owner/i)).toBeVisible());
+  expect(screen.queryByText('Set up Claude OAuth')).toBeNull();
+});
+
+it('shows a registered client ID and hosted OAuth instructions to members', async () => {
+  api.mockResolvedValueOnce({ enabled: true, endpoint: 'https://example.org/mcp', tokens: [] })
+    .mockResolvedValueOnce({ connections: [], client_id: 'public-id' });
+  render(<McpTokenSettings />);
+  fireEvent.click(await screen.findByText('Claude.ai'));
+  expect(await screen.findByLabelText('Claude OAuth client ID')).toHaveValue('public-id');
+  await waitFor(() => expect(screen.getByText(/leave the client secret blank/i)).toBeVisible());
 });

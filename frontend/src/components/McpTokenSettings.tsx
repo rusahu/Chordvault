@@ -5,21 +5,13 @@ import { useBusyAction } from '../hooks/useBusyAction';
 import { useApi } from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
 import { useOffline } from '../context/OfflineContext';
-import { confirmAction, notifyError } from '../lib/errors';
+import { confirmAction } from '../lib/errors';
 import { getMcpSettings, createMcpToken, revokeMcpToken, disconnectApp, registerClient } from '../lib/settingsApi';
 import { SettingsSection } from './SettingsSection';
 import { McpPermissions } from './McpPermissions';
 import { validateScopes, type Scope } from '../../../shared/mcpScopes.mjs';
-
-function CopyValue({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(value); setCopied(true); }
-    catch { notifyError(new Error('Select the value and copy it manually.')); }
-  };
-  return <Group align="end" gap="xs"><TextInput flex={1} miw={100} readOnly label={label} value={value} onFocus={event => event.currentTarget.select()} />
-    <Button variant="default" onClick={copy}>{copied ? 'Copied' : 'Copy'}</Button></Group>;
-}
+import { CopyValue } from './CopyValue';
+import { McpClientSetup } from './McpClientSetup';
 
 export function McpTokenSettings() {
   const { user } = useAuth();
@@ -57,12 +49,12 @@ export function McpTokenSettings() {
   const disabled = action.busy || readOnly;
   return <SettingsSection title="Integrations">
     <Stack gap="sm">
-      <Text size="sm" c="dimmed">Connect an AI assistant to your ChordVault library with MCP.</Text>
       {data.enabled ? <>
-        <CopyValue label="MCP endpoint" value={data.endpoint} />
-        {data.client_id ? <CopyValue label="Claude OAuth client ID" value={data.client_id} /> :
-          user?.role === 'owner' && <Button variant="default" disabled={disabled} onClick={() => perform(() => registerClient(call))}>Set up Claude OAuth</Button>}
+        <Text size="sm" c="dimmed">Choose your client for setup instructions.</Text>
+        <McpClientSetup endpoint={data.endpoint} clientId={data.client_id} disabled={disabled}
+          register={user?.role === 'owner' ? () => perform(() => registerClient(call)) : undefined} />
       </> : <Text size="sm">MCP is disabled. You can still revoke access.</Text>}
+      {!!data.connections.length && <Divider label="Connected apps" />}
       {data.connections.map(app => <Group key={app.id} justify="space-between">
         <div><Text fw={600}>{app.name}</Text><Text size="xs">{app.scopes.join(', ')}</Text>
           <Text size="xs" c="dimmed">Connected {new Date(app.created_at).toLocaleDateString()} · Last used {app.last_used_at ? new Date(app.last_used_at).toLocaleString() : 'never'}</Text></div>
@@ -77,6 +69,7 @@ export function McpTokenSettings() {
           { labels: { confirm: 'Confirm revoke', cancel: 'Cancel' } })}>Revoke</Button>
       </Group>)}
       {data.enabled && <>
+        <Text size="sm" c="dimmed">Use one token per client. Save it when shown and keep it out of chats and shared files.</Text>
         <Group align="start" grow>
           <TextInput label="Token name" value={name} maxLength={80} onChange={event => setName(event.currentTarget.value)} />
           <NumberInput label="Expires in days" value={days} min={1} max={365} allowDecimal={false} onChange={setDays} />
