@@ -10,7 +10,8 @@ type EntryPatch =
   | { content_override: string; target_key?: never };
 
 export async function updateSetlistEntry(call: ApiCaller, setlistId: string | number, entryId: string | number, patch: EntryPatch): Promise<void> {
-  await call('PUT', `/api/setlists/${setlistId}/entries/${entryId}`, patch);
+  const body = patch.target_key !== undefined ? { target_key: patch.target_key } : { content_override: patch.content_override };
+  await call('PUT', `/api/setlists/${setlistId}/entries/${entryId}`, body);
 }
 
 export function sameLocalEntries(expected: readonly Readonly<LocalSetlistEntry>[], current: readonly LocalSetlistEntry[]) {

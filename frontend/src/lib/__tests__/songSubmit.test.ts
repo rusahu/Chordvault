@@ -1,3 +1,4 @@
+import * as chordpro from '../../../../shared/chordpro.mjs';
 import { createSongVersion, prepareSongForSave, requirePreparedSong } from '../songSubmit';
 import { SONG_ERRORS } from '../../../../shared/song-errors.mjs';
 
@@ -59,4 +60,13 @@ it('does not post a version that fails the save checks', async () => {
   const call = vi.fn();
   await expect(createSongVersion(call, 3, '{title: T}\n[C]a')).rejects.toThrow(SONG_ERRORS.languageRequired);
   expect(call).not.toHaveBeenCalled();
+});
+
+it('only checks the title of oversized input', ({ onTestFinished }) => {
+  const read = vi.spyOn(chordpro, 'readSongMetadata');
+  onTestFinished(() => { read.mockRestore(); });
+  const oversized = 'x'.repeat(100001);
+  expect(prepareSongForSave(oversized)).toEqual({ error: SONG_ERRORS.titleRequired });
+  expect(prepareSongForSave('{title: T}\n' + oversized)).toEqual({ error: SONG_ERRORS.contentTooLarge });
+  expect(read).not.toHaveBeenCalled();
 });

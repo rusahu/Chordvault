@@ -51,7 +51,9 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const reportSource = useCallback((downloaded: boolean) => setUsingDownload(downloaded), []);
   const enabled = !!user && state?.accountId === user.id && state.enabled;
   const { persisted, request: requestPersistence } = usePersistentStorage(enabled);
-  const refresh = useCallback(async function refresh(force = false): Promise<void> {
+  // Automatic retries may outlive the session that started the download.
+  const refreshLatest = useCallbackRef(refreshCurrentSession);
+  const refresh = useCallback(async (force = false): Promise<void> => {
     if (!mountedRef.current || !user || navigator.onLine === false || controller.current || (!force && holds.current)) return;
     const currentSession = () => {
       const stored = getStoredUser();
@@ -96,11 +98,12 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
         const latest = mountedRef.current ? await readState().catch(() => undefined) : undefined;
         // A save landed while this sync ran: its snapshot predates the save.
         if (ran && !abort.signal.aborted && (writeSerial.current !== serial ||
-            (latest?.pending?.length && latest.localRevision !== initialRevision))) void refresh();
+            (latest?.pending?.length && latest.localRevision !== initialRevision))) void refreshLatest();
       }
     }
-  }, [user, logout, readState, mountedRef]);
-  const refreshLatest = useCallbackRef(refresh);
+  }, [user, logout, readState, mountedRef, refreshLatest]);
+  function refreshCurrentSession(): Promise<void> { return refresh(); }
+
   const holdRefresh = useCallback((hold: boolean) => {
     if (!hold) return noop;
     holds.current++;

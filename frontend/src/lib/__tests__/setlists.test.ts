@@ -53,3 +53,10 @@ it('distinguishes an explicit key reset from an empty content override', async (
     ['PUT', '/api/setlists/4/entries/11', { content_override: '' }],
   ]);
 });
+
+it('only sends the requested field even when a caller supplies a larger record', async () => {
+  const call = vi.fn();
+  const key = { target_key: 'D', nashville: true };
+  await updateSetlistEntry(call, 4, 7, key);
+  expect(call).toHaveBeenCalledWith('PUT', '/api/setlists/4/entries/7', { target_key: 'D' });
+});
