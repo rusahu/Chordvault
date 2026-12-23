@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
-import { Accordion, Button, Code, Group, Stack, Text } from '@mantine/core';
+import { useDisclosure } from '@mantine/hooks';
+import { Accordion, Anchor, Button, Code, Group, Modal, Stack, Text } from '@mantine/core';
 import { CopyValue } from './CopyValue';
 
 function ClientGuide({ name, oauth, children }: { name: string; oauth?: boolean; children: ReactNode }) {
@@ -34,35 +35,44 @@ function ClaudeSetup({ clientId, register, disabled }: ClaudeSetupProps) {
 }
 
 export function McpClientSetup({ endpoint, ...oauth }: ClaudeSetupProps & { endpoint: string }) {
+  const [opened, { open, close }] = useDisclosure();
   const codex = `[mcp_servers.chordvault]
 url = ${JSON.stringify(endpoint)}
 bearer_token_env_var = "CHORDVAULT_TOKEN"`;
   const claude = JSON.stringify({
     mcpServers: { chordvault: { type: 'http', url: endpoint, headers: { Authorization: 'Bearer ${CHORDVAULT_TOKEN}' } } },
   }, null, 2);
-  const tokenStep = <div>Create a personal token below. Use a secret manager to set <Code>CHORDVAULT_TOKEN</Code> in the environment where you start the client.</div>;
+  const tokenStep = <div>Create a personal token in Integrations. Use a secret manager to set <Code>CHORDVAULT_TOKEN</Code> in the environment where you start the client.</div>;
 
   return <>
+    <Text size="sm" c="dimmed">Connect an AI assistant using MCP.{' '}
+      <Anchor component="button" type="button" size="sm" underline="always" onClick={open} aria-haspopup="dialog">Setup guides</Anchor>
+    </Text>
     <CopyValue label="MCP endpoint" value={endpoint} />
-    <Accordion variant="contained" radius="md">
-      <ClientGuide name="Codex">
-        {tokenStep}
-        <div>Add this to <Code>~/.codex/config.toml</Code>, then restart Codex.</div>
-        <CopyValue block label="Codex configuration" value={codex} />
-      </ClientGuide>
-      <ClientGuide name="Claude Code">
-        {tokenStep}
-        <div>Merge this into <Code>.mcp.json</Code> in a trusted project. Restart Claude Code and approve ChordVault when prompted.</div>
-        <CopyValue block label="Claude Code configuration" value={claude} />
-      </ClientGuide>
-      <ClientGuide name="Claude.ai" oauth>
-        <ClaudeSetup {...oauth} />
-      </ClientGuide>
-      <ClientGuide name="Other MCP clients">
-        <div>Choose Streamable HTTP and paste the MCP endpoint above. Create a personal token below and enter it in the client’s bearer token field.</div>
-        <div>If the client uses custom headers, replace <Code>{'<YOUR_TOKEN>'}</Code> with your token in its secure settings.</div>
-        <CopyValue block label="authorization header" value="Authorization: Bearer <YOUR_TOKEN>" />
-      </ClientGuide>
-    </Accordion>
+    <Modal opened={opened} onClose={close} title="Setup guides" size="lg" closeButtonProps={{ 'aria-label': 'Close setup guides' }}>
+      <Stack gap="md">
+        <CopyValue label="MCP endpoint" value={endpoint} />
+        <Accordion variant="contained" radius="md">
+          <ClientGuide name="Codex">
+            {tokenStep}
+            <div>Add this to <Code>~/.codex/config.toml</Code>, then restart Codex.</div>
+            <CopyValue block label="Codex configuration" value={codex} />
+          </ClientGuide>
+          <ClientGuide name="Claude Code">
+            {tokenStep}
+            <div>Merge this into <Code>.mcp.json</Code> in a trusted project. Restart Claude Code and approve ChordVault when prompted.</div>
+            <CopyValue block label="Claude Code configuration" value={claude} />
+          </ClientGuide>
+          <ClientGuide name="Claude.ai" oauth>
+            <ClaudeSetup {...oauth} />
+          </ClientGuide>
+          <ClientGuide name="Other MCP clients">
+            <div>Choose Streamable HTTP and paste the MCP endpoint above. Create a personal token in Integrations and enter it in the client’s bearer token field.</div>
+            <div>If the client uses custom headers, replace <Code>{'<YOUR_TOKEN>'}</Code> with your token in its secure settings.</div>
+            <CopyValue block label="authorization header" value="Authorization: Bearer <YOUR_TOKEN>" />
+          </ClientGuide>
+        </Accordion>
+      </Stack>
+    </Modal>
   </>;
 }

@@ -35,9 +35,28 @@ it('allows confirmed revocation while issuance is off', async () => {
   render(<McpTokenSettings />);
   fireEvent.click(await screen.findByRole('button', { name: 'Revoke' }));
   expect(screen.queryByLabelText('Token name')).toBeNull();
-  expect(screen.queryByText('Codex')).toBeNull();
+  expect(screen.queryByText('Setup guides')).toBeNull();
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm revoke' }));
   await waitFor(() => expect(api).toHaveBeenCalledWith('DELETE', '/api/settings/mcp-tokens/key1'));
+});
+
+async function openGuides() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Setup guides' }));
+  await screen.findByRole('dialog', { name: 'Setup guides' });
+}
+
+it('keeps the main screen generic and preserves the token form when guides close', async () => {
+  render(<McpTokenSettings />);
+  const name = await screen.findByLabelText('Token name');
+  fireEvent.change(name, { target: { value: 'Practice' } });
+  fireEvent.click(screen.getByLabelText('Write songs'));
+  expect(screen.queryByText(/Codex|Claude|Other MCP clients/)).toBeNull();
+  await openGuides();
+  expect(screen.getByText('Codex')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Close setup guides' }));
+  await waitFor(() => expect(screen.queryByText('Codex')).toBeNull());
+  expect(name).toHaveValue('Practice');
+  expect(screen.getByLabelText('Write songs')).toBeChecked();
 });
 
 it('offers all four clients and copies instance-specific configuration without credentials', async () => {
@@ -47,6 +66,7 @@ it('offers all four clients and copies instance-specific configuration without c
   try {
     render(<McpTokenSettings />);
     expect(await screen.findByLabelText('MCP endpoint')).toHaveValue('https://example.org/mcp');
+    await openGuides();
     for (const client of ['Codex', 'Claude Code', 'Claude.ai', 'Other MCP clients']) {
       expect(screen.getByRole('button', { name: new RegExp(client) })).toBeVisible();
     }
@@ -70,7 +90,8 @@ it('offers all four clients and copies instance-specific configuration without c
 
 it('tells members how to request OAuth setup without offering the owner action', async () => {
   render(<McpTokenSettings />);
-  fireEvent.click(await screen.findByText('Claude.ai'));
+  await openGuides();
+  fireEvent.click(screen.getByText('Claude.ai'));
   await waitFor(() => expect(screen.getByText(/ask the ChordVault owner/i)).toBeVisible());
   expect(screen.queryByText('Set up Claude OAuth')).toBeNull();
 });
@@ -79,7 +100,8 @@ it('shows a registered client ID and hosted OAuth instructions to members', asyn
   api.mockResolvedValueOnce({ enabled: true, endpoint: 'https://example.org/mcp', tokens: [] })
     .mockResolvedValueOnce({ connections: [], client_id: 'public-id' });
   render(<McpTokenSettings />);
-  fireEvent.click(await screen.findByText('Claude.ai'));
+  await openGuides();
+  fireEvent.click(screen.getByText('Claude.ai'));
   expect(await screen.findByLabelText('Claude OAuth client ID')).toHaveValue('public-id');
   await waitFor(() => expect(screen.getByText(/leave the client secret blank/i)).toBeVisible());
 });

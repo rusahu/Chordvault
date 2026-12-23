@@ -49,11 +49,9 @@ export function McpTokenSettings() {
   const disabled = action.busy || readOnly;
   return <SettingsSection title="Integrations">
     <Stack gap="sm">
-      {data.enabled ? <>
-        <Text size="sm" c="dimmed">Choose your client for setup instructions.</Text>
-        <McpClientSetup endpoint={data.endpoint} clientId={data.client_id} disabled={disabled}
-          register={user?.role === 'owner' ? () => perform(() => registerClient(call)) : undefined} />
-      </> : <Text size="sm">MCP is disabled. You can still revoke access.</Text>}
+      {data.enabled ? <McpClientSetup endpoint={data.endpoint} clientId={data.client_id} disabled={disabled}
+        register={user?.role === 'owner' ? () => perform(() => registerClient(call)) : undefined} />
+        : <Text size="sm">MCP is disabled. You can still revoke access.</Text>}
       {!!data.connections.length && <Divider label="Connected apps" />}
       {data.connections.map(app => <Group key={app.id} justify="space-between">
         <div><Text fw={600}>{app.name}</Text><Text size="xs">{app.scopes.join(', ')}</Text>
