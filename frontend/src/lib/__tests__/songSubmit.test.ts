@@ -1,7 +1,14 @@
+import * as chordpro from '../../../../shared/chordpro.mjs';
 import { createSongVersion, prepareSongForSave, requirePreparedSong } from '../songSubmit';
 import { SONG_ERRORS } from '../../../../shared/song-errors.mjs';
 
 const ok = '{title: T}\n{x_language: en}\n[C]Amazing [G]grace';
+
+it('accepts a padded tempo with mixed-case metadata and rejects a nonnumeric suffix', () => {
+  const chart = '  {Title: Grace}\n{artist: }\n{tempo: 090}\n{x_tags: Kids,kids}\n{x_language: en}\n[C]Grace';
+  expect(prepareSongForSave(chart)).toHaveProperty('content');
+  expect(prepareSongForSave(chart.replace('090', '90bpm'))).toEqual({ error: SONG_ERRORS.bpmRange });
+});
 
 it('rejects in order: title, length, bpm, chords, language', () => {
   expect(prepareSongForSave('[C]a')).toEqual({ error: SONG_ERRORS.titleRequired });
@@ -53,4 +60,13 @@ it('does not post a version that fails the save checks', async () => {
   const call = vi.fn();
   await expect(createSongVersion(call, 3, '{title: T}\n[C]a')).rejects.toThrow(SONG_ERRORS.languageRequired);
   expect(call).not.toHaveBeenCalled();
+});
+
+it('only checks the title of oversized input', ({ onTestFinished }) => {
+  const read = vi.spyOn(chordpro, 'readSongMetadata');
+  onTestFinished(() => { read.mockRestore(); });
+  const oversized = 'x'.repeat(100001);
+  expect(prepareSongForSave(oversized)).toEqual({ error: SONG_ERRORS.titleRequired });
+  expect(prepareSongForSave('{title: T}\n' + oversized)).toEqual({ error: SONG_ERRORS.contentTooLarge });
+  expect(read).not.toHaveBeenCalled();
 });

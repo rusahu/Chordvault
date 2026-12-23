@@ -130,6 +130,7 @@ it('reloads the last search, not the draft, when reloadKey changes', async () =>
   fetchPage.mockResolvedValueOnce(result(['b'], 2, 3));
   hook.rerender({ ...props, reloadKey: 'r2' });
   await waitFor(() => expect(hook.result.current.items).toEqual(['b']));
+  expect(fetchPage).toHaveBeenCalledTimes(2);
   expect(fetchPage).toHaveBeenLastCalledWith({ q: 'a', page: 2 });
   expect(hook.result.current.appliedFilters).toEqual({ q: 'a' });
 });
@@ -188,4 +189,17 @@ it('retries a failed reset on download refresh without applying an unsent draft'
   expect(fetchPage).toHaveBeenLastCalledWith({ ...reset, page: 1 });
   expect(hook.result.current.appliedFilters).toEqual(reset);
   expect(props.persist).toHaveBeenLastCalledWith(reset);
+});
+
+it('persists an in-flight page with the latest callback without fetching again', async () => {
+  let finish!: (page: ReturnType<typeof result>) => void;
+  const fetchPage = vi.fn(() => new Promise<ReturnType<typeof result>>(resolve => { finish = resolve; }));
+  const props = options({ fetchPage });
+  const persist = vi.fn();
+  const hook = renderHook((opts: Options) => usePaginatedSearch(opts), { initialProps: props });
+  hook.rerender({ ...props, persist });
+  await act(async () => finish(result(['Grace'])));
+  expect(fetchPage).toHaveBeenCalledOnce();
+  expect(props.persist).not.toHaveBeenCalled();
+  expect(persist).toHaveBeenCalledWith({ q: 'grace' });
 });

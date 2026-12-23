@@ -1,3 +1,4 @@
+import { useCallbackRef } from '@mantine/hooks';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { errorMessage } from '../lib/errors';
 import { useActiveRef } from './useActiveRef';
@@ -27,11 +28,9 @@ export function usePaginatedSearch<T, K extends string>({ pageKey, listKey, filt
   const [loadError, setLoadError] = useState('');
   const active = useActiveRef();
   const latestRequest = useRef(0);
-  const latestPersist = useRef(persist);
+  const persistFilters = useCallbackRef(persist);
   // The newest search asked for, so a reload repeats it even while in flight or after it failed.
   const lastRequest = useRef<{ query: LibraryQuery; page: number } | null>(null);
-
-  useEffect(() => { latestPersist.current = persist; });
 
   const load = useCallback(async (next: LibraryQuery, targetPage = 1) => {
     const request = ++latestRequest.current;
@@ -50,13 +49,13 @@ export function usePaginatedSearch<T, K extends string>({ pageKey, listKey, filt
       setTotalPages(data.totalPages);
       setAppliedFilters(next);
       lastRequest.current = { query: next, page: data.page };
-      latestPersist.current(next);
+      persistFilters(next);
       savePage(String(data.page));
       setLoadSucceeded(true);
     } catch (e) {
       if (isCurrent()) { setLoadError(errorMessage(e)); setItems([]); }
     }
-  }, [active, fetchPage, listKey, savePage]);
+  }, [active, fetchPage, listKey, savePage, persistFilters]);
 
   const loadCurrent = useEffectEvent((run: typeof load, on: boolean) => {
     if (on) void run(filters, page);
@@ -76,7 +75,7 @@ export function usePaginatedSearch<T, K extends string>({ pageKey, listKey, filt
   // A disabled search (e.g. the local setlists tab) only remembers the filters.
   const apply = (next: LibraryQuery) => {
     if (enabled) void load(next);
-    else latestPersist.current(next);
+    else persistFilters(next);
   };
   const search = () => apply(filters);
   const refine = (patch: LibraryQuery) => apply({ ...filters, ...patch });

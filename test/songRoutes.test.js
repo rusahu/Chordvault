@@ -67,4 +67,7 @@ test('created songs read line-start directives and store only a valid tempo', as
   assert.equal(db.prepare('SELECT bpm FROM songs WHERE id = ?').get(loose).bpm, null);
   const mid = await create('[C]la {title: Mid}\n{title: Real}\n{x_language: en}\n[C]a');
   assert.equal(db.prepare('SELECT title FROM songs WHERE id = ?').get(mid).title, 'Real');
+  const id = await create('  {Title: Grace}\n{artist: }\n{tempo: 090}\n{x_tags: Kids,kids}\n{x_language: en}\n[C]Grace');
+  assert.deepEqual(db.prepare('SELECT bpm,tags,youtube_url FROM songs WHERE id = ?').get(id),
+    { bpm: 90, tags: 'kids', youtube_url: null });
 });

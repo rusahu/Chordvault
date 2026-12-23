@@ -1,3 +1,4 @@
+import { setlistPlayParams, type Navigate } from '../lib/routes';
 import { Button } from '@mantine/core';
 import type { SetlistListItem } from '../types';
 import { useI18n } from '../context/I18nContext';
@@ -32,4 +33,22 @@ export function SetlistCard({ setlist, onClick, onPlay, showUsername }: SetlistC
       )}
     />
   );
+}
+
+interface SetlistCardsProps {
+  setlists: SetlistListItem[];
+  navigate: Navigate;
+  scope: 'mine' | 'public';
+}
+
+export function SetlistCards({ setlists, navigate, scope }: SetlistCardsProps) {
+  return setlists.map(setlist => (
+    <SetlistCard
+      key={setlist.id}
+      setlist={setlist}
+      onClick={() => navigate('setlist-edit', { id: String(setlist.id) })}
+      onPlay={scope === 'mine' ? () => navigate('setlist-play', setlistPlayParams(setlist.id)) : undefined}
+      showUsername={scope === 'public'}
+    />
+  ));
 }

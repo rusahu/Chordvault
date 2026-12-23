@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { act, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { OfflineProvider, useOffline, useOfflineActivity } from './OfflineContext';
 import { offlineLibrary } from '../lib/offlineLibrary';
 import { ApiError } from '../lib/api';
@@ -171,4 +171,47 @@ it('does not start a new download with a token another tab has replaced', async 
   await act(async () => { screen.getByText('Refresh').click(); window.dispatchEvent(new Event('focus')); });
   await waitFor(() => expect(screen.getByText('online')).toBeInTheDocument());
   expect(downloadOfflineLibrary).not.toHaveBeenCalled();
+});
+
+it('refreshes the current account only when the last playback hold ends', async () => {
+  const held = (count: number) => <OfflineProvider><View playing={count > 0} /><View playing={count > 1} /></OfflineProvider>;
+  const view = render(held(2));
+  auth.user = { ...user, id: 8, token: 'second' };
+  localStorage.setItem('cv_user', JSON.stringify(auth.user));
+  view.rerender(held(2));
+  await waitFor(async () => expect((await offlineLibrary.state())?.enabled).toBe(false));
+  await act(async () => { await offlineLibrary.enable(auth.user.id); });
+  view.rerender(held(1));
+  await act(async () => { window.dispatchEvent(new Event('online')); window.dispatchEvent(new Event('focus')); });
+  expect(downloadOfflineLibrary).not.toHaveBeenCalled();
+  view.rerender(held(0));
+  await waitFor(() => expect(downloadOfflineLibrary).toHaveBeenCalledOnce());
+  expect(vi.mocked(downloadOfflineLibrary).mock.calls[0][0]).toEqual(auth.user);
+});
+
+it('uses the renewed token for a retry queued during the previous download', async () => {
+  let finish!: (value: boolean) => void;
+  vi.mocked(downloadOfflineLibrary).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const view = render(<OfflineProvider><View playing={false} /></OfflineProvider>);
+  await waitFor(() => expect(downloadOfflineLibrary).toHaveBeenCalledOnce());
+  fireEvent.click(screen.getByText('Changed'));
+  await screen.findByText('save waiting');
+
+  // Pause the final status read and the new session's own refresh independently.
+  const state = await offlineLibrary.state();
+  let releaseRetry!: () => void;
+  let releaseSession!: () => void;
+  const status = vi.spyOn(offlineLibrary, 'status')
+    .mockImplementationOnce(() => new Promise(resolve => { releaseRetry = () => resolve(state); }))
+    .mockImplementationOnce(() => new Promise(resolve => { releaseSession = () => resolve(state); }));
+  await act(async () => finish(true));
+  expect(status).toHaveBeenCalledOnce();
+  auth.user = { ...user, token: 'renewed' };
+  localStorage.setItem('cv_user', JSON.stringify(auth.user));
+  view.rerender(<OfflineProvider><View playing={false} /></OfflineProvider>);
+  expect(status).toHaveBeenCalledTimes(2);
+  await act(async () => releaseRetry());
+  await waitFor(() => expect(downloadOfflineLibrary).toHaveBeenCalledTimes(2));
+  expect(vi.mocked(downloadOfflineLibrary).mock.calls[1][0].token).toBe('renewed');
+  await act(async () => releaseSession());
 });

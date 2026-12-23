@@ -1,3 +1,4 @@
+import { updateSetlistEntry } from '../lib/setlists';
 import { useCallback, useMemo } from 'react';
 import { useApi } from './useApi';
 import { useAuth } from '../context/AuthContext';
@@ -25,7 +26,7 @@ export function useEntryKeySave({ setlist, entry, savedTargetKeys, markSaved }: 
   const saveOnline = useCallback(async () => {
     if (readOnly || !setlist || !entry || !user || setlist.user_id !== user.id) return;
     try {
-      await apiCall('PUT', `/api/setlists/${setlist.id}/entries/${entry.entry_id}`, { target_key: entry.target_key });
+      await updateSetlistEntry(apiCall, setlist.id, entry.entry_id, { target_key: entry.target_key });
       markSaved(entry.entry_id, entry.target_key);
       toast('Key saved to cloud', 'success');
     } catch (e) {

@@ -1,3 +1,4 @@
+import { updateSetlistEntry } from '../lib/setlists';
 import { Button, Group, Paper, SegmentedControl, Stack } from '@mantine/core';
 import type { EditorView } from '@codemirror/view';
 import { CodeMirrorEditor } from './CodeMirrorEditor';
@@ -44,7 +45,7 @@ export function SetlistEntryEditor({ ref, blockHash, setlistId, entry, onSaved, 
       }
       override = created.current.saved;
     }
-    await apiCall('PUT', `/api/setlists/${setlistId}/entries/${entry.entry_id}`, { content_override: override });
+    await updateSetlistEntry(apiCall, setlistId, entry.entry_id, { content_override: override });
     return override;
   }, override => {
     if (override === undefined) return;

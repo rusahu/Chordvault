@@ -2,7 +2,8 @@ import * as ChordSheetJS from 'chordsheetjs';
 import { escHtml } from './util';
 import { normalizeKey, normalizeChord, getTransposeDelta } from './keys';
 import { CHORD_TOKEN, cleanChordName, SECTION_LABEL_RE } from './chordTokens';
-import { extractDirective } from '../../../shared/chordpro.mjs';
+import type { Song } from '../types';
+import { extractDirective, SONG_FIELDS } from '../../../shared/chordpro.mjs';
 
 // preserveWhitespace is only an option on UltimateGuitarParser; the other two take
 // no constructor arguments and accept their options on parse() instead.
@@ -15,7 +16,22 @@ const PARSERS = [
 
 const DIRECTIVE_RE = /^\{([a-z_]+):\s*([^}]*)\}$/i;
 const DIRECTIVE_LINE_RE = /^\{[a-z_]+:.*\}$/i;
-const DIRECTIVE_ORDER = ['title', 'artist', 'key', 'tempo', 'capo', 'x_youtube', 'x_tags', 'x_language'];
+const { title, artist, key, bpm, youtubeUrl, tags, language } = SONG_FIELDS;
+const DIRECTIVE_ORDER = [title.directive, artist.directive, key.directive, bpm.directive, 'capo',
+  youtubeUrl.directive, tags.directive, language.directive];
+
+const editableFields = Object.values(SONG_FIELDS).filter(field => field.column !== 'key');
+type LegacySong = Pick<Song, 'content' | typeof editableFields[number]['column']>;
+
+export function initialSongContent(song: LegacySong): string {
+  // CodeMirror normalizes line endings. Use the same text for the clean baseline.
+  let content = song.content.replace(/\r\n?/g, '\n');
+  for (const { column, directive } of editableFields) {
+    const value = song[column];
+    if (value && !extractDirective(content, directive)) content = updateDirective(content, directive, String(value));
+  }
+  return content;
+}
 
 export { extractDirective };
 

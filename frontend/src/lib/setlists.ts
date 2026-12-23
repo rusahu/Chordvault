@@ -1,8 +1,18 @@
+import type { ApiCaller } from './api';
 import { shallowEqual } from '@mantine/hooks';
 import { entryContent, legacyTransposeToTargetKey, localEntryId } from './setlistKeys';
 import { getSetlistOverrides, migrateOverride, saveSetlistOverride } from './storage';
 import { VISIBILITY } from './constants';
 import type { LocalSetlist, LocalSetlistEntry, Setlist, SetlistEntry, SetlistListItem, Song } from '../types';
+
+type EntryPatch =
+  | { target_key: string | null; content_override?: never }
+  | { content_override: string; target_key?: never };
+
+export async function updateSetlistEntry(call: ApiCaller, setlistId: string | number, entryId: string | number, patch: EntryPatch): Promise<void> {
+  const body = patch.target_key !== undefined ? { target_key: patch.target_key } : { content_override: patch.content_override };
+  await call('PUT', `/api/setlists/${setlistId}/entries/${entryId}`, body);
+}
 
 export function sameLocalEntries(expected: readonly Readonly<LocalSetlistEntry>[], current: readonly LocalSetlistEntry[]) {
   return expected.length === current.length && expected.every((entry, i) => shallowEqual(entry, current[i]));

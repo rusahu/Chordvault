@@ -1,4 +1,5 @@
 import { useRef, useEffect, useState } from 'react';
+import { useCallbackRef } from '@mantine/hooks';
 import { useComputedColorScheme } from '@mantine/core';
 import { Compartment, EditorState } from '@codemirror/state';
 import { EditorView, placeholder as cmPlaceholder } from '@codemirror/view';
@@ -32,15 +33,11 @@ export function CodeMirrorEditor({ value, onChange, placeholder, ariaLabel, auto
   const [chord, setChord] = useState<ChordToken | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const { tReplace } = useI18n();
-  const tReplaceRef = useRef(tReplace);
+  const translate = useCallbackRef(tReplace);
   const [theme] = useState(() => new Compartment());
-  const onChangeRef = useRef(onChange);
-  const onViewReadyRef = useRef(onViewReady);
+  const reportChange = useCallbackRef(onChange);
+  const reportView = useCallbackRef(onViewReady);
   const initial = useRef({ value, placeholder, ariaLabel, autoFocus });
-
-  useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
-  useEffect(() => { onViewReadyRef.current = onViewReady; }, [onViewReady]);
-  useEffect(() => { tReplaceRef.current = tReplace; }, [tReplace]);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -48,15 +45,14 @@ export function CodeMirrorEditor({ value, onChange, placeholder, ariaLabel, auto
 
     const updateListener = EditorView.updateListener.of((update) => {
       if (update.docChanged) {
-        onChangeRef.current(update.state.doc.toString());
+        reportChange(update.state.doc.toString());
       }
       const head = update.state.selection.main.head;
       if (update.docChanged || update.selectionSet) setChord(chordAt(update.state, head));
       setProblem(problemAt(update.state, head));
     });
 
-    // The ref keeps lint messages in the current language without rebuilding the editor.
-    const extensions = [...chordEditorExtensions((p) => describeProblem(p, tReplaceRef.current)), theme.of([]), updateListener];
+    const extensions = [...chordEditorExtensions((p) => describeProblem(p, translate)), theme.of([]), updateListener];
     if (hint) extensions.push(cmPlaceholder(hint));
     if (label) extensions.push(EditorView.contentAttributes.of({ 'aria-label': label }));
 
@@ -65,10 +61,10 @@ export function CodeMirrorEditor({ value, onChange, placeholder, ariaLabel, auto
     setView(view);
     setChord(chordAt(view.state, view.state.selection.main.head));
     if (focus) view.focus();
-    onViewReadyRef.current?.(view);
+    reportView(view);
 
-    return () => { view.destroy(); viewRef.current = null; setView(null); onViewReadyRef.current?.(null); };
-  }, [theme]);
+    return () => { view.destroy(); viewRef.current = null; setView(null); reportView(null); };
+  }, [theme, reportChange, reportView, translate]);
 
   useEffect(() => {
     viewRef.current?.dispatch({ effects: theme.reconfigure(colorTheme(dark)) });

@@ -1,3 +1,4 @@
+import { updateSetlistEntry } from '../lib/setlists';
 import type { LocalRemovalSnapshot } from '../lib/LocalRemovalSnapshot';
 import { useMemo } from 'react';
 import { useApi } from './useApi';
@@ -40,7 +41,7 @@ export function useSetlistStore(local: boolean) {
     },
     async setEntryKey(setlistId: string, entryId: number | string, idx: number, targetKey: string) {
       if (local) updateEntry(setlistId, idx, { target_key: targetKey });
-      else await apiCall('PUT', `/api/setlists/${setlistId}/entries/${entryId}`, { target_key: targetKey });
+      else await updateSetlistEntry(apiCall, setlistId, entryId, { target_key: targetKey });
     },
     async saveMeta(setlistId: string, meta: SetlistMeta) {
       if (!local) await apiCall('PUT', `/api/setlists/${setlistId}`, meta);

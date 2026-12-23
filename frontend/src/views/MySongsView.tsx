@@ -1,3 +1,4 @@
+import { libraryReloadKey } from '../lib/libraryQuery';
 import { Button, Group } from '@mantine/core';
 import { useLibraryRead } from '../hooks/useLibraryRead';
 import { useOffline } from '../context/OfflineContext';
@@ -6,7 +7,7 @@ import { SearchRow } from '../components/SearchRow';
 import { IconPlus, IconGuitarPick } from '@tabler/icons-react';
 import { useCallback } from 'react';
 import { useI18n } from '../context/I18nContext';
-import { SongCard } from '../components/SongCard';
+import { SongCards } from '../components/SongCard';
 import { EmptyState } from '../components/EmptyState';
 import { CardGrid } from '../components/CardGrid';
 import { Pagination } from '../components/Pagination';
@@ -29,7 +30,7 @@ export function MySongsView({ navigate }: MySongsViewProps) {
   const [query, setQuery, saveQuery] = useSessionField(searchKey('mysongs', 'query'));
   const fetchOwnSongs = useCallback((filters: LibraryQuery) => querySongs({ ...filters, q: filters.q?.trim(), own: true }), [querySongs]);
   const { items: songs, page, totalPages, loaded, loadError, search, clear, goToPage } = usePaginatedSearch({
-    reloadKey: `${offlineState?.revision ?? ''}/${offlineState?.localRevision ?? 0}`,
+    reloadKey: libraryReloadKey(offlineState),
     pageKey: searchKey('mysongs', 'page'), listKey: 'songs', fetchPage: fetchOwnSongs,
     filters: { q: query }, setQuery,
     persist: ({ q = '' }) => saveQuery(q),
@@ -54,15 +55,7 @@ export function MySongsView({ navigate }: MySongsViewProps) {
             action={!readOnly && !query ? { label: t('songs.addFirst'), onClick: () => navigate('song-edit') } : undefined}
           />
         ) : (
-          songs.map((s) => (
-            <SongCard
-              key={s.id}
-              song={s}
-              isOwner
-              onClick={() => navigate('song-view', { id: String(s.id) })}
-              onEdit={readOnly ? undefined : () => navigate('song-edit', { id: String(s.id) })}
-            />
-          ))
+          <SongCards songs={songs} navigate={navigate} isOwner={() => true} readOnly={readOnly} />
         )}
       </CardGrid>
       <Pagination page={page} totalPages={totalPages} onPageChange={goToPage} />

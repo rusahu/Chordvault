@@ -12,18 +12,18 @@ const Tags = require('../lib/models/tags');
 const { canViewSongVisibility, familyRootId } = require('../lib/songAccess');
 const { splitTags } = require('../shared/tags.mjs');
 const { normalizeVisibility } = require('../shared/access.mjs');
-const { extractDirective, parseBpm } = require('../shared/chordpro.mjs');
+const { readSongMetadata, parseBpm } = require('../shared/chordpro.mjs');
 
 function extractMetadata(content) {
-  const cleanedTags = splitTags(extractDirective(content, 'x_tags')).join(',') || null;
+  const { title, artist, key, bpm, youtubeUrl, tags, language } = readSongMetadata(content);
   return {
-    title: extractDirective(content, 'title') || '',
-    artist: extractDirective(content, 'artist') || '',
-    key: extractDirective(content, 'key') || '',
-    bpm: parseBpm(extractDirective(content, 'tempo'), LIMITS.MIN_BPM, LIMITS.MAX_BPM),
-    youtube_url: extractDirective(content, 'x_youtube') || null,
-    tags: cleanedTags,
-    language: extractDirective(content, 'x_language') || '',
+    title: title || '',
+    artist: artist || '',
+    key: key || '',
+    bpm: parseBpm(bpm, LIMITS.MIN_BPM, LIMITS.MAX_BPM),
+    youtube_url: youtubeUrl || null,
+    tags: splitTags(tags).join(',') || null,
+    language: language || '',
   };
 }
 
