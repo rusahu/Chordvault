@@ -1,8 +1,7 @@
-import { screen, render, fireEvent, waitFor } from '@testing-library/react';
+import { screen, render, fireEvent, waitFor, within } from '@testing-library/react';
 import { McpTokenSettings } from '../McpTokenSettings';
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => api }));
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { role: 'user' } }) }));
 vi.mock('../../context/OfflineContext', () => ({ useOffline: () => ({ readOnly: false }) }));
 
 beforeEach(() => {
@@ -16,6 +15,9 @@ beforeEach(() => {
 it('starts with both reads, links publish to write and reveals the secret only until dismissed', async () => {
   render(<McpTokenSettings />);
   const name = await screen.findByLabelText('Token name');
+  expect(screen.getByRole('table', { name: 'Permissions' })).toBeVisible();
+  expect(screen.getByRole('columnheader', { name: 'Publish' })).toBeVisible();
+  expect(screen.getByRole('rowheader', { name: 'Setlists' })).toBeVisible();
   expect(screen.getByLabelText('Read songs')).toBeChecked();
   expect(screen.getByLabelText('Read setlists')).toBeChecked();
   fireEvent.click(screen.getByLabelText('Publish songs'));
@@ -35,6 +37,87 @@ it('allows confirmed revocation while issuance is off', async () => {
   render(<McpTokenSettings />);
   fireEvent.click(await screen.findByRole('button', { name: 'Revoke' }));
   expect(screen.queryByLabelText('Token name')).toBeNull();
+  expect(screen.queryByText('Setup guides')).toBeNull();
+  expect(screen.queryByRole('heading', { name: 'OAuth' })).toBeNull();
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm revoke' }));
   await waitFor(() => expect(api).toHaveBeenCalledWith('DELETE', '/api/settings/mcp-tokens/key1'));
+});
+
+async function openGuides() {
+  fireEvent.click(await screen.findByRole('button', { name: 'Setup guides' }));
+  await screen.findByRole('dialog', { name: 'Setup guides' });
+}
+
+it('shows both access methods and preserves the token form when guides close', async () => {
+  render(<McpTokenSettings />);
+  const name = await screen.findByLabelText('Token name');
+  fireEvent.change(name, { target: { value: 'Practice' } });
+  fireEvent.click(screen.getByLabelText('Write songs'));
+  expect(screen.getByRole('heading', { name: 'OAuth' })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Personal access tokens' })).toBeVisible();
+  expect(screen.queryByText(/Codex|Claude/)).toBeNull();
+  expect(screen.getByText(/No apps connected/i)).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Codex|Claude Code|Other MCP clients/ })).toBeNull();
+  await openGuides();
+  expect(screen.getByText('Codex')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Close setup guides' }));
+  await waitFor(() => expect(screen.queryByText('Codex')).toBeNull());
+  expect(name).toHaveValue('Practice');
+  expect(screen.getByLabelText('Write songs')).toBeChecked();
+});
+
+it('offers all four clients and copies instance-specific configuration without credentials', async () => {
+  const writeText = vi.fn().mockResolvedValue(undefined);
+  const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+  try {
+    render(<McpTokenSettings />);
+    expect(await screen.findByLabelText('MCP endpoint')).toHaveValue('https://example.org/mcp');
+    await openGuides();
+    for (const client of ['Codex', 'Claude Code', 'Claude.ai', 'Other MCP clients']) {
+      expect(screen.getByRole('button', { name: new RegExp(client) })).toBeVisible();
+    }
+    fireEvent.click(screen.getByText('Codex'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy Codex configuration' }));
+    expect(writeText).toHaveBeenLastCalledWith('[mcp_servers.chordvault]\nurl = "https://example.org/mcp"\nbearer_token_env_var = "CHORDVAULT_TOKEN"');
+    fireEvent.click(screen.getByText('Claude Code'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy Claude Code configuration' }));
+    expect(JSON.parse(writeText.mock.lastCall![0])).toEqual({
+      mcpServers: { chordvault: { type: 'http', url: 'https://example.org/mcp', headers: { Authorization: 'Bearer ${CHORDVAULT_TOKEN}' } } },
+    });
+    fireEvent.click(screen.getByText('Other MCP clients'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Copy authorization header' }));
+    expect(writeText).toHaveBeenLastCalledWith('Authorization: Bearer <YOUR_TOKEN>');
+    expect(api.mock.calls.every(([method]) => method === 'GET')).toBe(true);
+  } finally {
+    if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+    else Reflect.deleteProperty(navigator, 'clipboard');
+  }
+});
+
+it('shows each approved app and disconnects only the selected grant', async () => {
+  const connections = ['Rehearsal', 'Songbook'].map(name => ({
+    id: name.toLowerCase(), name, origins: ['https://' + name.toLowerCase() + '.example.org'], scopes: ['songs:read'], created_at: '2026-12-23', last_used_at: null,
+  }));
+  api.mockResolvedValueOnce({ enabled: true, endpoint: 'https://example.org/mcp', tokens: [] })
+    .mockResolvedValueOnce({ connections });
+  render(<McpTokenSettings />);
+  expect(await screen.findByText('Rehearsal')).toBeVisible();
+  expect(screen.getByText('Songbook')).toBeVisible();
+  expect(screen.getByText('https://songbook.example.org')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Disconnect Songbook' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));
+  await waitFor(() => expect(api).toHaveBeenCalledWith('DELETE', '/api/settings/mcp-connections/songbook'));
+});
+
+it('offers OAuth and token setup without registering an app from Settings', async () => {
+  render(<McpTokenSettings />);
+  await openGuides();
+  for (const name of ['Codex', 'Claude Code', 'Claude.ai', 'Other MCP clients']) {
+    fireEvent.click(screen.getByText(name));
+    const panel = await screen.findByRole('region', { name: new RegExp(name) });
+    await waitFor(() => expect(within(panel).getByText('OAuth setup')).toBeVisible());
+  }
+  expect(screen.queryByText('Set up Claude OAuth')).toBeNull();
+  expect(api.mock.calls.every(([method]) => method === 'GET')).toBe(true);
 });

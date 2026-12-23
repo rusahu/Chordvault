@@ -1,28 +1,18 @@
 import { useState } from 'react';
-import { Button, Group, Stack, Text, TextInput, NumberInput, Modal, Divider } from '@mantine/core';
+import { Button, Group, Stack, Text, TextInput, NumberInput, Modal, Divider, Title } from '@mantine/core';
 import { useSettingLoad } from '../hooks/useSettingLoad';
 import { useBusyAction } from '../hooks/useBusyAction';
 import { useApi } from '../hooks/useApi';
-import { useAuth } from '../context/AuthContext';
 import { useOffline } from '../context/OfflineContext';
-import { confirmAction, notifyError } from '../lib/errors';
-import { getMcpSettings, createMcpToken, revokeMcpToken, disconnectApp, registerClient } from '../lib/settingsApi';
+import { confirmAction } from '../lib/errors';
+import { getMcpSettings, createMcpToken, revokeMcpToken, disconnectApp } from '../lib/settingsApi';
 import { SettingsSection } from './SettingsSection';
 import { McpPermissions } from './McpPermissions';
 import { validateScopes, type Scope } from '../../../shared/mcpScopes.mjs';
-
-function CopyValue({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(value); setCopied(true); }
-    catch { notifyError(new Error('Select the value and copy it manually.')); }
-  };
-  return <Group align="end" gap="xs"><TextInput flex={1} miw={100} readOnly label={label} value={value} onFocus={event => event.currentTarget.select()} />
-    <Button variant="default" onClick={copy}>{copied ? 'Copied' : 'Copy'}</Button></Group>;
-}
+import { CopyValue } from './CopyValue';
+import { McpClientSetup } from './McpClientSetup';
 
 export function McpTokenSettings() {
-  const { user } = useAuth();
   const { readOnly } = useOffline();
   const call = useApi();
   const settings = useSettingLoad(getMcpSettings);
@@ -57,19 +47,29 @@ export function McpTokenSettings() {
   const disabled = action.busy || readOnly;
   return <SettingsSection title="Integrations">
     <Stack gap="sm">
-      <Text size="sm" c="dimmed">Connect an AI assistant to your ChordVault library with MCP.</Text>
-      {data.enabled ? <>
-        <CopyValue label="MCP endpoint" value={data.endpoint} />
-        {data.client_id ? <CopyValue label="Claude OAuth client ID" value={data.client_id} /> :
-          user?.role === 'owner' && <Button variant="default" disabled={disabled} onClick={() => perform(() => registerClient(call))}>Set up Claude OAuth</Button>}
-      </> : <Text size="sm">MCP is disabled. You can still revoke access.</Text>}
+      {data.enabled ? <McpClientSetup endpoint={data.endpoint} />
+        : <Text size="sm">MCP is disabled. You can still revoke access.</Text>}
+      {(data.enabled || data.connections.length > 0) && <>
+        <Divider />
+        <Title order={4} size="sm">OAuth</Title>
+        {data.enabled && <Text size="sm">Add the MCP endpoint in your assistant and choose OAuth. Sign in to ChordVault and approve the permissions you want to share.</Text>}
+        <Text size="sm" fw={500}>Connected apps</Text>
+        {!data.connections.length && <Text size="sm" c="dimmed">No apps connected yet.</Text>}
+      </>}
       {data.connections.map(app => <Group key={app.id} justify="space-between">
-        <div><Text fw={600}>{app.name}</Text><Text size="xs">{app.scopes.join(', ')}</Text>
+        <div style={{ overflowWrap: 'anywhere' }}>
+          <Text fw={600}>{app.name}</Text>
+          <Text size="xs" c="dimmed">{app.origins.join(', ')}</Text>
+          <Text size="xs">{app.scopes.join(', ')}</Text>
           <Text size="xs" c="dimmed">Connected {new Date(app.created_at).toLocaleDateString()} · Last used {app.last_used_at ? new Date(app.last_used_at).toLocaleString() : 'never'}</Text></div>
-        <Button variant="default" disabled={disabled} onClick={() => confirmAction('Disconnect ' + app.name + '?', () => perform(() => disconnectApp(call, app.id)),
+        <Button variant="default" aria-label={'Disconnect ' + app.name} disabled={disabled} onClick={() => confirmAction('Disconnect ' + app.name + '?', () => perform(() => disconnectApp(call, app.id)),
           { labels: { confirm: 'Disconnect', cancel: 'Cancel' } })}>Disconnect</Button>
       </Group>)}
-      <Divider label="Personal access tokens" />
+      {(data.enabled || data.tokens.length > 0) && <>
+        <Divider />
+        <Title order={4} size="sm">Personal access tokens</Title>
+        {data.enabled && <Text size="sm">For scripts or apps that need a secret key. Create one token per app and store it securely.</Text>}
+      </>}
       {data.tokens.map(token => <Group key={token.id} justify="space-between">
         <div><Text fw={600}>{token.name}</Text><Text size="xs">{token.scopes.join(', ')}</Text>
           <Text size="xs" c="dimmed">Expires {new Date(token.expires_at).toLocaleDateString()} · Last used {token.last_used_at ? new Date(token.last_used_at).toLocaleString() : 'never'}</Text></div>

@@ -15,7 +15,7 @@ const { createAuthRouter } = require('../routes/auth');
 const { createSettingsRouter } = require('../routes/settings');
 const { allScopes } = require('../shared/mcpScopes.mjs');
 
-test('registered OAuth app requires explicit consent, refreshes once and loses access on disconnect', async t => {
+test('independent OAuth clients register, request consent, refresh and disconnect separately', async t => {
   const server = createServer().listen(0, '127.0.0.1');
   await once(server, 'listening');
   const origin = 'http://127.0.0.1:' + server.address().port;
@@ -47,12 +47,28 @@ test('registered OAuth app requires explicit consent, refreshes once and loses a
   headers.cookie = registration.headers.getSetCookie().map(line => line.split(';')[0]).join('; ');
   headers['x-chordvault-session'] = (await registration.json()).sessionId;
   const settings = origin + '/api/settings/mcp-connections';
-  const response = await post(settings, {});
-  assert.equal(response.status, 201);
-  const { client_id } = await response.json();
-  assert.ok(client_id);
-  const redirect_uri = 'https://claude.ai/api/mcp/auth_callback';
+  assert.equal(metadata.registration_endpoint, origin + '/api/auth/oauth2/register');
   const scope = [...allScopes, 'offline_access'].join(' ');
+  const register = (name, callback, extra = {}) => fetch(metadata.registration_endpoint, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ client_name: name, redirect_uris: [callback], token_endpoint_auth_method: 'none',
+      grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], ...extra }),
+  });
+  const redirect_uri = 'http://127.0.0.1:49152/callback';
+  const response = await register('Practice desktop', redirect_uri);
+  assert.equal(response.status, 201);
+  const { client_id, client_secret } = await response.json();
+  assert.ok(client_id);
+  assert.equal(client_secret, undefined);
+  const callback = 'https://music.example.org/return';
+  const second = await (await register('Practice web', callback, { token_endpoint_auth_method: 'client_secret_basic' })).json();
+  assert.ok(second.client_id && second.client_id !== client_id);
+  for (const [uri, extra] of [
+    ['http://music.example.org/return', {}], [callback, { skip_consent: true }],
+    [callback, { grant_types: ['client_credentials'] }], [callback, { resources: [origin + '/other'] }],
+    ['https://music.example.org/return#fragment', {}], ['custom-app:/return', {}],
+  ]) assert.equal((await register('Invalid', uri, extra)).status, 400);
+  assert.deepEqual((await (await fetch(settings, { headers })).json()).connections, []);
   const verifier = randomBytes(48).toString('base64url');
   const query = new URLSearchParams({
     response_type: 'code', client_id, redirect_uri, scope, resource, state: randomUUID(),
@@ -64,6 +80,22 @@ test('registered OAuth app requires explicit consent, refreshes once and loses a
     assert.equal(url.pathname, '/consent');
     return url.search.slice(1);
   };
+  await t.test('an existing pre-registered public client can still reach consent', async () => {
+    const previous = await accounts.auth.api.adminCreateOAuthClient({
+      headers, body: { resources: [resource], client_name: 'Previous connector', scope,
+        redirect_uris: ['https://existing.example.org/return'], token_endpoint_auth_method: 'none',
+        require_pkce: true, grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] },
+    });
+    const old = new URLSearchParams(query);
+    old.set('client_id', previous.client_id);
+    old.set('redirect_uri', 'https://existing.example.org/return');
+    const request = await fetch(metadata.authorization_endpoint + '?' + old, { headers, redirect: 'manual' });
+    const url = new URL(request.headers.get('location') || (await request.json()).url, origin);
+    const oauth_query = url.search.slice(1);
+    const preview = await post(origin + '/api/auth/oauth2/preview', { oauth_query });
+    assert.equal((await preview.json()).name, 'Previous connector');
+    assert.equal((await post(origin + '/api/auth/oauth2/consent', { oauth_query, accept: false })).status, 200);
+  });
   const signedOut = await fetch(metadata.authorization_endpoint + '?' + query, { redirect: 'manual' });
   const loginUrl = new URL(signedOut.status === 302 ? signedOut.headers.get('location') : (await signedOut.json()).url, origin);
   assert.equal(loginUrl.pathname, '/login');
@@ -74,7 +106,7 @@ test('registered OAuth app requires explicit consent, refreshes once and loses a
   const oauth_query = consentPage.search.slice(1);
   const preview = await post(origin + '/api/auth/oauth2/preview', { oauth_query });
   assert.equal(preview.status, 200);
-  assert.equal((await preview.json()).account, 'Singer');
+  assert.deepEqual(await preview.json(), { account: 'Singer', name: 'Practice desktop', redirectOrigin: 'http://127.0.0.1:49152', requested: scope.split(' ') });
   const consent = origin + '/api/auth/oauth2/consent';
   assert.equal((await post(consent, { oauth_query, accept: true })).status, 400);
   assert.equal((await post(consent, { oauth_query, accept: true, scope: 'songs:publish' })).status, 400);
@@ -105,10 +137,32 @@ test('registered OAuth app requires explicit consent, refreshes once and loses a
   assert.ok(rotated.access_token && rotated.refresh_token !== tokens.refresh_token);
   assert.deepEqual((await (await connect(rotated.access_token)).callTool(write)).structuredContent, original.structuredContent);
   const pending = await authorize();
+  query.set('client_id', second.client_id);
+  query.set('redirect_uri', callback);
+  query.set('state', randomUUID());
+  const secondQuery = await authorize();
+  const secondPreview = await (await post(origin + '/api/auth/oauth2/preview', { oauth_query: secondQuery })).json();
+  assert.equal(secondPreview.name, 'Practice web');
+  assert.equal(secondPreview.redirectOrigin, 'https://music.example.org');
+  const approvedWeb = await post(consent, { oauth_query: secondQuery, accept: true, scope: 'songs:read' });
+  const webCode = new URL((await approvedWeb.json()).url).searchParams.get('code');
+  const basic = Buffer.from(second.client_id + ':' + second.client_secret).toString('base64');
+  const exchange = await fetch(metadata.token_endpoint, {
+    method: 'POST', headers: { authorization: 'Basic ' + basic },
+    body: new URLSearchParams({ grant_type: 'authorization_code', resource, code: webCode, redirect_uri: callback, code_verifier: verifier }),
+  });
+  assert.equal(exchange.status, 200);
+  const webToken = await exchange.json();
+  const web = await connect(webToken.access_token);
   const { connections } = await (await fetch(settings, { headers })).json();
-  assert.equal(connections.length, 1);
-  assert.equal((await fetch(settings + '/' + connections[0].id, { headers, method: 'DELETE' })).status, 200);
+  assert.deepEqual(connections.map(app => app.name).sort(), ['Practice desktop', 'Practice web']);
+  assert.deepEqual(connections.map(app => app.origins).flat().sort(), ['http://127.0.0.1:49152', 'https://music.example.org']);
+  assert.equal((await fetch(settings + '/' + connections.find(app => app.name === 'Practice desktop').id, { headers, method: 'DELETE' })).status, 200);
   assert.equal((await post(consent, { oauth_query: pending, accept: true, scope })).status, 400);
   assert.equal((await fetch(resource, { headers: { authorization: 'Bearer ' + rotated.access_token } })).status, 401);
   assert.equal((await token({ grant_type: 'refresh_token', refresh_token: rotated.refresh_token })).status, 400);
+  const remaining = await (await fetch(settings, { headers })).json();
+  assert.deepEqual(remaining.connections.map(app => app.name), ['Practice web']);
+  const tools = (await web.listTools()).tools;
+  assert.ok(tools.length && tools.every(tool => tool.annotations.readOnlyHint));
 });

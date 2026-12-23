@@ -8,6 +8,7 @@ const { requireAuth } = require('../lib/auth');
 const { providerHeaders } = require('../lib/browserSession');
 const { AppError } = require('../lib/errors');
 const { DEMO_MODE, blockInDemo } = require('../lib/demo');
+const { z } = require('zod');
 const { validateScopes } = require('../shared/mcpScopes.mjs');
 
 function noStore(req, res, next) {
@@ -22,12 +23,7 @@ function connectionRouter() {
     const { config, memberships, grants } = req.app.locals.accounts;
     if (DEMO_MODE) return res.json({ connections: [] });
     const { identity } = memberships.byMember(req.user.id);
-    res.json({ enabled: !!config.mcp, client_id: grants.clientId(), connections: grants.list(identity) });
-  });
-  router.post('/', blockInDemo, async (req, res) => {
-    if (req.user.role !== 'owner') throw new AppError('Owner access required', 403);
-    const client_id = await req.app.locals.accounts.grants.provision(providerHeaders(req));
-    res.status(201).json({ client_id });
+    res.json({ enabled: !!config.mcp, connections: grants.list(identity) });
   });
   router.delete('/:id', blockInDemo, (req, res) => {
     const { grants, memberships } = req.app.locals.accounts;
@@ -37,6 +33,19 @@ function connectionRouter() {
   return router;
 }
 
+// Public MCP registrations have no browser identity or library access.
+const registration = z.object({
+  client_name: z.string().trim().min(1).max(100).regex(/^[^\p{Cc}\p{Cf}]+$/u).optional(),
+  redirect_uris: z.array(z.url({ protocol: /^https?$/ }).max(2048)).min(1).max(8),
+  grant_types: z.array(z.enum(['authorization_code', 'refresh_token'])).max(2).optional(),
+  response_types: z.array(z.literal('code')).length(1).optional(),
+  token_endpoint_auth_method: z.enum(['none', 'client_secret_basic', 'client_secret_post']).optional(),
+  application_type: z.enum(['web', 'native']).optional(),
+  scope: z.string().optional(),
+  resources: z.array(z.string()).optional(),
+  skip_consent: z.never().optional(),
+});
+
 async function mountOAuth(accounts) {
   const { config, auth, memberships, grants } = accounts;
   if (!config.mcp || DEMO_MODE) return () => {};
@@ -44,6 +53,13 @@ async function mountOAuth(accounts) {
   const resource = config.baseURL + '/mcp';
   const handle = createAuthHandler(auth);
   const limit = rateLimit({ limit: 60, windowMs: 60000, legacyHeaders: false });
+  const registrations = rateLimit({ limit: 20, windowMs: 60000, legacyHeaders: false });
+  async function register(req, res) {
+    const request = registration.safeParse(req.body);
+    if (!request.success) return res.status(400).json({ error: 'invalid_client_metadata' });
+    const response = await auth.api.registerOAuthClient({ body: request.data, asResponse: true });
+    res.status(response.status).json(await response.json());
+  }
   const restricted = (req, res, next) => {
     if (!config.mcp) return res.sendStatus(404);
     if (req.get('host') !== new URL(config.baseURL).host) return res.sendStatus(403);
@@ -66,10 +82,13 @@ async function mountOAuth(accounts) {
       if (url.origin !== config.baseURL || url.pathname !== '/consent') throw new AppError('Invalid continuation', 400);
       return res.json({ url: url.href });
     }
-    if (!grants.pending(oauth_query, member.identity)) throw new AppError('Invalid or expired consent', 400);
+    const client = grants.pending(oauth_query, member.identity);
+    if (!client) throw new AppError('Invalid or expired consent', 400);
     const params = new URLSearchParams(oauth_query);
     const requested = (params.get('scope') || '').split(' ');
-    if (req.path.endsWith('/preview')) return res.json({ name: 'Claude', requested, account: req.user.username });
+    if (req.path.endsWith('/preview')) return res.json({
+      name: client.name || 'MCP client', redirectOrigin: new URL(params.get('redirect_uri')).origin, requested, account: req.user.username,
+    });
     const selected = typeof scope === 'string' ? scope.split(' ') : [];
     if (typeof accept !== 'boolean' || (accept && (!validateScopes(selected.filter(s => s !== 'offline_access')) ||
         selected.some(s => !requested.includes(s)) || new Set(selected).size !== selected.length))) {
@@ -85,8 +104,9 @@ async function mountOAuth(accounts) {
   return app => {
     app.get('/.well-known/oauth-authorization-server/api/auth', restricted, (_req, res) => res.json(metadata));
     app.use(mcpAuthMetadataRouter({ oauthMetadata: metadata, resourceServerUrl: new URL(resource), scopesSupported: metadata.scopes_supported }));
+    app.post('/api/auth/oauth2/register', restricted, registrations, express.json({ limit: '8kb' }), register);
     app.get('/api/auth/oauth2/authorize', restricted, limit, (req, res, next) => {
-      if (!req.query.client_id || req.query.client_id !== grants.clientId()) return res.sendStatus(400);
+      if (typeof req.query.client_id !== 'string') return res.sendStatus(400);
       if (req.query.prompt && req.query.prompt !== 'consent') return res.sendStatus(400);
       if (!req.query.prompt) {
         req.url += '&prompt=consent';

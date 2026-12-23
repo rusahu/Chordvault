@@ -10,6 +10,7 @@ import type { User } from '../types';
 interface Preview {
   account: string;
   name: string;
+  redirectOrigin: string;
   requested: string[];
   sessionId: string;
 }
@@ -51,7 +52,9 @@ export function McpConsentView() {
       <Stack>
         <Text c="dimmed" fw={600}>ChordVault</Text>
         {preview ? <>
-          <Title order={2}>Connect {preview.name}?</Title>
+          <Title order={2} style={{ overflowWrap: 'anywhere' }}>Connect {preview.name}?</Title>
+          <Text size="sm">The app supplied this name. Only continue if you started this connection and recognize where you’ll return.</Text>
+          <Text ff="monospace" size="sm" style={{ overflowWrap: 'anywhere' }}>{preview.redirectOrigin}</Text>
           <Text>Choose what {preview.name} can do in the library of <strong>{preview.account}</strong>.</Text>
           <McpPermissions scopes={scopes} setScopes={setScopes} available={preview.requested} />
           {preview.requested.includes('offline_access') && <Checkbox label="Keep access when I’m away"

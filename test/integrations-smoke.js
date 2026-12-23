@@ -57,11 +57,11 @@ async function checkSettings(browser, base) {
   await button(page, 'Revoke').waitFor({ state: 'detached' });
   assert.equal((await fetch(url, { method: 'POST', headers })).status, 401);
   await checkWrite(page, url);
-  step = 'register OAuth client';
-  await button(page, 'Set up Claude OAuth').click();
-  const clientId = await page.getByLabel('Claude OAuth client ID').inputValue();
+  step = 'OAuth settings before registration';
+  await page.getByRole('heading', { name: 'OAuth', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Personal access tokens' }).waitFor();
+  await page.getByText(/No apps connected/).waitFor();
   await context.close();
-  return clientId;
 }
 
 async function checkWrite(page, url) {
@@ -117,14 +117,21 @@ async function checkWrite(page, url) {
   assert.equal((await fetch(url, { method: 'POST', headers: { authorization: 'Bearer ' + token } })).status, 401);
 }
 
-async function checkConsent(browser, base, client_id) {
+async function checkConsent(browser, base) {
   const context = await browser.newContext({ serviceWorkers: 'block' });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
-  const redirect_uri = 'https://claude.ai/api/mcp/auth_callback';
+  const redirect_uri = 'https://assistant.example.org/callback';
   await context.route('**/*', route => new URL(route.request().url()).origin === base
     ? route.continue() : route.fulfill({ contentType: 'text/plain', body: 'Intercepted locally' }));
   const metadata = await (await fetch(base + '/.well-known/oauth-authorization-server/api/auth')).json();
+  step = 'dynamic registration';
+  const registration = await fetch(metadata.registration_endpoint, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ client_name: 'Practice assistant', redirect_uris: [redirect_uri], token_endpoint_auth_method: 'none' }),
+  });
+  assert.equal(registration.status, 201);
+  const { client_id } = await registration.json();
   for (const accept of [false, true]) {
     step = accept ? 'approve read access' : 'resume signed-out authorization';
     const state = randomUUID();
@@ -141,6 +148,8 @@ async function checkConsent(browser, base, client_id) {
       await page.locator('#auth-submit').click();
     }
     step = accept ? 'approve permissions' : 'decline permissions';
+    await page.getByRole('heading', { name: 'Connect Practice assistant?' }).waitFor();
+    await page.getByText('https://assistant.example.org', { exact: true }).waitFor();
     await page.getByText(credentials.username, { exact: true }).waitFor();
     await button(page, accept ? 'Allow' : 'Cancel').click();
     await page.waitForURL(redirect_uri + '?**');
@@ -170,8 +179,8 @@ async function run() {
     handler = mcp;
     server.on('request', app);
     browser = await launchBrowser();
-    const clientId = await checkSettings(browser, base);
-    await checkConsent(browser, base, clientId);
+    await checkSettings(browser, base);
+    await checkConsent(browser, base);
     console.log('Read-only denial, private song and setlist writes, revocation, login, cancellation and scoped approval passed.');
   } finally {
     await browser?.close();
