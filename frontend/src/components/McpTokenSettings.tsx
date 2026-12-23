@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Group, Stack, Text, TextInput, NumberInput, Modal, Divider } from '@mantine/core';
+import { Button, Group, Stack, Text, TextInput, NumberInput, Modal, Divider, Title } from '@mantine/core';
 import { useSettingLoad } from '../hooks/useSettingLoad';
 import { useBusyAction } from '../hooks/useBusyAction';
 import { useApi } from '../hooks/useApi';
@@ -12,6 +12,18 @@ import { McpPermissions } from './McpPermissions';
 import { validateScopes, type Scope } from '../../../shared/mcpScopes.mjs';
 import { CopyValue } from './CopyValue';
 import { McpClientSetup } from './McpClientSetup';
+
+function ClaudeOAuth({ clientId, register, disabled }: { clientId?: string; register?: () => void; disabled: boolean }) {
+  if (clientId) return <>
+    <Text size="sm">Add a custom connector in Claude.ai using the MCP endpoint and this client ID. You’ll approve access in ChordVault.</Text>
+    <CopyValue label="Claude OAuth client ID" value={clientId} />
+  </>;
+  if (!register) return <Text size="sm">Ask the ChordVault owner to set up Claude OAuth. Your client ID will appear here.</Text>;
+  return <>
+    <Text size="sm">Set up Claude.ai once for this server. Each person signs in and chooses what Claude can access.</Text>
+    <Button variant="default" disabled={disabled} onClick={register}>Set up Claude OAuth</Button>
+  </>;
+}
 
 export function McpTokenSettings() {
   const { user } = useAuth();
@@ -49,17 +61,25 @@ export function McpTokenSettings() {
   const disabled = action.busy || readOnly;
   return <SettingsSection title="Integrations">
     <Stack gap="sm">
-      {data.enabled ? <McpClientSetup endpoint={data.endpoint} clientId={data.client_id} disabled={disabled}
-        register={user?.role === 'owner' ? () => perform(() => registerClient(call)) : undefined} />
+      {data.enabled ? <McpClientSetup endpoint={data.endpoint} />
         : <Text size="sm">MCP is disabled. You can still revoke access.</Text>}
-      {!!data.connections.length && <Divider label="Connected apps" />}
+      {(data.enabled || data.connections.length > 0) && <>
+        <Divider />
+        <Title order={4} size="sm">OAuth</Title>
+        {data.enabled && <ClaudeOAuth clientId={data.client_id} disabled={disabled}
+          register={user?.role === 'owner' ? () => perform(() => registerClient(call)) : undefined} />}
+      </>}
       {data.connections.map(app => <Group key={app.id} justify="space-between">
         <div><Text fw={600}>{app.name}</Text><Text size="xs">{app.scopes.join(', ')}</Text>
           <Text size="xs" c="dimmed">Connected {new Date(app.created_at).toLocaleDateString()} · Last used {app.last_used_at ? new Date(app.last_used_at).toLocaleString() : 'never'}</Text></div>
         <Button variant="default" disabled={disabled} onClick={() => confirmAction('Disconnect ' + app.name + '?', () => perform(() => disconnectApp(call, app.id)),
           { labels: { confirm: 'Disconnect', cancel: 'Cancel' } })}>Disconnect</Button>
       </Group>)}
-      <Divider label="Personal access tokens" />
+      {(data.enabled || data.tokens.length > 0) && <>
+        <Divider />
+        <Title order={4} size="sm">Personal access tokens</Title>
+        {data.enabled && <Text size="sm">For Codex, Claude Code and other clients that use a token. Create a separate token for each app.</Text>}
+      </>}
       {data.tokens.map(token => <Group key={token.id} justify="space-between">
         <div><Text fw={600}>{token.name}</Text><Text size="xs">{token.scopes.join(', ')}</Text>
           <Text size="xs" c="dimmed">Expires {new Date(token.expires_at).toLocaleDateString()} · Last used {token.last_used_at ? new Date(token.last_used_at).toLocaleString() : 'never'}</Text></div>
@@ -67,7 +87,6 @@ export function McpTokenSettings() {
           { labels: { confirm: 'Confirm revoke', cancel: 'Cancel' } })}>Revoke</Button>
       </Group>)}
       {data.enabled && <>
-        <Text size="sm" c="dimmed">Use one token per client. Save it when shown and keep it out of chats and shared files.</Text>
         <Group align="start" grow>
           <TextInput label="Token name" value={name} maxLength={80} onChange={event => setName(event.currentTarget.value)} />
           <NumberInput label="Expires in days" value={days} min={1} max={365} allowDecimal={false} onChange={setDays} />

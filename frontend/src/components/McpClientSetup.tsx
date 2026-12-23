@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useDisclosure } from '@mantine/hooks';
-import { Accordion, Anchor, Button, Code, Group, Modal, Stack, Text } from '@mantine/core';
+import { Accordion, Anchor, Code, Group, Modal, Stack, Text } from '@mantine/core';
 import { CopyValue } from './CopyValue';
 
 function ClientGuide({ name, oauth, children }: { name: string; oauth?: boolean; children: ReactNode }) {
@@ -15,26 +15,7 @@ function ClientGuide({ name, oauth, children }: { name: string; oauth?: boolean;
   </Accordion.Item>;
 }
 
-interface ClaudeSetupProps {
-  clientId?: string;
-  register?: () => void;
-  disabled: boolean;
-}
-
-function ClaudeSetup({ clientId, register, disabled }: ClaudeSetupProps) {
-  if (clientId) return <>
-    <CopyValue label="Claude OAuth client ID" value={clientId} />
-    <div>In Claude.ai, open Connectors and add a custom connector using the MCP endpoint above.</div>
-    <div>Choose OAuth, then <strong>Your own OAuth client</strong>. Paste the client ID and leave the client secret blank. Connect and review the permissions in ChordVault.</div>
-  </>;
-  if (!register) return <div>Ask the ChordVault owner to set up Claude OAuth. Then come back here for the client ID.</div>;
-  return <>
-    <div>Set up Claude.ai once for this server. Each person then connects with the same client ID and approves their own access.</div>
-    <Button variant="default" disabled={disabled} onClick={register}>Set up Claude OAuth</Button>
-  </>;
-}
-
-export function McpClientSetup({ endpoint, ...oauth }: ClaudeSetupProps & { endpoint: string }) {
+export function McpClientSetup({ endpoint }: { endpoint: string }) {
   const [opened, { open, close }] = useDisclosure();
   const codex = `[mcp_servers.chordvault]
 url = ${JSON.stringify(endpoint)}
@@ -45,7 +26,7 @@ bearer_token_env_var = "CHORDVAULT_TOKEN"`;
   const tokenStep = <div>Create a personal token in Integrations. Use a secret manager to set <Code>CHORDVAULT_TOKEN</Code> in the environment where you start the client.</div>;
 
   return <>
-    <Text size="sm" c="dimmed">Connect an AI assistant using MCP.{' '}
+    <Text size="sm" c="dimmed">Choose how your assistant connects.{' '}
       <Anchor component="button" type="button" size="sm" underline="always" onClick={open} aria-haspopup="dialog">Setup guides</Anchor>
     </Text>
     <CopyValue label="MCP endpoint" value={endpoint} />
@@ -64,7 +45,9 @@ bearer_token_env_var = "CHORDVAULT_TOKEN"`;
             <CopyValue block label="Claude Code configuration" value={claude} />
           </ClientGuide>
           <ClientGuide name="Claude.ai" oauth>
-            <ClaudeSetup {...oauth} />
+            <div>Use the Claude OAuth client ID in Integrations. If it’s missing, the ChordVault owner needs to select <strong>Set up Claude OAuth</strong> first.</div>
+            <div>In Claude.ai, open Connectors and add a custom connector using the MCP endpoint above.</div>
+            <div>Choose OAuth, then <strong>Your own OAuth client</strong>. Paste the client ID and leave the client secret blank. Connect and review the permissions in ChordVault.</div>
           </ClientGuide>
           <ClientGuide name="Other MCP clients">
             <div>Choose Streamable HTTP and paste the MCP endpoint above. Create a personal token in Integrations and enter it in the client’s bearer token field.</div>

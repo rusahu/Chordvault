@@ -58,9 +58,9 @@ async function checkSettings(browser, base) {
   assert.equal((await fetch(url, { method: 'POST', headers })).status, 401);
   await checkWrite(page, url);
   step = 'register OAuth client';
-  assert.equal(await page.getByText('Claude.ai', { exact: true }).count(), 0);
-  await button(page, 'Setup guides').click();
-  await page.getByRole('button', { name: /Claude\.ai/ }).click();
+  await page.getByRole('heading', { name: 'OAuth', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Personal access tokens' }).waitFor();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
   await button(page, 'Set up Claude OAuth').click();
   const clientId = await page.getByLabel('Claude OAuth client ID', { exact: true }).inputValue();
   await context.close();
