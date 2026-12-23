@@ -98,7 +98,7 @@ export function McpTokenSettings() {
           { labels: { confirm: 'Confirm revoke', cancel: 'Cancel' } })}>Revoke</Button>
       </Group>)}
       {data.enabled && <>
-        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
+        <SimpleGrid minColWidth="min(100%, 15rem)" autoFlow="auto-fit" spacing="sm">
           <TextInput label="Token name" value={name} maxLength={80} onChange={event => setName(event.currentTarget.value)} />
           <Input.Wrapper label="Expiration" description={unit === 'never' ? 'This token stays valid until you revoke it.' : undefined}
             inputWrapperOrder={['label', 'input', 'description']}>
