@@ -50,8 +50,7 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
   const [editorView, setEditorView] = useState<EditorView | null>(null);
   const [previewMode, setPreviewMode] = useState<'preview' | 'move'>('preview');
 
-  const editor = useSongEditor();
-  const { state, handleContentChange, handleFieldChange, handleTagsChange, handleLanguageChange, setInitialContent } = editor;
+  const { state, handleContentChange, setField, setInitialContent } = useSongEditor();
 
   const dirty = state.content !== saved.content || visibility !== saved.visibility;
   const { saving, saveAndLeave, active } = useEditorSave(dirty);
@@ -156,14 +155,14 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
           </Button>
         )}
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
-          <TextInput label={<>{t('songEdit.titleLabel')}</>} type="text" value={state.title} onChange={(e) => handleFieldChange('title', e.target.value, editor.setTitle)} placeholder={t('songEdit.titlePlaceholder')} />
-          <TextInput label={<>{t('songEdit.artistLabel')}</>} type="text" value={state.artist} onChange={(e) => handleFieldChange('artist', e.target.value, editor.setArtist)} placeholder={t('songEdit.artistPlaceholder')} />
-          <LanguagePicker value={state.language} onChange={handleLanguageChange} preferredLanguages={preferredLanguages} />
-          <NumberInput label={<>BPM</>} value={state.bpm} onChange={(value) => handleFieldChange('tempo', String(value), editor.setBpm)} placeholder="e.g. 120" min={MIN_BPM} max={MAX_BPM} clampBehavior="none" allowDecimal={false} allowNegative={false} />
+          <TextInput label={<>{t('songEdit.titleLabel')}</>} type="text" value={state.title} onChange={(e) => setField('title', e.target.value)} placeholder={t('songEdit.titlePlaceholder')} />
+          <TextInput label={<>{t('songEdit.artistLabel')}</>} type="text" value={state.artist} onChange={(e) => setField('artist', e.target.value)} placeholder={t('songEdit.artistPlaceholder')} />
+          <LanguagePicker value={state.language} onChange={language => setField('language', language)} preferredLanguages={preferredLanguages} />
+          <NumberInput label={<>BPM</>} value={state.bpm} onChange={(value) => setField('bpm', String(value))} placeholder="e.g. 120" min={MIN_BPM} max={MAX_BPM} clampBehavior="none" allowDecimal={false} allowNegative={false} />
         </SimpleGrid>
-        <TextInput label={<>YouTube URL</>} type="url" value={state.youtubeUrl} onChange={(e) => handleFieldChange('x_youtube', e.target.value, editor.setYoutubeUrl)} placeholder="https://youtube.com/watch?v=..." />
+        <TextInput label={<>YouTube URL</>} type="url" value={state.youtubeUrl} onChange={(e) => setField('youtubeUrl', e.target.value)} placeholder="https://youtube.com/watch?v=..." />
         <Input.Wrapper label={t('songs.tags')} labelElement="div">
-          <TagPicker label={t('songs.tags')} selected={state.tags} onChange={handleTagsChange} />
+          <TagPicker label={t('songs.tags')} selected={state.tags} onChange={tags => setField('tags', tags)} />
         </Input.Wrapper>
         <Switch label={<>Public {visibility === VISIBILITY.PRIVATE && <Text span size="xs" c="dimmed"><IconLock size={12} aria-hidden /> {t('songEdit.privateOnly')}</Text>}</>}
                 disabled={!isOwner}

@@ -1,17 +1,17 @@
 import { useState, useCallback } from 'react';
-import { useDebouncedCallback } from '@mantine/hooks';
-import { extractDirective, updateDirective, detectFormat } from '../lib/chords';
+import { useDebouncedCallback, useSetState } from '@mantine/hooks';
+import { SONG_FIELDS, readSongMetadata } from '../../../shared/chordpro.mjs';
+import { updateDirective, detectFormat } from '../lib/chords';
 import { splitTags } from '../lib/tagName';
 import { SONG_ERRORS } from '../../../shared/song-errors.mjs';
 
+type EditorFields = Record<Exclude<keyof typeof SONG_FIELDS, 'key' | 'tags'>, string> & { tags: string[] };
+
+const emptyFields: EditorFields = { title: '', artist: '', bpm: '', youtubeUrl: '', tags: [], language: '' };
+
 export function useSongEditor(initialContent: string = '') {
   const [content, setContent] = useState(initialContent);
-  const [title, setTitle] = useState('');
-  const [artist, setArtist] = useState('');
-  const [youtubeUrl, setYoutubeUrl] = useState('');
-  const [bpm, setBpm] = useState('');
-  const [tags, setTags] = useState<string[]>([]);
-  const [language, setLanguage] = useState('');
+  const [fields, setFields] = useSetState(emptyFields);
   const [formatBadge, setFormatBadge] = useState<{ text: string; ok: boolean } | null>(null);
 
   const updateBadge = useCallback((text: string) => {
@@ -22,24 +22,21 @@ export function useSongEditor(initialContent: string = '') {
   }, []);
 
   const syncContentToFields = useCallback((text: string) => {
-    setTitle(extractDirective(text, 'title') || '');
-    setArtist(extractDirective(text, 'artist') || '');
-    const tempo = extractDirective(text, 'tempo');
-    setBpm(tempo && /^\d+$/.test(tempo) ? tempo : '');
-    setYoutubeUrl(extractDirective(text, 'x_youtube') || '');
-    const tagStr = extractDirective(text, 'x_tags');
-    setTags(splitTags(tagStr));
-    setLanguage(extractDirective(text, 'x_language') || '');
-    updateBadge(text);
-  }, [updateBadge]);
+    const { title, artist, bpm, youtubeUrl, tags, language } = readSongMetadata(text);
+    setFields({
+      title: title ?? '', artist: artist ?? '', youtubeUrl: youtubeUrl ?? '',
+      bpm: bpm && /^\d+$/.test(bpm) ? bpm : '', tags: splitTags(tags), language: language ?? '',
+    });
+  }, [setFields]);
 
   const scheduleSync = useDebouncedCallback(syncContentToFields, 150);
 
   const setInitialContent = useCallback((text: string) => {
     scheduleSync.cancel();
     setContent(text);
+    updateBadge(text);
     syncContentToFields(text);
-  }, [syncContentToFields, scheduleSync]);
+  }, [syncContentToFields, scheduleSync, updateBadge]);
 
   const handleContentChange = useCallback((text: string) => {
     setContent(text);
@@ -47,35 +44,12 @@ export function useSongEditor(initialContent: string = '') {
     scheduleSync(text);
   }, [scheduleSync, updateBadge]);
 
-  const writeDirective = useCallback((directive: string, value: string | null) => {
+  const setField = useCallback(<K extends keyof EditorFields>(field: K, value: EditorFields[K]) => {
     scheduleSync.cancel();
-    setContent(prev => updateDirective(prev, directive, value));
-  }, [scheduleSync]);
+    setFields({ [field]: value });
+    const text = typeof value === 'string' ? value : value.join(',');
+    setContent(prev => updateDirective(prev, SONG_FIELDS[field].directive, text || null));
+  }, [scheduleSync, setFields]);
 
-  const handleFieldChange = useCallback((directive: string, value: string, setter: (v: string) => void) => {
-    setter(value);
-    writeDirective(directive, value || null);
-  }, [writeDirective]);
-
-  const handleTagsChange = useCallback((newTags: string[]) => {
-    setTags(newTags);
-    writeDirective('x_tags', newTags.length > 0 ? newTags.join(',') : null);
-  }, [writeDirective]);
-
-  const handleLanguageChange = useCallback((lang: string) => handleFieldChange('x_language', lang, setLanguage), [handleFieldChange]);
-
-  return {
-    state: { title, artist, content, youtubeUrl, bpm, tags, language, formatBadge },
-    setInitialContent,
-    handleContentChange,
-    handleFieldChange,
-    handleTagsChange,
-    handleLanguageChange,
-    setTitle,
-    setArtist,
-    setYoutubeUrl,
-    setBpm,
-    setTags,
-    setLanguage
-  };
+  return { state: { ...fields, content, formatBadge }, setInitialContent, handleContentChange, setField };
 }

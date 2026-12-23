@@ -11,9 +11,10 @@ vi.mock('../../components/EditorPreview', () => ({
   EditorPreview: () => <div data-testid="preview" />,
 }));
 
-// Mock OcrModal
+let ocrText: string;
 vi.mock('../../components/OcrModal', () => ({
-  OcrModal: () => null,
+  OcrModal: ({ onResult }: { onResult: (content: string, language: string) => void }) =>
+    <button onClick={() => onResult(ocrText, 'zh')}>Apply OCR</button>,
 }));
 
 // Mock hooks — stable references to avoid infinite re-renders from effect deps
@@ -87,6 +88,25 @@ describe('SongEditView two-way sync', () => {
   function getBpmInput(): HTMLInputElement {
     return screen.getByPlaceholderText('e.g. 120') as HTMLInputElement;
   }
+
+  it.each(['', '{x_language: en}\n'])('uses OCR language only for missing metadata (%s)', async existing => {
+    ocrText = existing + '[C]Grace';
+    await renderEditor();
+    fireEvent.click(screen.getByText('Apply OCR'));
+    expect(getEditor().value).toBe((existing || '{x_language: zh}\n') + '[C]Grace');
+    expect(screen.getByText('songEdit.unsaved')).toBeInTheDocument();
+  });
+
+  it('keeps a legacy CRLF chart clean after filling metadata', async () => {
+    mockApiCall.mockImplementation((_method: string, path: string) => Promise.resolve(path === '/api/songs/1'
+      ? { id: 1, user_id: 1, title: 'Grace', content: '[C]A\r\n[G]B', visibility: 'public' }
+      : { languages: [] }));
+    render(<SongEditView songId={1} navigate={navigate} />);
+    await waitFor(() => expect(getEditor().value).toBe('{title: Grace}\n[C]A\n[G]B'));
+    expect(screen.queryByText('songEdit.unsaved')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'songEdit.back' }));
+    expect(navigate).toHaveBeenCalledWith('song-view', { id: '1' }, { leave: true });
+  });
 
   it('saves the latest source before metadata parsing has completed', async () => {
     await renderEditor();
