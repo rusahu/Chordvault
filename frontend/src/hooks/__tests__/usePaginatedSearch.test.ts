@@ -189,3 +189,16 @@ it('retries a failed reset on download refresh without applying an unsent draft'
   expect(hook.result.current.appliedFilters).toEqual(reset);
   expect(props.persist).toHaveBeenLastCalledWith(reset);
 });
+
+it('persists an in-flight page with the latest callback without fetching again', async () => {
+  let finish!: (page: ReturnType<typeof result>) => void;
+  const fetchPage = vi.fn(() => new Promise<ReturnType<typeof result>>(resolve => { finish = resolve; }));
+  const props = options({ fetchPage });
+  const persist = vi.fn();
+  const hook = renderHook((opts: Options) => usePaginatedSearch(opts), { initialProps: props });
+  hook.rerender({ ...props, persist });
+  await act(async () => finish(result(['Grace'])));
+  expect(fetchPage).toHaveBeenCalledOnce();
+  expect(props.persist).not.toHaveBeenCalled();
+  expect(persist).toHaveBeenCalledWith({ q: 'grace' });
+});

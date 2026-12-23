@@ -172,3 +172,19 @@ it('does not start a new download with a token another tab has replaced', async 
   await waitFor(() => expect(screen.getByText('online')).toBeInTheDocument());
   expect(downloadOfflineLibrary).not.toHaveBeenCalled();
 });
+
+it('refreshes the current account only when the last playback hold ends', async () => {
+  const held = (count: number) => <OfflineProvider><View playing={count > 0} /><View playing={count > 1} /></OfflineProvider>;
+  const view = render(held(2));
+  auth.user = { ...user, id: 8, token: 'second' };
+  localStorage.setItem('cv_user', JSON.stringify(auth.user));
+  view.rerender(held(2));
+  await waitFor(async () => expect((await offlineLibrary.state())?.enabled).toBe(false));
+  await act(async () => { await offlineLibrary.enable(auth.user.id); });
+  view.rerender(held(1));
+  await act(async () => { window.dispatchEvent(new Event('online')); window.dispatchEvent(new Event('focus')); });
+  expect(downloadOfflineLibrary).not.toHaveBeenCalled();
+  view.rerender(held(0));
+  await waitFor(() => expect(downloadOfflineLibrary).toHaveBeenCalledOnce());
+  expect(vi.mocked(downloadOfflineLibrary).mock.calls[0][0]).toEqual(auth.user);
+});

@@ -1,6 +1,6 @@
 import { liveQuery } from 'dexie';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useDocumentVisibility, useNetwork, useWindowEvent } from '@mantine/hooks';
+import { useCallbackRef, useDocumentVisibility, useNetwork, useWindowEvent } from '@mantine/hooks';
 import { useActiveRef } from '../hooks/useActiveRef';
 import { useAuth } from './AuthContext';
 import { offlineLibrary } from '../lib/offlineLibrary';
@@ -51,7 +51,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   const reportSource = useCallback((downloaded: boolean) => setUsingDownload(downloaded), []);
   const enabled = !!user && state?.accountId === user.id && state.enabled;
   const { persisted, request: requestPersistence } = usePersistentStorage(enabled);
-  const refresh = useCallback(async (force = false) => {
+  const refresh = useCallback(async function refresh(force = false): Promise<void> {
     if (!mountedRef.current || !user || navigator.onLine === false || controller.current || (!force && holds.current)) return;
     const currentSession = () => {
       const stored = getStoredUser();
@@ -96,18 +96,17 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
         const latest = mountedRef.current ? await readState().catch(() => undefined) : undefined;
         // A save landed while this sync ran: its snapshot predates the save.
         if (ran && !abort.signal.aborted && (writeSerial.current !== serial ||
-            (latest?.pending?.length && latest.localRevision !== initialRevision))) void refreshRef.current();
+            (latest?.pending?.length && latest.localRevision !== initialRevision))) void refresh();
       }
     }
   }, [user, logout, readState, mountedRef]);
-  const refreshRef = useRef(refresh);
-  useEffect(() => { refreshRef.current = refresh; }, [refresh]);
+  const refreshLatest = useCallbackRef(refresh);
   const holdRefresh = useCallback((hold: boolean) => {
     if (!hold) return noop;
     holds.current++;
     setActivity(true);
-    return () => { holds.current--; setActivity(holds.current > 0); if (!holds.current) void refreshRef.current(); };
-  }, []);
+    return () => { holds.current--; setActivity(holds.current > 0); if (!holds.current) void refreshLatest(); };
+  }, [refreshLatest]);
   const markLibraryChanged = useCallback(async (change: LibraryChange) => {
     if (!user || getStoredUser()?.token !== user.token) return;
     writeSerial.current++;
@@ -118,8 +117,8 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       flagFailedWrite(user.id);
       setError('Saved to the server. Refresh your offline library before going offline.');
     }
-    void refreshRef.current();
-  }, [user]);
+    void refreshLatest();
+  }, [user, refreshLatest]);
   const enable = useCallback(async () => {
     if (!user || getStoredUser()?.id !== user.id) return;
     setError('');
@@ -148,7 +147,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     const subscription = liveQuery(() => offlineLibrary.status()).subscribe({ next: setState, error: err => { setState(undefined); setError(`Offline storage unavailable: ${errorMessage(err)}`); } });
     return () => subscription.unsubscribe();
   }, []);
-  useEffect(() => { if (visibility === 'visible') void refreshRef.current(); }, [visibility]);
+  useEffect(() => { if (visibility === 'visible') void refreshLatest(); }, [visibility, refreshLatest]);
   useEffect(() => {
     return () => controller.current?.abort();
   }, []);
@@ -168,12 +167,12 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       if (current && current.accountId !== user?.id) {
         await offlineLibrary.disable(current.accountId);
         await readState();
-      } else if (user) void refreshRef.current();
+      } else if (user) void refreshLatest();
     }).catch(err => { if (active) setError(`Offline storage unavailable: ${errorMessage(err)}`); });
     return () => { active = false; controller.current?.abort(); };
-  }, [user, readState]);
-  useWindowEvent('online', () => { void refreshRef.current(); });
-  useWindowEvent('focus', () => { void readState().then(() => refreshRef.current()).catch(() => {}); });
+  }, [user, readState, refreshLatest]);
+  useWindowEvent('online', () => { void refreshLatest(); });
+  useWindowEvent('focus', () => { void readState().then(() => refreshLatest()).catch(() => {}); });
   useWindowEvent('storage', (event) => {
     if (event.key === USER_STORAGE_KEY) { controller.current?.abort(); void readState().catch(() => {}); }
   });

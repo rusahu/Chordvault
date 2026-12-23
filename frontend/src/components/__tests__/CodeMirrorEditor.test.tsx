@@ -6,8 +6,12 @@ import { undo, redo } from '@codemirror/commands';
 import { diagnosticCount, forceLinting, forEachDiagnostic } from '@codemirror/lint';
 import { openSearchPanel, replaceAll, SearchQuery, setSearchQuery } from '@codemirror/search';
 import { CodeMirrorEditor } from '../CodeMirrorEditor';
+import { useI18n } from '../../context/I18nContext';
 
-vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
+vi.mock('../../context/I18nContext', async () => {
+  const mock = await import('../../test/i18nMock');
+  return { useI18n: vi.fn(mock.useI18n) };
+});
 
 function editor(container: HTMLElement) {
   return EditorView.findFromDOM(container.querySelector('.cm-editor')!)!;
@@ -48,6 +52,22 @@ it('uses the latest callback and accepts external content without recreating the
   act(() => view.dispatch({ changes: { from: view.state.doc.length, insert: '!' } }));
   expect(newChange).toHaveBeenLastCalledWith('[D]恩典!');
   expect(oldChange).not.toHaveBeenCalled();
+});
+
+it('uses the latest diagnostic translation and ready handler without rebuilding', async ({ onTestFinished }) => {
+  const ready = vi.fn();
+  const { container, rerender, unmount } = render(<CodeMirrorEditor value="[C]a" onChange={vi.fn()} />);
+  const view = editor(container);
+  onTestFinished(() => { vi.mocked(useI18n).mockReset(); });
+  vi.mocked(useI18n).mockReturnValue({ ...useI18n(), tReplace: () => 'Updated translation' });
+  rerender(<CodeMirrorEditor value="[C]a" onChange={vi.fn()} onViewReady={ready} />);
+  act(() => view.dispatch({ changes: { from: 0, to: 3, insert: '[Xq7]' } }));
+  act(() => forceLinting(view));
+  await vi.waitFor(() => expect(diagnosticCount(view.state)).toBe(1));
+  forEachDiagnostic(view.state, d => expect(d.message).toBe('Updated translation'));
+  expect(editor(container)).toBe(view);
+  unmount();
+  expect(ready).toHaveBeenCalledExactlyOnceWith(null);
 });
 
 it('names the text box and focuses it when asked', () => {
