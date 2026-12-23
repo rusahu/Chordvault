@@ -77,7 +77,10 @@ it('waits for an explicit Google link before entering the existing account', asy
     .mockResolvedValueOnce({ enrollment: true, username: 'Singer', google: true });
   const navigate = vi.fn();
   render(<AuthView navigate={navigate} />);
-  await screen.findByRole('button', { name: 'Continue with Google' });
+  const google = await screen.findByRole('button', { name: 'Continue with Google' });
+  expect(screen.getByText(/First time linking Google/)).toBeInTheDocument();
+  const submit = screen.getByRole('button', { name: 'auth.signIn' });
+  expect(submit.compareDocumentPosition(google) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   fireEvent.change(screen.getByLabelText('auth.username'), { target: { value: 'Singer' } });
   fireEvent.change(screen.getByLabelText('auth.password'), { target: { value: 'password' } });
   fireEvent.click(document.querySelector('#auth-submit')!);
@@ -92,4 +95,18 @@ it('hides password sign-in when only Google is enabled', async () => {
   await screen.findByRole('button', { name: 'Continue with Google' });
   expect(screen.queryByLabelText('auth.password')).toBeNull();
   expect(document.querySelector('#auth-submit')).toBeNull();
+});
+
+it('explains an unlinked Google account without suggesting cancellation or registration', async () => {
+  history.replaceState(null, '', '/?signin=unlinked#auth');
+  api.mockResolvedValueOnce({ passwordEnabled: true, googleEnabled: true, allowRegistration: false });
+  render(<AuthView navigate={vi.fn()} />);
+  await screen.findByRole('button', { name: 'Continue with Google' });
+  const alert = screen.getByRole('alert');
+  expect(alert).toHaveTextContent(/not linked/i);
+  expect(alert).toHaveTextContent(/username and password/i);
+  expect(alert).toHaveTextContent(/Link Google/);
+  expect(alert).not.toHaveTextContent(/cancelled/i);
+  expect(location.search).toBe('');
+  history.replaceState(null, '', '/');
 });

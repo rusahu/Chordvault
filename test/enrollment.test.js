@@ -79,6 +79,27 @@ test('legacy membership requires proof, enrolls once and rejects stale browser w
   assert.equal((await request('private', { cookie })).status, 401);
 });
 
+test('direct Google login before enrollment explains linking without creating an account', async t => {
+  const { request, accounts } = await setup(t, { google, logger: { disabled: true } });
+  const provider = accounts.context.socialProviders[0];
+  t.mock.method(provider, 'validateAuthorizationCode', async () => ({ accessToken: randomUUID() }));
+  t.mock.method(provider, 'getUserInfo', async () => ({
+    user: { email: 'unlinked@example.com', emailVerified: true, name: 'Singer' }, data: { sub: 'unlinked' },
+  }));
+  const attempt = async outcome => {
+    const start = await request('auth/google', { body: { intent: 'login' } });
+    const state = new URL((await start.json()).url).searchParams.get('state');
+    const path = 'auth/callback/google?' + new URLSearchParams({ state, ...outcome });
+    const result = await request(path, { cookie: cookies(start) });
+    assert.equal(result.status, 302);
+    return result.headers.get('location');
+  };
+  assert.equal(await attempt({ code: 'fixture' }), '/?signin=unlinked#auth');
+  assert.equal(await attempt({ error: 'access_denied' }), '/?signin=cancelled#auth');
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM user').get().n, 0);
+  assert.equal(User.count().count, 0);
+});
+
 test('a Google callback is bound to the initiating browser, membership and current eligibility', async t => {
   const { request, accounts } = await setup(t, { google });
   const [provider] = (await accounts.auth.$context).socialProviders;
