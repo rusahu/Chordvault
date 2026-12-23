@@ -43,7 +43,7 @@ export function AdminUserCard({ target, actor, busy, onSetRole, onResetPassword,
               {isTargetAdmin ? t('admin.demote') : t('admin.promote')}
             </Button>
           )}
-          <Button variant="default" size="xs" disabled={busy} onClick={() => onResetPassword(target.id, target.username)}>{t('admin.resetPassword')}</Button>
+          {actor?.passwordEnabled !== false && <Button variant="default" size="xs" disabled={busy} onClick={() => onResetPassword(target.id, target.username)}>{t('admin.resetPassword')}</Button>}
           <Button variant="default" size="xs" disabled={busy} onClick={() => onSetDisabled(target.id, !target.disabled)}>{target.disabled ? t('admin.enable') : t('admin.disable')}</Button>
           <Button color="red" size="xs" disabled={busy} onClick={() => onDelete(target.id, target.username)}>{t('admin.delete')}</Button>
         </Group></Stack>

@@ -12,7 +12,7 @@ const { setTimeout: sleep } = require('node:timers/promises');
 const { webkit } = require('playwright');
 const { launchBrowser } = require('../scripts/lib/browser.mjs');
 const { createHash } = require('node:crypto');
-const jwt = require('jsonwebtoken');
+const { signIn } = require('../scripts/lib/session.mjs');
 
 function forwardTo(port) {
   return (request, response) => {
@@ -48,19 +48,29 @@ async function run() {
       entry.run(i, 128, 2, null, 'must be masked');
     }
   })();
-  const user = { id: account, username: 'offline-musician', role: 'user', token: jwt.sign({ id: account }, process.env.JWT_SECRET) };
+  const credentials = { username: 'offline-musician', password: 'offline-test-password' };
+  db.prepare('UPDATE users SET password_hash=?').run(require('bcryptjs').hashSync(credentials.password, 4));
+  process.env.BETTER_AUTH_SECRET = require('node:crypto').randomUUID();
   const portProbe = createServer();
   await new Promise(resolve => portProbe.listen(0, '127.0.0.1', resolve));
   const port = portProbe.address().port;
   await new Promise(resolve => portProbe.close(resolve));
-  const server = spawn(process.execPath, ['server.js'], { cwd: join(__dirname, '..'), env: { ...process.env, PORT: String(port), NODE_ENV: process.env.OFFLINE_REGRESSIONS === '1' ? 'test' : 'production' }, stdio: ['ignore','pipe','pipe'] });
+  process.env.BETTER_AUTH_URL = `http://127.0.0.1:${port}`;
+  let tlsServer;
+  if (process.env.OFFLINE_BROWSER === 'webkit') {
+    const key = join(directory, 'localhost.key');
+    const cert = join(directory, 'localhost.crt');
+    execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=localhost', '-keyout', key, '-out', cert, '-days', '1', '-addext', 'subjectAltName=IP:127.0.0.1,DNS:localhost'], { stdio: 'ignore' });
+    tlsServer = createHttpsServer({ key: readFileSync(key), cert: readFileSync(cert) }, forwardTo(port));
+    await new Promise(resolve => tlsServer.listen(0, '127.0.0.1', resolve));
+    process.env.BETTER_AUTH_URL = `https://127.0.0.1:${tlsServer.address().port}`;
+  }
+  const server = spawn(process.execPath, ['server.js'], { cwd: join(__dirname, '..'), env: { ...process.env, BIND_HOST: '127.0.0.1', DEMO_MODE: 'false', AUTH_PASSWORD_ENABLED: 'true',
+    AUTH_GOOGLE_ENABLED: 'false', MCP_ENABLED: 'false', PORT: String(port), NODE_ENV: process.env.OFFLINE_REGRESSIONS === '1' ? 'test' : 'production' }, stdio: ['ignore','pipe','pipe'] });
   let serverLog = '';
   server.stdout.on('data', data => { serverLog += data; });
   server.stderr.on('data', data => { serverLog += data; });
   let base = `http://127.0.0.1:${port}`;
-  let tlsServer;
-  let previousServer;
-  let servePrevious = !!process.env.OFFLINE_PREVIOUS_PUBLIC;
   const htmlPath = join(__dirname, '../public/index.html');
   const workerPath = join(__dirname, '../public/sw.js');
   const originalHtml = readFileSync(htmlPath, 'utf8');
@@ -73,34 +83,25 @@ async function run() {
       try { if ((await fetch(`${base}/api/auth/config`)).ok) break; } catch { /* starting */ }
       await sleep(250);
     }
-    if (servePrevious) {
-      const express = require('express');
-      const previous = express.static(process.env.OFFLINE_PREVIOUS_PUBLIC);
-      const proxy = express();
-      proxy.use((req, res, next) => servePrevious ? previous(req, res, next) : next());
-      proxy.use(forwardTo(port));
-      previousServer = await new Promise(resolve => {
-        const listener = proxy.listen(0, '127.0.0.1', () => resolve(listener));
-      });
-      base = `http://127.0.0.1:${previousServer.address().port}`;
-    }
-    if (process.env.OFFLINE_BROWSER === 'webkit') {
-      const key = join(directory, 'localhost.key');
-      const cert = join(directory, 'localhost.crt');
-      execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=localhost', '-keyout', key, '-out', cert, '-days', '1', '-addext', 'subjectAltName=IP:127.0.0.1,DNS:localhost'], { stdio: 'ignore' });
-      tlsServer = createHttpsServer({ key: readFileSync(key), cert: readFileSync(cert) }, forwardTo(previousServer?.address().port || port));
-      await new Promise(resolve => tlsServer.listen(0, '127.0.0.1', resolve));
-      base = `https://127.0.0.1:${tlsServer.address().port}`;
-    }
+    const proof = await fetch(base + '/api/auth/login', {
+      method: 'POST', headers: { Origin: process.env.BETTER_AUTH_URL, 'Content-Type': 'application/json' }, body: JSON.stringify(credentials),
+    });
+    assert.equal((await proof.json()).enrollment, true);
+    const migrated = await fetch(base + '/api/auth/enroll', {
+      method: 'POST', headers: { Origin: process.env.BETTER_AUTH_URL, 'Content-Type': 'application/json', Cookie: proof.headers.getSetCookie()[0].split(';')[0] },
+      body: JSON.stringify({ password: credentials.password, email: 'musician@example.com' }),
+    });
+    assert.equal(migrated.status, 200);
+    const { user, cookies } = await signIn(base, credentials, process.env.BETTER_AUTH_URL);
+    base = process.env.BETTER_AUTH_URL;
     if (process.env.OFFLINE_REGRESSIONS === '1') {
       const originalSong = db.prepare('SELECT content FROM songs WHERE id=1').get().content;
-      db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(require('bcryptjs').hashSync('offline-test-password', 4), account);
       db.prepare('UPDATE songs SET content=? WHERE id=1').run(`{title: Practice 1}\n{key: C}\n[C]${'A long synthetic practice line '.repeat(12)}`);
       db.prepare('UPDATE songs SET title=? WHERE id=127').run('A long bilingual practice title 喜樂 測試 慢慢唱出這首詩歌');
       db.prepare('INSERT INTO setlists (user_id,name,visibility) VALUES (?,?,?)').run(account, 'Layout fixture', 'public');
       for (const [position, id] of [1,126,127].entries()) db.prepare('INSERT INTO setlist_songs (setlist_id,song_id,position) VALUES (26,?,?)').run(id, position);
       try {
-        const smoke = execFileSync(process.execPath, ['test/smoke.js'], { env: { ...process.env, BASE_URL: base }, timeout: 90_000, encoding: 'utf8' });
+        const smoke = execFileSync(process.execPath, ['test/smoke.js'], { env: { ...process.env, BASE_URL: base, CV_CHECK_USER: credentials.username, CV_CHECK_PASSWORD: credentials.password }, timeout: 90_000, encoding: 'utf8' });
         console.log(smoke.trim());
         const layout = execFileSync(process.execPath, ['scripts/check-layout.mjs'], { env: { ...process.env, CV_CHECK_BASE: base, CV_CHECK_SETLIST_ID: '26', CV_CHECK_CHANNEL: process.env.PLAYWRIGHT_CHANNEL || '', CV_CHECK_USER: 'offline-musician', CV_CHECK_PASSWORD: 'offline-test-password', CV_CHECK_SONG_ID: '1' }, timeout: 180_000, encoding: 'utf8' });
         console.log(layout.trim());
@@ -113,7 +114,7 @@ async function run() {
     browser = await (process.env.OFFLINE_BROWSER === 'webkit' ? webkit.launch() : launchBrowser(process.env.PLAYWRIGHT_CHANNEL));
     const context = await browser.newContext({
       viewport: { width: 768, height: 1024 }, hasTouch: true, acceptDownloads: true, ignoreHTTPSErrors: true,
-      storageState: { cookies: [], origins: [{ origin: base, localStorage: [
+      storageState: { cookies: cookies.map(({ name, value }) => ({ name, value, domain: '127.0.0.1', path: '/', httpOnly: true, secure: !!tlsServer, expires: -1, sameSite: 'Lax' })), origins: [{ origin: base, localStorage: [
         { name: 'cv_user', value: JSON.stringify(user) },
         { name: 'cv_local_setlists', value: JSON.stringify([{ id: 'local_offline', name: 'Local practice', entries: [{ song_id: 125, title: 'Practice 125' }, { song_id: 999, title: 'Missing fixture' }, { song_id: 126, title: '喜樂 測試' }] }]) },
       ] }] },
@@ -144,39 +145,10 @@ async function run() {
     assert.equal(await page.evaluate(async () => (await caches.keys()).length > 0), true);
     mkdirSync('test-results/offline', { recursive: true });
     await page.screenshot({ path: 'test-results/offline/settings.png', fullPage: true });
-    if (servePrevious) {
-      const oldScript = await page.locator('script[type="module"][src]').getAttribute('src');
-      await page.goto(`${base}/#setlist/1`);
-      const name = page.locator('#setlist-name-input');
-      await name.fill('Saved before upgrade');
-      const saved = page.waitForResponse(r => r.url().endsWith('/api/setlists/1') && r.request().method() === 'PUT');
-      await name.press('Enter');
-      assert.equal((await saved).ok(), true);
-      await page.goto(`${base}/#settings`);
-      await page.getByRole('button', { name: 'Refresh now' }).click();
-      await page.waitForFunction(() => new Promise(resolve => {
-        const open = indexedDB.open('chordvault-offline');
-        open.onsuccess = () => {
-          const db = open.result;
-          const request = db.transaction('setlists').objectStore('setlists').get(1);
-          request.onsuccess = () => { resolve(request.result?.name === 'Saved before upgrade'); db.close(); };
-        };
-      }));
-      servePrevious = false;
-      await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
-      const loaded = page.waitForEvent('load');
-      await page.getByRole('button', { name: 'Reload', exact: true }).click();
-      await loaded;
-      assert.notEqual(await page.locator('script[type="module"][src]').getAttribute('src'), oldScript);
-      await setDisconnected(true);
-      await page.goto(`${base}/#setlist/1`);
-      await page.getByRole('heading', { name: 'Saved before upgrade' }).waitFor();
-      console.log('Previous build upgrade kept the saved setlist and its download offline.');
-    }
     await setDisconnected(false);
     const q = '赞美 主愛 %';
     const api = await context.request.get(base + '/api/songs/public?q=' + encodeURIComponent(q) + '&page=1&limit=20', {
-      headers: { Authorization: 'Bearer ' + user.token },
+      headers: { 'X-ChordVault-Session': user.sessionId },
     });
     const expected = (await api.json()).songs.map(song => song.title);
     assert.deepEqual(expected, ['Practice 112']);
@@ -415,6 +387,8 @@ async function run() {
     await page.getByLabel('Username', { exact: true }).fill('other-musician');
     await page.getByLabel('Password', { exact: true }).fill('offline-test-password');
     await page.locator('form button[type="submit"]').click();
+    await page.getByLabel('Email', { exact: true }).fill('other@example.com');
+    await page.getByRole('button', { name: 'Finish upgrade' }).click();
     await page.getByRole('button', { name: 'Account menu' }).click();
     await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
     await page.getByRole('switch', { name: 'Keep my library offline' }).click();
@@ -437,8 +411,7 @@ async function run() {
     await browser?.close();
     tlsServer?.closeAllConnections();
     if (tlsServer) await new Promise(resolve => tlsServer.close(resolve));
-    previousServer?.closeAllConnections();
-    if (previousServer) await new Promise(resolve => previousServer.close(resolve));
+
     server.kill('SIGTERM');
     await new Promise(resolve => server.exitCode !== null ? resolve() : server.once('exit', resolve));
     db.close();

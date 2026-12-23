@@ -19,7 +19,7 @@ function stubSiteverify(t, reply) {
   t.after(() => { globalThis.fetch = original; delete process.env.TURNSTILE_SECRET_KEY; });
   return calls;
 }
-const register = (request, username) => request('/api/auth/register', { method: 'POST', body: { username, password: 'secret1', turnstile_token: 'tok en' } });
+const register = (request, username) => request('/api/auth/register', { method: 'POST', body: { username, email: username + '@example.com', password: 'secret1', turnstile_token: 'tok en' } });
 
 test('sends the secret and token as a form with a timeout', async t => {
   const calls = stubSiteverify(t, async () => ({ json: async () => ({ success: true }) }));

@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { createOfflineLibrary } from '../offlineLibrary';
 import { downloadOfflineLibrary } from '../offlineDownload';
-const user = { id: 1, username: 'demo', token: 'token', role: 'user' };
+const user = { id: 1, username: 'demo', sessionId: 'token', role: 'user' };
 let library: ReturnType<typeof createOfflineLibrary>;
 beforeEach(async () => { library = createOfflineLibrary(crypto.randomUUID()); await library.enable(1); });
 afterEach(async () => { await library.db.delete(); vi.unstubAllGlobals(); });
@@ -10,7 +10,7 @@ it('downloads with authorization and commits only a complete response', async ()
   const fetcher = vi.fn().mockResolvedValue(new Response(JSON.stringify({ schemaVersion: 1, accountId: 1, songs: [], catalog: [], setlists: [] }), { headers: { ETag: 'A' } }));
   vi.stubGlobal('fetch', fetcher);
   await downloadOfflineLibrary(user, library, new AbortController().signal);
-  expect(fetcher.mock.calls[0][1].headers.Authorization).toBe('Bearer token');
+  expect(fetcher.mock.calls[0][1].headers['X-ChordVault-Session']).toBe('token');
   expect((await library.state())?.revision).toBe('A');
 });
 

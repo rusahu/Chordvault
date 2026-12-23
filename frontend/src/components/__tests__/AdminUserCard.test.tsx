@@ -6,8 +6,8 @@ const { demo } = vi.hoisted(() => ({ demo: { demoMode: false } }));
 vi.mock('../../context/DemoContext', () => ({ useDemo: () => demo }));
 vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (k: string) => k, tReplace: (k: string) => k }) }));
 
-const owner: User = { id: 1, username: 'boss', role: 'owner', token: 't' };
-const admin: User = { id: 5, username: 'helper', role: 'admin', token: 't' };
+const owner: User = { id: 1, username: 'boss', role: 'owner', sessionId: 't' };
+const admin: User = { id: 5, username: 'helper', role: 'admin', sessionId: 't' };
 const member: AdminUser = { id: 2, username: 'member', role: 'user', disabled: false, song_count: 3, created_at: '2026-01-01' };
 const handlers = { onSetRole: vi.fn(), onResetPassword: vi.fn(), onSetDisabled: vi.fn(), onDelete: vi.fn() };
 

@@ -20,7 +20,7 @@ FROM node:26-alpine
 RUN apk add --no-cache su-exec
 WORKDIR /app
 COPY --from=backend /app/node_modules ./node_modules
-COPY server.js ./
+COPY package.json server.js ./
 COPY lib/ ./lib/
 COPY shared/ ./shared/
 COPY routes/ ./routes/

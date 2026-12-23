@@ -4,6 +4,7 @@ export interface SetlistEntry {
   song_id: number;
   title: string;
   artist: string;
+  display_name?: string;
   username?: string;
   key?: string | null;
   tags?: string | null;
@@ -31,6 +32,7 @@ export interface Setlist {
   event_date: string | null;
   user_id?: number;
   song_count?: number;
+  display_name?: string;
   username?: string;
   entries: SetlistEntry[];
   created_at?: string;
@@ -45,6 +47,7 @@ export interface SetlistListItem {
   visibility: string;
   event_date: string | null;
   song_count: number;
+  display_name?: string;
   username?: string;
   created_at?: string;
   updated_at?: string;

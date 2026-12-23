@@ -1,4 +1,9 @@
 node_modules/
+frontend/node_modules/
+frontend/.env*
+frontend/dist/
+test-results/
+.env.*
 data/
 .env
 .git/

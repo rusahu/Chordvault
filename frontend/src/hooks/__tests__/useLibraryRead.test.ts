@@ -5,7 +5,7 @@ import { failedWrite } from '../../lib/offlineChanges';
 import { ApiError } from '../../lib/api';
 import { offlineLibrary } from '../../lib/offlineLibrary';
 
-const { call, auth } = vi.hoisted(() => ({ call: vi.fn(), auth: { user: null as { id: number; token: string } | null } }));
+const { call, auth } = vi.hoisted(() => ({ call: vi.fn(), auth: { user: null as { id: number; sessionId: string } | null } }));
 vi.mock('../useApi', () => ({ useApi: () => call }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
 const offline = vi.hoisted(() => ({ reportSource: vi.fn(), refresh: vi.fn() }));
@@ -14,7 +14,7 @@ vi.mock('../../context/OfflineContext', () => ({ useOffline: () => context.value
 
 const sunday = { id: 5, name: 'Sunday', entries: [] };
 beforeEach(() => {
-  call.mockReset(); auth.user = { id: 1, token: 't' };
+  call.mockReset(); auth.user = { id: 1, sessionId: 't' };
   offline.reportSource.mockClear(); offline.refresh.mockClear(); context.value = null;
   localStorage.setItem('cv_user', JSON.stringify(auth.user));
 });
@@ -83,7 +83,7 @@ it('asks the server for songs that are not downloaded', async () => {
 
 it("does not serve another account's download", async () => {
   downloaded();
-  localStorage.setItem('cv_user', JSON.stringify({ id: 2, token: 'x' }));
+  localStorage.setItem('cv_user', JSON.stringify({ id: 2, sessionId: 'x' }));
   call.mockResolvedValue({ ...amazing, title: 'Server' });
   const { result } = renderHook(() => useLibraryRead());
   await expect(result.current.getSong(3)).resolves.toMatchObject({ title: 'Server' });
@@ -154,7 +154,7 @@ it('ignores a former session’s setlist denial before public fallback or evicti
   const change = vi.spyOn(offlineLibrary, 'change');
   const denied = new ApiError('Setlist not found', 404);
   call.mockImplementationOnce(() => {
-    localStorage.setItem('cv_user', JSON.stringify({ id: 1, token: 'replacement' }));
+    localStorage.setItem('cv_user', JSON.stringify({ id: 1, sessionId: 'replacement' }));
     return Promise.reject(denied);
   });
   const { result } = renderHook(() => useLibraryRead());

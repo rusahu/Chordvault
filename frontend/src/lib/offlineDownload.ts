@@ -7,7 +7,7 @@ export async function downloadOfflineLibrary(user: User, library = offlineLibrar
   const ticket = await library.beginRefresh(user.id);
   if (!ticket) return false;
   const current = await library.state();
-  const headers = authHeaders(user.token);
+  const headers = authHeaders(user.sessionId);
   const failure = failedWrite(user.id);
   if (!failure && !current?.fullRefresh && current?.revision) headers['If-None-Match'] = current.revision;
   for (let attempt = 0; attempt < 2; attempt++) {

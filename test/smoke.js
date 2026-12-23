@@ -2,6 +2,14 @@
 const assert = require('node:assert/strict');
 const { checkActionBar } = require('./action-bars');
 const { launchBrowser } = require('../scripts/lib/browser.mjs');
+const { signIn, scriptCredentials } = require('../scripts/lib/session.mjs');
+
+async function authenticate(page, base) {
+  const { user, cookies } = await signIn(base, scriptCredentials());
+  await page.context().addCookies(cookies);
+  await page.addInitScript(account => localStorage.setItem('cv_user', JSON.stringify(account)), user);
+  return user;
+}
 const { setTimeout: sleep } = require('node:timers/promises');
 
 // Composite the translucent badge over its actual ancestors before computing WCAG contrast.
@@ -34,12 +42,13 @@ async function textContrast(locator, pseudo = null) {
 async function checkReadability(browser, baseUrl, theme) {
   const page = await browser.newPage({ colorScheme: theme, serviceWorkers: 'block' });
   page.setDefaultTimeout(7000);
+  await authenticate(page, baseUrl);
   await page.addInitScript(theme => {
-    localStorage.setItem('cv_user', JSON.stringify({ id: 1, username: 'tester', token: 'test' }));
+
     localStorage.setItem('cv_theme', theme);
   }, theme);
   await page.route('**/api/songs/1', r => r.fulfill({ json: { id: 1, title: 'Test', content: '[C]Verse [G]one' } }));
-  await page.route('**/api/settings/*', r => r.fulfill({ json: { languages: [], models: [], model: '', defaultPrompt: '', prompt: null, hasKey: false } }));
+  await page.route('**/api/settings/{languages,ocr-model,ocr-prompt,gemini-key}', r => r.fulfill({ json: { languages: [], models: [], model: '', defaultPrompt: '', prompt: null, hasKey: false } }));
   await page.goto(baseUrl + '/#song/1/edit');
   await page.getByRole('textbox', { name: 'Song chord chart' }).waitFor();
   await checkActionBar(page.locator('.editor-action-bar'));
@@ -48,6 +57,7 @@ async function checkReadability(browser, baseUrl, theme) {
   assert.ok(hint >= 4.5 && badge >= 4.5, theme + ' contrast for placeholder ' + hint + ' and ChordPro ' + badge);
   await page.goto(baseUrl + '/#settings');
   const keyLink = page.getByRole('link', { name: 'aistudio.google.com/apikey' });
+  await keyLink.waitFor({ state: 'visible' });
   assert.equal(await keyLink.evaluate(el => getComputedStyle(el).textDecorationLine), 'underline');
   await page.close();
 }
@@ -194,11 +204,11 @@ async function checkReordering(page, width) {
 async function checkDraft(browser, baseUrl, width) {
   const page = await browser.newPage({ viewport: { width, height: width === 800 ? 1190 : 900 }, hasTouch: true, serviceWorkers: 'block' });
   page.setDefaultTimeout(7000);
-  const setlist = { id: 7, user_id: 1, name: 'Practice', visibility: 'public', entries: [31, 32].map(entry_id => ({
+  const user = await authenticate(page, baseUrl);
+  const setlist = { id: 7, user_id: user.id, name: 'Practice', visibility: 'public', entries: [31, 32].map(entry_id => ({
     entry_id, song_id: 1, title: 'Repeated', content: '[C]Verse',
   })) };
   if (width === 1440) await page.addInitScript(() => Object.defineProperty(window, 'navigation', { value: undefined }));
-  await page.addInitScript(() => localStorage.setItem('cv_user', JSON.stringify({ id: 1, username: 'tester', token: 'test' })));
   await page.route('**/api/setlists/7', r => r.fulfill({ json: setlist }));
   const list = baseUrl + '/#setlist/7';
   const playback = list + '/play?entry=31';

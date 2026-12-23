@@ -21,6 +21,7 @@ const setlistId = db.prepare("INSERT INTO setlists (user_id, name) VALUES (?, 's
 const token = jwt.sign({ id: userId }, process.env.JWT_SECRET);
 
 const app = express();
+app.locals.resolveSession = require('./helpers/fixtureSession').fixtureSession;
 app.use(express.json());
 app.use('/api', createSetlistsRouter());
 app.use(errorHandler);

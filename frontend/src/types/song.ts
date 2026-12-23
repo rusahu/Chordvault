@@ -9,6 +9,7 @@ export interface Song {
   tags: string | null;
   language: string;
   format_detected: string | null;
+  display_name?: string;
   username: string;
   user_id: number;
   parent_id: number | null;
@@ -28,6 +29,7 @@ export interface SongListItem {
   tags: string | null;
   language: string;
   visibility: string;
+  display_name?: string;
   username: string;
   youtube_url?: string | null;
   version_count?: number;
@@ -35,9 +37,10 @@ export interface SongListItem {
 
 export interface Correction {
   needs_target: boolean;
-  targets?: Pick<SongVersion, 'id' | 'title' | 'username'>[];
+  targets?: Pick<SongVersion, 'id' | 'title' | 'username' | 'display_name'>[];
   id: number;
   content: string;
+  display_name?: string;
   username: string;
   created_at: string;
 }
@@ -45,6 +48,7 @@ export interface Correction {
 export interface SongVersion {
   id: number;
   title: string;
+  display_name?: string;
   username: string;
   parent_id: number | null;
   youtube_url: string | null;

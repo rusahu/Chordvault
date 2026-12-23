@@ -27,15 +27,20 @@ const publicSongCount = async base => {
   return (await songs.json()).length;
 };
 
-async function check(demo) {
-  const name = `chordvault-ci-${process.pid}-${demo ? 'demo' : 'normal'}`;
+async function check(demo, mcp) {
+  const name = `chordvault-ci-${process.pid}-${demo ? 'demo' : mcp ? 'mcp' : 'normal'}`;
   const volume = `${name}-data`;
   const started = Date.now();
   try {
-    docker('run', '-d', '--name', name, '-p', '127.0.0.1::3100', '-v', `${volume}:/app/data`,
-      '-e', 'JWT_SECRET=disposable-ci-secret', '-e', 'NODE_ENV=production', '-e', `DEMO_MODE=${demo}`, image);
+    const secret = require('node:crypto').randomUUID();
+    const start = () => docker('run', '-d', '--name', name, '-p', '127.0.0.1::3100', '-v', `${volume}:/app/data`,
+      '-e', 'JWT_SECRET=disposable-ci-secret', '-e', 'BETTER_AUTH_SECRET=' + secret, '-e', 'NODE_ENV=production', '-e', `DEMO_MODE=${demo}`, '-e', `MCP_ENABLED=${mcp}`, image);
+    start();
     const { base, config } = await waitForReady(name);
     assert.equal(config.demoMode, demo);
+    const status = docker('exec', name, 'node', '-e',
+      "fetch('http://localhost:3100/mcp').then(response => console.log(response.status))");
+    assert.equal(status, mcp && !demo ? '401' : '404');
     const page = await fetch(base, { signal: AbortSignal.timeout(5000) });
     assert.equal(page.status, 200);
     assert.match(page.headers.get('content-type'), /text\/html/);
@@ -55,18 +60,20 @@ async function check(demo) {
     assert.equal((await fetch(new URL(font[1], base), { signal: AbortSignal.timeout(5000) })).status, 200);
     if (demo) {
       const login = await fetch(`${base}/api/auth/login`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:3100' },
         body: JSON.stringify(DEMO_ACCOUNT), signal: AbortSignal.timeout(5000),
       });
       assert.equal(login.status, 200);
-      assert.ok((await login.json()).token);
+      assert.ok((await login.json()).sessionId);
+      assert.ok(login.headers.getSetCookie().some(cookie => /HttpOnly/i.test(cookie)));
       const seeded = await publicSongCount(base);
       assert.ok(seeded > 0, 'demo seed has no public songs');
-      docker('restart', name);
+      docker('rm', '-f', name);
+      start();
       const restarted = await waitForReady(name);
       assert.equal(await publicSongCount(restarted.base), seeded, 'demo restart changed the seeded songs');
     }
-    const result = `${demo ? 'Demo' : 'Normal'} image startup/API/assets: passed in ${((Date.now() - started) / 1000).toFixed(1)}s`;
+    const result = `${demo ? 'Demo' : mcp ? 'MCP' : 'Normal'} image startup/API/assets: passed in ${((Date.now() - started) / 1000).toFixed(1)}s`;
     console.log(result);
     if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${result}\n\n`);
   } catch (error) {
@@ -79,6 +86,7 @@ async function check(demo) {
 }
 
 (async () => {
-  await check(false);
-  await check(true);
+  await check(false, false);
+  await check(false, true);
+  await check(true, true);
 })().catch(error => { console.error(error); process.exitCode = 1; });

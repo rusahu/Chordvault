@@ -9,7 +9,7 @@ const searchKeys = [
   'cv_setlists_query', 'cv_setlists_date_from', 'cv_setlists_date_to',
   'cv_setlists_show_dates', 'cv_setlists_page',
 ];
-const user = { id: 1, username: 'demo', role: 'user', token: 'test-token' };
+const user = { id: 1, username: 'demo', role: 'user', sessionId: 'test-token' };
 
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); });
 afterEach(() => { vi.restoreAllMocks(); localStorage.clear(); sessionStorage.clear(); });

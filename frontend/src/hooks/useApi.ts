@@ -12,13 +12,15 @@ export function useApi() {
   const { markLibraryChanged } = useOffline();
 
   const call: ApiCaller = useCallback(<T = unknown>(method: string, path: string, body?: unknown): Promise<T> => {
+    if (user && !user.sessionId) return Promise.reject(new Error('Sign in to finish upgrading your account.'));
     if (method !== 'GET' && isWriteLocked()) return Promise.reject(new Error('Connect to the server to make changes.'));
-    return api<T>(method, path, body, user?.token).then(async (result) => {
+    return api<T>(method, path, body, user?.sessionId).then(async (result) => {
+      if (getStoredUser()?.sessionId !== user?.sessionId) throw new Error('Your sign-in changed. Reload and try again.');
       const change = libraryMutation(method, path, result);
       if (change) await markLibraryChanged(change);
       return result;
     }, (err) => {
-      if (user && getStoredUser()?.token === user.token && err instanceof ApiError && (err.status === 401 || err.code === 'ACCOUNT_DISABLED')) {
+      if (user && getStoredUser()?.sessionId === user.sessionId && err instanceof ApiError && (err.status === 401 || err.code === 'ACCOUNT_DISABLED')) {
         logout();
       }
       throw err;

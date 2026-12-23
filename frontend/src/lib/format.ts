@@ -21,5 +21,5 @@ export const formatBpm = (bpm: number) => `${bpm} bpm`;
 export const formatSongCount = (count: number, t: (key: string) => string) =>
   `${count} ${count !== 1 ? t('admin.songPlural') : t('admin.song')}`;
 
-export const versionLabel = (version: Pick<SongVersion, 'username' | 'youtube_url'>, index: number) =>
-  `${index + 1} (@${version.username}) ${version.youtube_url ? '▶' : ''}`;
+export const versionLabel = (version: Pick<SongVersion, 'username' | 'display_name' | 'youtube_url'>, index: number) =>
+  `${index + 1} (${version.display_name || '@' + version.username}) ${version.youtube_url ? '▶' : ''}`;

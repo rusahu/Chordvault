@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from '../App';
 
-const { call, user } = vi.hoisted(() => ({ call: vi.fn(), user: { id: 1, token: 'initial-session' } }));
+const { call, user } = vi.hoisted(() => ({ call: vi.fn(), user: { id: 1, sessionId: 'initial-session' } }));
 vi.mock('../hooks/useApi', () => ({ useApi: () => call }));
 vi.mock('../lib/api', async importOriginal => ({
   ...await importOriginal<typeof import('../lib/api')>(),
@@ -49,9 +49,9 @@ it('drops the handoff when the session changes or playback is left', async () =>
   expect(call.mock.calls.filter(([,path]) => path === '/api/setlists/7')).toHaveLength(1);
 
   latest = { ...set, name: 'New session set' };
-  const previous = user.token;
+  const previous = user.sessionId;
   try {
-    user.token = 'replacement-session';
+    user.sessionId = 'replacement-session';
     rerender(<App />);
     await waitFor(() => expect(screen.getByTestId('player')).toHaveTextContent('7:0:New session set'));
 
@@ -60,5 +60,5 @@ it('drops the handoff when the session changes or playback is left', async () =>
     latest = { ...set, name: 'Next visit' };
     await act(async () => { location.hash = '#setlist/7/play?entry=11'; });
     await waitFor(() => expect(screen.getByTestId('player')).toHaveTextContent('7:0:Next visit'));
-  } finally { user.token = previous; }
+  } finally { user.sessionId = previous; }
 });

@@ -101,7 +101,7 @@ function SongPickerContent({ onPick }: Pick<SongPickerProps, 'onPick'>) {
                           onChange={(e) => {
                             const vId = parseInt(e.target.value);
                             const v = versions.find(ver => ver.id === vId);
-                            if (v) onPick({ ...s, id: v.id, username: v.username });
+                            if (v) onPick({ ...s, id: v.id, username: v.username, display_name: v.display_name });
                           }}
                           defaultValue=""
                         >

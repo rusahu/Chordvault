@@ -54,10 +54,10 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
   // Automatic retries may outlive the session that started the download.
   const refreshLatest = useCallbackRef(refreshCurrentSession);
   const refresh = useCallback(async (force = false): Promise<void> => {
-    if (!mountedRef.current || !user || navigator.onLine === false || controller.current || (!force && holds.current)) return;
+    if (!mountedRef.current || !user?.sessionId || navigator.onLine === false || controller.current || (!force && holds.current)) return;
     const currentSession = () => {
       const stored = getStoredUser();
-      return stored?.id === user.id && stored.token === user.token;
+      return stored?.id === user.id && stored.sessionId === user.sessionId;
     };
     if (!currentSession()) return;
     const abort = new AbortController();
@@ -111,7 +111,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     return () => { holds.current--; setActivity(holds.current > 0); if (!holds.current) void refreshLatest(); };
   }, [refreshLatest]);
   const markLibraryChanged = useCallback(async (change: LibraryChange) => {
-    if (!user || getStoredUser()?.token !== user.token) return;
+    if (!user || getStoredUser()?.sessionId !== user.sessionId) return;
     writeSerial.current++;
     stale.current = true;
     try {
@@ -160,7 +160,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     controller.current = null;
     stale.current = true;
     setBusy(false);
-    // A new token for the same account keeps a waiting save and viewing-only mode.
+    // A new session for the same account keeps a waiting save and viewing-only mode.
     if (account.current !== user?.id) {
       account.current = user?.id;
       setUsingDownload(false);

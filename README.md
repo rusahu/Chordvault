@@ -122,11 +122,13 @@ services:
     volumes:
       - ./data:/app/data
     environment:
-      - JWT_SECRET=change-me-to-a-random-string
+      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET}
+      - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET}
+      - BETTER_AUTH_URL=http://localhost:3100
     restart: unless-stopped
 ```
 
-2. Start it:
+2. Set both secrets in a private `.env` file beside the Compose file. Generate each separately with `openssl rand -hex 32`. For an existing installation, first follow [Upgrading accounts](#upgrading-accounts). Then start the service.
 
 ```bash
 docker compose up -d
@@ -149,7 +151,7 @@ docker compose up -d
 git clone https://github.com/rusahu/chordvault.git
 cd chordvault
 cp .env.example .env
-# Edit .env and set a strong JWT_SECRET
+# Set separate random values for JWT_SECRET and BETTER_AUTH_SECRET
 docker compose up -d
 ```
 
@@ -163,7 +165,7 @@ cd chordvault
 npm install
 cd frontend && npm install && npm run build && cd ..
 cp .env.example .env
-# Edit .env and set a strong JWT_SECRET
+# Set separate random values for JWT_SECRET and BETTER_AUTH_SECRET
 node server.js
 ```
 
@@ -172,6 +174,7 @@ node server.js
 ### Development
 
 ```bash
+# Set BETTER_AUTH_URL=http://localhost:5173 in .env for development
 npm run dev   # Starts backend + Vite dev server with hot reload
 ```
 
@@ -193,7 +196,14 @@ A pre-commit hook (via Husky) automatically runs lint on staged files, TypeScrip
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `JWT_SECRET` | *(required)* | Secret key for signing auth tokens. **Must be set.** |
+| `JWT_SECRET` | required | Existing Gemini encryption secret. Keep it unchanged on upgrade. |
+| `BETTER_AUTH_SECRET` | required | Independent random secret of at least 32 characters |
+| `BETTER_AUTH_URL` | `http://localhost:3100` | Exact origin users visit, including the port if needed |
+| `AUTH_PASSWORD_ENABLED` | `true` | Enable username and password sign-in |
+| `AUTH_GOOGLE_ENABLED` | `false` | Enable Google sign-in |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | optional | Google web client credentials, required when Google sign-in is on |
+| `MCP_ENABLED` | `false` | Enable the Streamable HTTP endpoint and OAuth provider |
+| `MCP_ALLOWED_ORIGIN` | application origin | If set, must match the origin of `BETTER_AUTH_URL` |
 | `PORT` | `3100` | Port the server listens on |
 | `TURNSTILE_SITE_KEY` | *(optional)* | Cloudflare Turnstile site key. Enables bot protection on registration and invite redemption |
 | `TURNSTILE_SECRET_KEY` | *(optional)* | Cloudflare Turnstile secret key (pair with `TURNSTILE_SITE_KEY`) |
@@ -201,6 +211,51 @@ A pre-commit hook (via Husky) automatically runs lint on staged files, TypeScrip
 > **Registration** is disabled by default on fresh installs. The first user to register becomes the owner. After that, the owner enables registration from the admin panel or generates invite codes.
 
 > **Gemini API key** for Smart OCR is configured per-user in Settings (not an env var). Keys are stored AES-256-GCM encrypted, derived from `JWT_SECRET`. Users can also customize the OCR prompt and default Gemini model from Settings.
+
+## Upgrading accounts
+
+1. Finish any pending edits and close old tabs. Stop writes, back up the whole data directory and the existing environment file, and keep the previous image. Use a consistent SQLite backup or stop the service before copying its files. Rehearse on a copy first.
+2. Keep `JWT_SECRET` unchanged so stored Gemini keys still decrypt. Generate a separate `BETTER_AUTH_SECRET` with `openssl rand -hex 32`. Keep it stable and back it up with the database. Changing it can invalidate sessions and make encrypted provider credentials unreadable.
+3. Start with password sign-in enabled and MCP off. Existing users sign in with their exact username and password once. With password-only login, enter an email to finish enrollment. For dual login, enable Google first and choose **Link Google** during enrollment. Your songs, setlists, role and settings keep their existing account ID. You can change your display name in **Settings → Public profile**.
+4. For Google, create a web client with the exact redirect URI `https://music.example.org/api/auth/callback/google`, replacing the origin with your own. Set both Google credentials and enable Google sign-in. An already enrolled password user can link Google in Settings using the same verified email. Never register a second account to migrate a library.
+5. Before turning off passwords, every active account including the owner must sign out and sign back in with Google. Check the library and Google sign-in status in Settings. The server refuses Google-only startup while accounts are pending. If it refuses, restore password sign-in and restart. Keep an owner recovery method and a tested backup. Re-enabling passwords helps only accounts with a password.
+6. To roll back, stop writes and restore the previous image, matching database backup and environment together. Changes made after that backup will need reconciliation. Never start the previous version against a migrated database.
+
+Browser sessions use HttpOnly cookies. Reload and sign in again when a session expires. For browser writes, send the matching Origin and the session ID from `GET /api/auth/session` in `X-ChordVault-Session`. Old bearer JWTs no longer work. Move scripts to the MCP tools below. MCP credentials work only on `/mcp`.
+
+## Connecting an assistant
+
+Set `BETTER_AUTH_URL` to the public HTTPS origin, enable `MCP_ENABLED`, restart and open **Settings → Integrations**. Local HTTP is allowed on localhost and 127.0.0.1 for development. Forward the original host through your reverse proxy, including the discovery paths under `/.well-known/`. Restrict direct access to the backend port. Demo mode disables MCP.
+
+**Personal tokens.** Use a separate token per client. Read access is selected by default. Add Write for private edits and Publish for public changes, independently for songs and setlists. Creating setlists with songs also needs song read access. Tokens expire after 90 days by default, with a range of 1 to 365 days. Copy the secret once into a secret manager. Have it populate `CHORDVAULT_TOKEN` in your client environment. Never put the secret in a URL, prompt, repository or shell history.
+
+For [Codex](https://developers.openai.com/codex/mcp/), use this configuration in your local `config.toml`.
+
+```toml
+[mcp_servers.chordvault]
+url = "https://music.example.org/mcp"
+bearer_token_env_var = "CHORDVAULT_TOKEN"
+```
+
+For [Claude Code](https://code.claude.com/docs/en/mcp), use environment expansion in a trusted project's `.mcp.json`.
+
+```json
+{
+  "mcpServers": {
+    "chordvault": {
+      "type": "http",
+      "url": "https://music.example.org/mcp",
+      "headers": { "Authorization": "Bearer ${CHORDVAULT_TOKEN}" }
+    }
+  }
+}
+```
+
+**Hosted Claude.** The owner selects **Set up Claude OAuth** once. In [Claude's custom connector settings](https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp), enter the HTTPS MCP endpoint and choose your own OAuth client. Paste the displayed client ID and leave the client secret empty. The callback is `https://claude.ai/api/mcp/auth_callback`. The authorization server is your origin plus `/api/auth`. It uses authorization codes with S256 PKCE and disables dynamic registration. Sign in to ChordVault and review the requested permissions. Allow continued access only if you want the connector to refresh its authorization for up to 30 days.
+
+**Working with the library.** Ask the assistant to find a song, create a private arrangement, or build a dated setlist with each occurrence in the right key. Read the latest revision before an edit or copy. On `REVISION_CONFLICT`, reread and reconcile changes. Give each write a new UUID in `idempotency_key`. Retry an interrupted write with the identical arguments and UUID within 24 hours. External edits follow the usual offline refresh schedule. Use **Refresh now** before going offline. MCP cannot permanently delete a song or setlist, or use administrator privileges to edit another account's library.
+
+**Access management.** Rotate tokens by creating a replacement, testing it and revoking the old token. Use **Disconnect** in ChordVault to revoke hosted access. Removing a connector in the client alone may leave access active. Disabling MCP blocks calls but still allows revocation. For 401 check expiry and credentials, for 403 check the configured origin and permissions, and for 429 wait for the rate limit to reset.
 
 ## Reverse Proxy
 
@@ -428,7 +483,7 @@ All `/api/` routes are covered by IP-based rate limiting using express-rate-limi
 | Register / redeem invite (combined) | 5 requests | 1 hour |
 | Song ZIP export | 5 requests | 1 minute |
 
-Public reads must pass both the burst and sustained limits. Only valid tokens for enabled users receive the authenticated allowance. Login, registration/invite redemption and export have dedicated limits and do not consume the general quotas.
+Public reads must pass both the burst and sustained limits. Only valid sessions for enabled users receive the authenticated allowance. Login, registration/invite redemption and export have dedicated limits and do not consume the general quotas.
 
 Counters reset at the end of each client window and on server restart. They are held in memory per server process; IPv6 addresses share a quota within the library's default /56 subnet. Rate limiting is bypassed in development and test mode.
 
@@ -463,10 +518,6 @@ Server validators live in `lib/validation.js`. Public limits are shared with the
 | Limitation | Reason |
 |------------|--------|
 | CSP allows `unsafe-inline` | Required for SPA inline styles |
-| JWT stored in localStorage | Mitigated: all inputs are escaped, no XSS vectors |
-| No token revocation | 30-day expiry is acceptable for self-hosted |
-| No CSRF protection | Bearer auth via `Authorization` header is immune to CSRF |
-| No audit logging | Overkill for a small self-hosted app |
 
 </details>
 

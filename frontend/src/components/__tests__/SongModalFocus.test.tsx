@@ -8,7 +8,7 @@ import { SongPicker } from '../SongPicker';
 const { api, localSetlists, auth, toast } = vi.hoisted(() => ({
   api: vi.fn(),
   toast: vi.fn(),
-  auth: { user: null as { id: number; token: string } | null },
+  auth: { user: null as { id: number; sessionId: string } | null },
   localSetlists: { setlists: [] as { id: string; name: string; entries: unknown[] }[], addEntry: vi.fn(), create: vi.fn() },
 }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => api }));
@@ -52,7 +52,7 @@ it.each([
 });
 
 it('an earlier add request cannot dismiss or notify over a reopened dialog', async () => {
-  auth.user = { id: 1, token: 'test-token' };
+  auth.user = { id: 1, sessionId: 'test-token' };
   let finishAdd!: () => void;
   api.mockImplementation((method: string) => method === 'GET'
     ? Promise.resolve([{ id: 1, name: 'Target setlist', song_count: 0, visibility: 'private' }])

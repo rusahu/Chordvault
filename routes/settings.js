@@ -1,4 +1,5 @@
 const express = require('express');
+const { createTokenRouter } = require('./mcpTokens');
 const User = require('../lib/models/user');
 const { requireAuth } = require('../lib/auth');
 const { GEMINI_MODELS, isValidGeminiModel, resolveGeminiModel } = require('../lib/constants');
@@ -25,6 +26,18 @@ function createSettingsRouter() {
   const router = express.Router();
   router.use(validateObjectBody);
   router.use(['/settings', '/ocr'], requireAuth);
+  router.use('/settings/mcp-tokens', createTokenRouter());
+  router.use('/settings/mcp-connections', require('./mcpOAuth').connectionRouter());
+
+  router.put('/settings/display-name', (req, res) => {
+    const { displayName } = req.body;
+    if (typeof displayName !== 'string' || displayName.trim().length > 80 || /\p{Cc}/u.test(displayName)) {
+      throw new AppError('Use a single line of up to 80 characters', 400);
+    }
+    const name = displayName.trim() || null;
+    User.updateDisplayName(req.user.id, name);
+    res.json({ ...req.user, displayName: name || req.user.username });
+  });
 
   router.put('/settings/gemini-key', (req, res) => {
     const { api_key } = req.body;

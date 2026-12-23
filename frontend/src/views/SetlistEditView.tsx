@@ -342,7 +342,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
             <Text span fz={13} c="dimmed">Local Setlist (Saved in Browser)</Text>
           ) : !isEditable ? (
             <>
-              {setlist.username && <Text span fz={13} c="dimmed">By @{setlist.username}</Text>}
+              {setlist.username && <Text span fz={13} c="dimmed">By {setlist.display_name || '@' + setlist.username}</Text>}
               {date && <Text span fz={13} c="dimmed" ml={8}>{date}</Text>}
             </>
           ) : (

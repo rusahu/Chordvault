@@ -10,6 +10,8 @@ import { AppModalsProvider } from './components/AppModalsProvider';
 import { OfflineProvider } from './context/OfflineContext';
 import { OfflinePwa } from './components/OfflinePwa';
 import { App } from './App';
+import { McpConsentView } from './views/McpConsentView';
+import { AuthView } from './views/AuthView';
 import '@mantine/core/styles.css';
 import '@mantine/notifications/styles.css';
 import '@fontsource-variable/source-sans-3';
@@ -28,7 +30,8 @@ createRoot(document.getElementById('root')!).render(
                 <Notifications position="bottom-center" autoClose={3000} limit={1} />
                 <OfflineProvider>
                   <OfflinePwa />
-                  <App />
+                  {location.pathname === '/consent' ? <McpConsentView /> :
+                    location.pathname === '/login' ? <AuthView navigate={() => location.replace('/')} /> : <App />}
                 </OfflineProvider>
               </AppModalsProvider>
             </I18nProvider>

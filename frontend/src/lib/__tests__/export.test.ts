@@ -26,7 +26,7 @@ describe('exportSongsBlob', () => {
     const result = await exportSongsBlob('tok123');
 
     expect(fetchMock).toHaveBeenCalledWith('/api/songs/export', {
-      headers: { Authorization: 'Bearer tok123' },
+      headers: { 'X-ChordVault-Session': 'tok123' },
     });
     expect(result.blob).toBe(blob);
     expect(result.filename).toBe('out.zip');

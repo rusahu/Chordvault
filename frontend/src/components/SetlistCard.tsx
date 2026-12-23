@@ -21,7 +21,7 @@ export function SetlistCard({ setlist, onClick, onPlay, showUsername }: SetlistC
       className="setlist-card"
       title={setlist.name}
       meta={<>
-        {showUsername && setlist.username && `@${setlist.username} · `}
+        {showUsername && setlist.username && `${setlist.display_name || '@' + setlist.username} · `}
         {formatSongCount(setlist.song_count, t)}
         {date && ` · ${date}`}
       </>}
