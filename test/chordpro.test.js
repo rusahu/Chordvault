@@ -1,6 +1,13 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
-const { extractDirective, parseBpm } = require('../shared/chordpro.mjs');
+const { extractDirective, parseBpm, readSongMetadata } = require('../shared/chordpro.mjs');
+
+test('metadata preserves raw values and distinguishes missing and blank directives', () => {
+  const chart = '  {Title: Grace}\n{artist: }\n{tempo: 090}\n{x_tags: Kids,kids}\n{x_language: en}\n[C]Grace';
+  assert.deepEqual(readSongMetadata(chart), {
+    title: 'Grace', artist: '', bpm: '090', youtubeUrl: null, tags: 'Kids,kids', language: 'en', key: null,
+  });
+});
 
 test('reads directives at line start, indented, any case', () => {
   assert.strictEqual(extractDirective('{title: A}\n', 'title'), 'A');

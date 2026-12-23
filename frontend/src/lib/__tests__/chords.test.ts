@@ -1,4 +1,10 @@
-import { extractDirective, updateDirective, toChordPro, ensureKeyDirective, detectFormat, getSongKey, parseChordPro, songKeyInfo, transposeSong } from '../chords';
+import { extractDirective, initialSongContent, updateDirective, toChordPro, ensureKeyDirective, detectFormat, getSongKey, parseChordPro, songKeyInfo, transposeSong } from '../chords';
+
+it('fills only empty editable directives while preserving custom lines and the chart title', () => {
+  const song = { title: 'Old', artist: 'Band', key: 'G', content: '{Title: Grace}\r\n{artist: }\r\n{x_custom: keep}\r\n[C]Grace',
+    bpm: null, youtube_url: null, tags: null, language: '' };
+  expect(initialSongContent(song)).toBe('{Title: Grace}\n{artist: Band}\n{x_custom: keep}\n[C]Grace');
+});
 
 // ─── extractDirective ───────────────────────────────────────────────
 
