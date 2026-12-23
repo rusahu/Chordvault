@@ -439,7 +439,7 @@ describe('local setlist', () => {
 
 it('edits the server copy of a cloud setlist, not an older download', async () => {
   auth.user = { id: 1 };
-  localStorage.setItem('cv_user', JSON.stringify({ id: 1, token: 't' }));
+  localStorage.setItem('cv_user', JSON.stringify({ id: 1, sessionId: 't' }));
   vi.spyOn(offlineLibrary, 'getSetlist').mockResolvedValue({ ...cloudSetlist(), name: 'Old name' } as never);
   await open(1, 'Sunday');
   expect(api).toHaveBeenCalledWith('GET', '/api/setlists/1');

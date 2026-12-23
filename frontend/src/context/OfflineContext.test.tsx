@@ -6,7 +6,7 @@ import { ApiError } from '../lib/api';
 import { downloadOfflineLibrary } from '../lib/offlineDownload';
 
 const { user, auth, logout } = vi.hoisted(() => {
-  const user = { id: 7, username: 'fixture', role: 'user', token: 'test' };
+  const user = { id: 7, username: 'fixture', role: 'user', sessionId: 'test' };
   return { user, auth: { user }, logout: vi.fn() };
 });
 vi.mock('./AuthContext', () => ({ useAuth: () => ({ user: auth.user, logout }) }));
@@ -120,7 +120,7 @@ it('keeps a waiting save when the same account gets a new token', async () => {
   const view = render(<OfflineProvider><View playing /></OfflineProvider>);
   await act(async () => { screen.getByText('Changed').click(); });
   await screen.findByText('save waiting');
-  auth.user = { ...user, token: 'renewed' };
+  auth.user = { ...user, sessionId: 'renewed' };
   view.rerender(<OfflineProvider><View playing /></OfflineProvider>);
   await act(async () => {});
   expect(screen.getByText('save waiting')).toBeInTheDocument();
@@ -159,14 +159,14 @@ it('keeps a renewed same-account session on an older download rejection', async 
   vi.mocked(downloadOfflineLibrary).mockImplementation(() => new Promise((_resolve, no) => { reject = no; }));
   render(<OfflineProvider><View playing={false} /></OfflineProvider>);
   await waitFor(() => expect(downloadOfflineLibrary).toHaveBeenCalledOnce());
-  localStorage.setItem('cv_user', JSON.stringify({ ...user, token: 'renewed' }));
+  localStorage.setItem('cv_user', JSON.stringify({ ...user, sessionId: 'renewed' }));
   await act(async () => reject(new ApiError('Account is disabled', 403, 'ACCOUNT_DISABLED')));
   expect(logout).not.toHaveBeenCalled();
 });
 
 it('does not start a new download with a token another tab has replaced', async () => {
   await installDownload();
-  localStorage.setItem('cv_user', JSON.stringify({ ...user, token: 'renewed' }));
+  localStorage.setItem('cv_user', JSON.stringify({ ...user, sessionId: 'renewed' }));
   render(<OfflineProvider><View playing={false} /></OfflineProvider>);
   await act(async () => { screen.getByText('Refresh').click(); window.dispatchEvent(new Event('focus')); });
   await waitFor(() => expect(screen.getByText('online')).toBeInTheDocument());
@@ -176,7 +176,7 @@ it('does not start a new download with a token another tab has replaced', async 
 it('refreshes the current account only when the last playback hold ends', async () => {
   const held = (count: number) => <OfflineProvider><View playing={count > 0} /><View playing={count > 1} /></OfflineProvider>;
   const view = render(held(2));
-  auth.user = { ...user, id: 8, token: 'second' };
+  auth.user = { ...user, id: 8, sessionId: 'second' };
   localStorage.setItem('cv_user', JSON.stringify(auth.user));
   view.rerender(held(2));
   await waitFor(async () => expect((await offlineLibrary.state())?.enabled).toBe(false));
@@ -206,12 +206,12 @@ it('uses the renewed token for a retry queued during the previous download', asy
     .mockImplementationOnce(() => new Promise(resolve => { releaseSession = () => resolve(state); }));
   await act(async () => finish(true));
   expect(status).toHaveBeenCalledOnce();
-  auth.user = { ...user, token: 'renewed' };
+  auth.user = { ...user, sessionId: 'renewed' };
   localStorage.setItem('cv_user', JSON.stringify(auth.user));
   view.rerender(<OfflineProvider><View playing={false} /></OfflineProvider>);
   expect(status).toHaveBeenCalledTimes(2);
   await act(async () => releaseRetry());
   await waitFor(() => expect(downloadOfflineLibrary).toHaveBeenCalledTimes(2));
-  expect(vi.mocked(downloadOfflineLibrary).mock.calls[1][0].token).toBe('renewed');
+  expect(vi.mocked(downloadOfflineLibrary).mock.calls[1][0].sessionId).toBe('renewed');
   await act(async () => releaseSession());
 });

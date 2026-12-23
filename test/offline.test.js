@@ -31,6 +31,7 @@ addEntry.run(setlist, publicSong, 2, 'D', '[D]Override');
 addEntry.run(setlist, denied, 1, 'F', 'Private override');
 const buildSnapshot = test.mock.fn(Offline.snapshot);
 const app = express();
+app.locals.resolveSession = require('./helpers/fixtureSession').fixtureSession;
 app.use('/api', createOfflineRouter(buildSnapshot));
 const server = app.listen(0);
 server.unref();
@@ -70,7 +71,7 @@ test('snapshot includes every accessible active version beyond list caps without
   assert.ok(searchable.search.lyrics.some(s => s.includes('快樂')));
   assert.ok(searchable.search.lyrics.every(s => !s.includes('[c]')));
   assert.match(response.headers.get('cache-control'), /no-store/);
-  assert.match(response.headers.get('vary'), /authorization/i);
+  assert.match(response.headers.get('vary'), /cookie, x-chordvault-session/i);
 });
 
 test('own setlists retain order and safe overrides, with denied entries masked', async () => {

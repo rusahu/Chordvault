@@ -23,7 +23,7 @@ const mockApiCall = vi.fn().mockImplementation((_method: string, path: string) =
   if (path === '/api/settings/languages') return Promise.resolve({ languages: [] });
   return Promise.resolve({});
 });
-const mockUser = { id: 1, username: 'testuser', role: 'owner', token: 'fake' };
+const mockUser = { id: 1, username: 'testuser', role: 'owner', sessionId: 'fake' };
 const mockLogin = vi.fn();
 const mockLogout = vi.fn();
 const mockToast = vi.fn();

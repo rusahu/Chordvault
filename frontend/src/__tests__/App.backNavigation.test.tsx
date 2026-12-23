@@ -6,7 +6,7 @@ import { App } from '../App';
 import { I18nProvider } from '../context/I18nContext';
 import type { Navigate } from '../lib/routes';
 
-const auth = vi.hoisted(() => ({ user: null as { id: number } | null }));
+const auth = vi.hoisted(() => ({ user: null as { id: number; sessionId: string } | null }));
 vi.mock('../hooks/useApi', () => ({ useApi: () => () => Promise.resolve([]) }));
 vi.mock('../lib/api', async importOriginal => ({
   ...await importOriginal<typeof import('../lib/api')>(),
@@ -47,7 +47,7 @@ beforeEach(() => {
 afterEach(() => { history.replaceState(null, '', '/'); localStorage.clear(); auth.user = null; vi.restoreAllMocks(); });
 
 it('song page Back from My Songs lands on My Songs', async () => {
-  auth.user = { id: 1 };
+  auth.user = { id: 1, sessionId: 'test' };
   history.replaceState(null, '', '#song/1');
   renderApp();
   await userEvent.click(await screen.findByRole('button', { name: /back/i }));
@@ -69,7 +69,7 @@ it('deleting a local setlist while signed out lands on Public Setlists', async (
 });
 
 it('opens a page from its typed address and follows hash changes', async () => {
-  auth.user = { id: 1 };
+  auth.user = { id: 1, sessionId: 'test' };
   history.replaceState(null, '', '#settings');
   renderApp();
   await screen.findByText('Settings view');
@@ -78,7 +78,7 @@ it('opens a page from its typed address and follows hash changes', async () => {
 });
 
 it('leaving replaces the entry when the page before it is somewhere else', async () => {
-  auth.user = { id: 1 };
+  auth.user = { id: 1, sessionId: 'test' };
   history.replaceState(null, '', '#my-songs');
   renderApp();
   const entries = history.length;
@@ -88,7 +88,7 @@ it('leaving replaces the entry when the page before it is somewhere else', async
 });
 
 it('Browse gets its own history entry, so Back returns to the page before it', async () => {
-  auth.user = { id: 1 };
+  auth.user = { id: 1, sessionId: 'test' };
   history.replaceState(null, '', '#my-songs');
   renderApp();
   const entries = history.length;
@@ -101,7 +101,7 @@ it('Browse gets its own history entry, so Back returns to the page before it', a
 });
 
 it('a write-locked page reached by address while offline falls back to Browse', async () => {
-  auth.user = { id: 1 };
+  auth.user = { id: 1, sessionId: 'test' };
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
   history.replaceState(null, '', '#admin');
   renderApp();
@@ -114,7 +114,7 @@ it('a write-locked page reached by address while offline falls back to Browse', 
 });
 
 it('leaving steps back when the page before it is the destination, so one Back is enough', async () => {
-  auth.user = { id: 1 };
+  auth.user = { id: 1, sessionId: 'test' };
   history.replaceState(null, '', '#my-songs');
   renderApp();
   await userEvent.click(await screen.findByRole('button', { name: 'open song' }));
@@ -136,7 +136,7 @@ it('a signed-out visitor who types an editor or settings address gets Browse', a
 });
 
 it('a signed-in user who types the sign-in address gets Browse', async () => {
-  auth.user = { id: 1 };
+  auth.user = { id: 1, sessionId: 'test' };
   history.replaceState(null, '', '#auth');
   renderApp();
   await screen.findByText('Browse view');

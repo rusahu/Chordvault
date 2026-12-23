@@ -14,7 +14,7 @@ vi.mock('../../lib/api', () => ({
   ApiError: class extends Error { status = 0; },
 }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => vi.fn() }));
-vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { token: 'tok' } }) }));
+vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { sessionId: 'tok' } }) }));
 const demo = vi.hoisted(() => ({ enabled: false }));
 vi.mock('../../context/DemoContext', () => ({ useDemo: () => ({ demoMode: demo.enabled }) }));
 afterEach(() => { demo.enabled = false; });

@@ -2,7 +2,10 @@ export interface User {
   id: number;
   username: string;
   role: string;
-  token: string;
+  sessionId: string;
+  displayName?: string;
+  googleStatus?: 'available' | 'linked' | 'verified';
+  passwordEnabled?: boolean;
 }
 
 export interface AuthConfig {
@@ -10,11 +13,8 @@ export interface AuthConfig {
   invitesEnabled: boolean;
   turnstileSiteKey: string | null;
   demoMode: boolean;
+  googleEnabled?: boolean;
+  passwordEnabled?: boolean;
 }
 
-export interface AuthResponse {
-  id: number;
-  username: string;
-  role: string;
-  token: string;
-}
+export type AuthResponse = User | { enrollment: true; username: string; google: boolean };

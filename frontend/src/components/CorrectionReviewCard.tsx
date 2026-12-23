@@ -17,7 +17,7 @@ export function CorrectionReviewCard({ correction, readOnly, approve, reject }: 
   return (
     <Paper withBorder className="correction-card" bg="var(--ui-card-bg)" radius={12} p={16} mb={12} shadow="sm">
       <Group justify="space-between" gap={8} mb={12} c="dimmed" fz={13}>
-        <span>@{correction.username} &middot; {formatDbDate(correction.created_at)}</span>
+        <span>{correction.display_name || '@' + correction.username} &middot; {formatDbDate(correction.created_at)}</span>
         <Group gap={8}>
           <Button size="xs" disabled={readOnly || (correction.needs_target && !targetId)} onClick={() => approve(correction.id, targetId)}>Approve</Button>
           <Button color="red" size="xs" disabled={readOnly} onClick={() => reject(correction.id)}>Reject</Button>
@@ -28,7 +28,7 @@ export function CorrectionReviewCard({ correction, readOnly, approve, reject }: 
           <Text size="sm">This earlier submission did not record which arrangement was selected.</Text>
           <NativeSelect label="Arrangement to correct" value={target} onChange={e => setTarget(e.currentTarget.value)}>
             <option value="">Select an arrangement</option>
-            {correction.targets?.map(item => <option key={item.id} value={item.id}>{item.title} (@{item.username}, #{item.id})</option>)}
+            {correction.targets?.map(item => <option key={item.id} value={item.id}>{item.title} ({item.display_name || '@' + item.username}, #{item.id})</option>)}
           </NativeSelect>
         </Box>
       )}

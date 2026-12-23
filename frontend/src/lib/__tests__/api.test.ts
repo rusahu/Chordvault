@@ -2,8 +2,8 @@ import { ApiError, authHeaders, isServerUnreachable, responseError } from '../ap
 
 const json = (body: unknown, status: number) => new Response(JSON.stringify(body), { status });
 
-it('sends a bearer header only when there is a token', () => {
-  expect(authHeaders('tok')).toEqual({ Authorization: 'Bearer tok' });
+it('binds the browser request to its expected session', () => {
+  expect(authHeaders('tok')).toEqual({ 'X-ChordVault-Session': 'tok' });
   expect(authHeaders(null)).toEqual({});
 });
 

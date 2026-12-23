@@ -1,7 +1,7 @@
 import { renderHook, act } from '@testing-library/react';
 import { useApi } from '../useApi';
 import { api, ApiError } from '../../lib/api';
-const { offline, user, logout } = vi.hoisted(() => ({ offline: { readOnly: false, markLibraryChanged: vi.fn() }, user: { id: 1, token: 'fixture' }, logout: vi.fn() }));
+const { offline, user, logout } = vi.hoisted(() => ({ offline: { readOnly: false, markLibraryChanged: vi.fn() }, user: { id: 1, sessionId: 'fixture' }, logout: vi.fn() }));
 vi.mock('../../context/OfflineContext', () => ({ useOffline: () => offline }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user, logout }) }));
 vi.mock('../../lib/api', async original => ({ ...await original<typeof import('../../lib/api')>(), api: vi.fn(async () => ({})) }));
@@ -47,7 +47,7 @@ it('does not mark a settings write as pending or log out a newer session on a la
   const hook = renderHook(() => useApi());
   await hook.result.current('PUT', '/api/settings/languages', {});
   expect(offline.markLibraryChanged).not.toHaveBeenCalled();
-  localStorage.setItem('cv_user', JSON.stringify({ id: 2, token: 'new' }));
+  localStorage.setItem('cv_user', JSON.stringify({ id: 2, sessionId: 'new' }));
   vi.mocked(api).mockRejectedValueOnce(new ApiError('Expired', 401));
   await expect(hook.result.current('GET', '/api/setlists')).rejects.toThrow('Expired');
   expect(logout).not.toHaveBeenCalled();

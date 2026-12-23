@@ -4,7 +4,7 @@ const { setSetting, isRegistrationAllowed } = require('../lib/db');
 const User = require('../lib/models/user');
 const Song = require('../lib/models/song');
 const Invite = require('../lib/models/invite');
-const { requireAuth, requireAdmin, createAccount, setPassword } = require('../lib/auth');
+const { requireAuth, requireAdmin } = require('../lib/auth');
 const { validateObjectBody, requireId, assertValid, validateUserCredentials, validatePassword, validateBoolean, validateTagList } = require('../lib/validation');
 const { AppError, requireFound, requireChanged } = require('../lib/errors');
 const { ROLES, SETTING_KEYS } = require('../lib/constants');
@@ -64,14 +64,14 @@ function createAdminRouter() {
     const { password } = req.body;
     assertValid(validatePassword(password));
 
-    await setPassword(targetId, password);
+    await req.app.locals.accounts.passwords.reset(targetId, password);
     res.json({ success: true });
   });
 
   router.post('/admin/users', blockInDemo, async (req, res) => {
     const { username, password } = req.body;
     assertValid(validateUserCredentials(username, password));
-    const { id, username: name } = await createAccount(username, password, (trimmed, hash) => User.create(trimmed, hash, ROLES.USER));
+    const { id, username: name } = await req.app.locals.accounts.passwords.register(req, null, (trimmed, hash) => User.create(trimmed, hash, ROLES.USER));
     res.json({ id, username: name });
   });
 

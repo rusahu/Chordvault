@@ -12,4 +12,4 @@ export function TestWrapper({ children }: { children: ReactNode }) {
   );
 }
 
-export const mockUser = { id: 1, username: 'testuser', role: 'owner', token: 'fake-token' };
+export const mockUser = { id: 1, username: 'testuser', role: 'owner', sessionId: 'fake-token' };

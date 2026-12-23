@@ -173,7 +173,7 @@ export function SongView({ songId, navigate }: SongViewProps) {
         <PageTitle order={1} className="song-view-title">{song.title}</PageTitle>
         {song.artist && <Text size="lg" c="dimmed" mt={4}>{song.artist}</Text>}
         <Group gap="xs" mt="xs">
-          {!isOwner && song.username && <span className="song-view-by">@{song.username}</span>}
+          {!isOwner && song.username && <span className="song-view-by">{song.display_name || '@' + song.username}</span>}
           {song.bpm && <Badge>{formatBpm(song.bpm)}</Badge>}
           {song.language && <LanguageBadge code={song.language} />}
           {isOwner && song.visibility === VISIBILITY.PRIVATE && <Badge leftSection={<IconLock size={14} aria-hidden />}>Private</Badge>}

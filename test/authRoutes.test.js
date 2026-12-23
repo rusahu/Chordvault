@@ -1,10 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const jwt = require('jsonwebtoken');
 const { db, user, serve } = require('./helpers/app');
 const { createAuthRouter } = require('../routes/auth');
 const { createAdminRouter } = require('../routes/admin');
-const { issueToken } = require('../lib/auth');
 const admin = user('auth-routes-admin', 'admin');
 test.after(() => db.close());
 db.prepare("UPDATE settings SET value = '1' WHERE key = 'allow_registration'").run();
@@ -13,28 +11,21 @@ const mount = app => {
   app.use('/api/auth', createAuthRouter());
   app.use('/api', createAdminRouter());
 };
-const THIRTY_DAYS = 30 * 24 * 60 * 60;
-
-function assertToken(token, id, username) {
-  const payload = jwt.verify(token, process.env.JWT_SECRET);
-  assert.equal(payload.id, id);
-  assert.equal(payload.username, username);
-  assert.equal(payload.exp - payload.iat, THIRTY_DAYS);
-}
-
-test('issueToken signs id and username for 30 days', () => {
-  assertToken(issueToken({ id: 7, username: 'singer' }), 7, 'singer');
-});
-
-test('register, login and invite redemption issue the same 30-day token', async t => {
+test('registration, login and invitation return cookie sessions without bearer secrets', async t => {
   const request = await serve(t, mount);
-  const registered = await (await request('/api/auth/register', { method: 'POST', body: { username: ' singer ', password: 'secret1' } })).json();
-  assertToken(registered.token, registered.id, 'singer');
-  const login = await (await request('/api/auth/login', { method: 'POST', body: { username: 'singer', password: 'secret1' } })).json();
-  assertToken(login.token, registered.id, 'singer');
+  const singer = { username: ' singer ', password: 'secret1', email: 'singer@example.com' };
   const { code } = await (await request('/api/admin/invites', { ...admin, method: 'POST' })).json();
-  const redeemed = await (await request('/api/auth/redeem-invite', { method: 'POST', body: { code, username: 'invited', password: 'secret1' } })).json();
-  assertToken(redeemed.token, redeemed.id, 'invited');
+  for (const [path, body] of [
+    ['register', singer], ['login', singer],
+    ['redeem-invite', { ...singer, code, username: 'invited', email: 'invited@example.com' }],
+  ]) {
+    const response = await request('/api/auth/' + path, { method: 'POST', body });
+    assert.equal(response.status, 200);
+    assert.ok(response.headers.getSetCookie().some(value => /HttpOnly/i.test(value)));
+    const member = await response.json();
+    assert.ok(member.sessionId && !member.token);
+    assert.equal(member.username, body.username.trim());
+  }
 });
 
 test('duplicate usernames keep their message and gain the DUPLICATE code on every create path', async t => {
@@ -70,9 +61,9 @@ test('an invite used between the check and the redemption returns 400', async t 
   const request = await serve(t, mount);
   const { code } = await (await request('/api/admin/invites', { ...admin, method: 'POST' })).json();
   const unused = Invite.findByCode(code);
-  assert.equal((await request('/api/auth/redeem-invite', { method: 'POST', body: { code, username: 'race-first', password: 'secret1' } })).status, 200);
+  assert.equal((await request('/api/auth/redeem-invite', { method: 'POST', body: { code, username: 'race-first', email: 'first@example.com', password: 'secret1' } })).status, 200);
   t.mock.method(Invite, 'findByCode', () => unused);
-  const response = await request('/api/auth/redeem-invite', { method: 'POST', body: { code, username: 'race-second', password: 'secret1' } });
+  const response = await request('/api/auth/redeem-invite', { method: 'POST', body: { code, username: 'race-second', email: 'second@example.com', password: 'secret1' } });
   assert.equal(response.status, 400);
   assert.deepEqual(await response.json(), { error: 'Invalid or already used invite code' });
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM users WHERE username = 'race-second'").get().n, 0);
@@ -114,20 +105,16 @@ test('a disabled account gets 403 only with the right password', async t => {
 });
 
 test('password change checks the current password', async t => {
-  const { hashPassword } = require('../lib/auth');
   const request = await serve(t, mount);
-  const singer = user('changing-singer');
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(await hashPassword('secret1'), singer.id);
-  const change = current_password => request('/api/auth/password', { ...singer, method: 'PUT', body: { current_password, new_password: 'secret2' } });
+  const credentials = { username: 'changing-singer', password: 'secret1', email: 'change@example.com' };
+  const registered = await request('/api/auth/register', { method: 'POST', body: credentials });
+  const cookie = registered.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
+  const { sessionId } = await registered.json();
+  const change = current_password => request('/api/auth/password', { cookie, sessionId, method: 'PUT', body: { current_password, new_password: 'secret2' } });
   const wrong = await change('wrong-pass');
   assert.deepEqual([wrong.status, await wrong.json()], [400, { error: 'Current password is incorrect' }]);
   assert.equal((await change('secret1')).status, 200);
-});
-
-test('createAccount reports a taken username as 400 even from an async create', async () => {
-  const { createAccount } = require('../lib/auth');
-  const taken = Object.assign(new Error('UNIQUE constraint failed'), { code: 'SQLITE_CONSTRAINT_UNIQUE' });
-  await assert.rejects(createAccount(' singer ', 'secret1', async () => { throw taken; }), { status: 400, code: 'DUPLICATE', message: 'Username already taken' });
+  assert.equal((await request('/api/auth/login', { method: 'POST', body: credentials })).status, 401);
 });
 
 test('an admin password reset lets the user sign in with the new password', async t => {
@@ -136,4 +123,18 @@ test('an admin password reset lets the user sign in with the new password', asyn
   assert.equal((await request(`/api/admin/users/${id}/password`, { ...admin, method: 'PUT', body: { password: 'fresh-pass' } })).status, 200);
   const login = await request('/api/auth/login', { method: 'POST', body: { username: 'reset-singer', password: 'fresh-pass' } });
   assert.equal(login.status, 200);
+});
+
+test('resetting a migrated password revokes sessions and retires the old password', async t => {
+  const request = await serve(t, mount);
+  const body = { username: 'Reset Member', email: 'reset@example.com', password: 'initial-password' };
+  const signUp = await request('/api/auth/register', { method: 'POST', body });
+  const cookie = signUp.headers.getSetCookie().map(line => line.split(';')[0]).join('; ');
+  const { id, sessionId } = await signUp.json();
+  const password = 'replacement-password';
+  const reset = await request(`/api/admin/users/${id}/password`, { ...admin, method: 'PUT', body: { password } });
+  assert.equal(reset.status, 200);
+  assert.equal((await request('/api/auth/session', { cookie, sessionId })).status, 401);
+  assert.equal((await request('/api/auth/login', { method: 'POST', body })).status, 401);
+  assert.equal((await request('/api/auth/login', { method: 'POST', body: { ...body, password } })).status, 200);
 });

@@ -2,8 +2,10 @@ const express = require('express');
 const { isRegistrationAllowed } = require('../lib/db');
 const User = require('../lib/models/user');
 const Invite = require('../lib/models/invite');
-const { requireAuth, checkPassword, sessionResponse, createAccount, setPassword } = require('../lib/auth');
-const { CREDENTIALS_REQUIRED, validateObjectBody, assertValid, validateUserCredentials, validatePassword } = require('../lib/validation');
+const { requireAuth } = require('../lib/auth');
+const { providerHeaders, forwardCookies } = require('../lib/browserSession');
+const { requirePassword } = require('../lib/accountPasswords');
+const { validateObjectBody, assertValid, validateUserCredentials, validatePassword } = require('../lib/validation');
 const { LIMITS } = require('../lib/constants');
 const { AppError } = require('../lib/errors');
 const { DEMO_MODE, DEMO_DISABLED, blockInDemo } = require('../lib/demo');
@@ -33,50 +35,64 @@ function createAuthRouter() {
   router.use(validateObjectBody);
 
   router.get('/config', (req, res) => {
-    const userCount = User.count().count;
-    const hasInvites = Invite.countPending() > 0;
-    res.json({ allowRegistration: isRegistrationAllowed() || userCount === 0, invitesEnabled: hasInvites, turnstileSiteKey: process.env.TURNSTILE_SITE_KEY || null, demoMode: DEMO_MODE });
+    const { config } = req.app.locals.accounts;
+    res.json({
+      allowRegistration: isRegistrationAllowed() || User.count().count === 0,
+      invitesEnabled: Invite.countPending() > 0, turnstileSiteKey: process.env.TURNSTILE_SITE_KEY || null,
+      demoMode: DEMO_MODE, passwordEnabled: config.password, googleEnabled: !!config.google,
+    });
   });
 
-  router.post('/register', async (req, res) => {
-    assertCanRegister(User.count().count);
-    const { username, password, turnstile_token } = req.body;
-    await assertTurnstile(turnstile_token);
-    assertValid(validateUserCredentials(username, password));
-    res.json(sessionResponse(await createAccount(username, password, (name, hash) => User.register(name, hash, assertCanRegister))));
+  router.get('/session', requireAuth, (req, res) => res.json(req.user));
+
+  router.post('/logout', requireAuth, async (req, res) => {
+    const response = await req.app.locals.accounts.auth.api.signOut({ headers: providerHeaders(req), asResponse: true });
+    forwardCookies(res, response);
+    res.json({ success: true });
   });
 
-  router.post('/login', async (req, res) => {
-    const { username, password } = req.body;
-    if (typeof username !== 'string' || typeof password !== 'string') throw new AppError(CREDENTIALS_REQUIRED, 400);
-    if (password.length > LIMITS.PASSWORD_MAX) throw new AppError('Invalid username or password', 401);
-    const user = User.findByUsername(username.trim());
-    const valid = await checkPassword(password, user?.password_hash);
-    if (!user || !valid) throw new AppError('Invalid username or password', 401);
-    if (user.disabled) throw new AppError('Account is disabled. Contact an administrator.', 403);
-    res.json(sessionResponse(user));
+  router.post('/login', (req, res) => req.app.locals.accounts.passwords.login(req, res));
+
+  router.post('/enroll', (req, res) => {
+    const { enrollment, passwords } = req.app.locals.accounts;
+    return passwords.register(req, res, null, enrollment.consume(req, res));
   });
 
-  router.post('/redeem-invite', blockInDemo, async (req, res) => {
-    const { code, username, password, turnstile_token } = req.body;
-    await assertTurnstile(turnstile_token);
+  async function registration(req, invite, google = false) {
+    if (!invite) assertCanRegister(User.count().count);
+    if (invite && DEMO_MODE) throw new AppError(DEMO_DISABLED, 403);
+    await assertTurnstile(req.body.turnstile_token);
+    const { code, username, password } = req.body;
     const inviteCode = typeof code === 'string' ? code.trim() : '';
-    if (!inviteCode) throw new AppError('Invite code is required', 400);
-    assertValid(validateUserCredentials(username, password));
-    if (!Invite.findByCode(inviteCode)) throw new AppError(Invite.INVALID_INVITE, 400);
+    if (invite && !inviteCode) throw new AppError('Invite code is required', 400);
+    if (invite && !Invite.findByCode(inviteCode)) throw new AppError(Invite.INVALID_INVITE, 400);
+    if (google) {
+      if (typeof username !== 'string' || username.trim().length < LIMITS.USERNAME_MIN || username.trim().length > LIMITS.USERNAME_MAX) {
+        throw new AppError('Choose a valid username', 400);
+      }
+    } else assertValid(validateUserCredentials(username, password));
+    const create = (name, hash) => invite ? Invite.redeem(inviteCode, name, hash) : User.register(name, hash, assertCanRegister);
+    return google ? () => create(username.trim(), '!') : create;
+  }
 
-    res.json(sessionResponse(await createAccount(username, password, (name, hash) => Invite.redeem(inviteCode, name, hash))));
+  router.post('/link-google', requireAuth, (req, res) => req.app.locals.accounts.google.link(req, res));
+
+  router.post('/google', async (req, res) => {
+    const create = req.body.intent === 'register' ? await registration(req, req.body.code != null, true) : undefined;
+    return req.app.locals.accounts.google.start(req, res, create);
+  });
+
+  router.post(['/register', '/redeem-invite'], async (req, res) => {
+    const { passwords, config } = req.app.locals.accounts;
+    requirePassword(config);
+    return passwords.register(req, res, await registration(req, req.path === '/redeem-invite'));
   });
 
   router.put('/password', blockInDemo, requireAuth, async (req, res) => {
     const { current_password, new_password } = req.body;
     if (typeof current_password !== 'string' || typeof new_password !== 'string' || !current_password || !new_password) throw new AppError('Current password and new password are required', 400);
     assertValid(validatePassword(new_password, 'New password'));
-    const user = User.getFullById(req.user.id);
-    if (!user) throw new AppError('User not found', 404);
-    if (!(await checkPassword(current_password, user.password_hash))) throw new AppError('Current password is incorrect', 400);
-    await setPassword(req.user.id, new_password);
-    res.json({ success: true });
+    return req.app.locals.accounts.passwords.change(req, res);
   });
 
   return router;

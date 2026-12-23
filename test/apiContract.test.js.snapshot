@@ -7,7 +7,9 @@ exports[`API responses match the recorded contract 1`] = `
       "allowRegistration": false,
       "invitesEnabled": false,
       "turnstileSiteKey": null,
-      "demoMode": false
+      "demoMode": false,
+      "passwordEnabled": true,
+      "googleEnabled": false
     }
   },
   {
@@ -17,7 +19,9 @@ exports[`API responses match the recorded contract 1`] = `
       "allowRegistration": false,
       "invitesEnabled": false,
       "turnstileSiteKey": null,
-      "demoMode": false
+      "demoMode": false,
+      "passwordEnabled": true,
+      "googleEnabled": false
     }
   },
   {
@@ -27,7 +31,9 @@ exports[`API responses match the recorded contract 1`] = `
       "allowRegistration": false,
       "invitesEnabled": false,
       "turnstileSiteKey": null,
-      "demoMode": false
+      "demoMode": false,
+      "passwordEnabled": true,
+      "googleEnabled": false
     }
   },
   {
@@ -37,7 +43,9 @@ exports[`API responses match the recorded contract 1`] = `
       "allowRegistration": false,
       "invitesEnabled": false,
       "turnstileSiteKey": null,
-      "demoMode": false
+      "demoMode": false,
+      "passwordEnabled": true,
+      "googleEnabled": false
     }
   },
   {
@@ -47,7 +55,9 @@ exports[`API responses match the recorded contract 1`] = `
       "allowRegistration": false,
       "invitesEnabled": false,
       "turnstileSiteKey": null,
-      "demoMode": false
+      "demoMode": false,
+      "passwordEnabled": true,
+      "googleEnabled": false
     }
   },
   {
@@ -7015,7 +7025,9 @@ exports[`API responses match the recorded contract 3`] = `
       "allowRegistration": true,
       "invitesEnabled": false,
       "turnstileSiteKey": null,
-      "demoMode": false
+      "demoMode": false,
+      "passwordEnabled": true,
+      "googleEnabled": false
     }
   },
   {

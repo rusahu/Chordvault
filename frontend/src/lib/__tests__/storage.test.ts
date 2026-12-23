@@ -33,3 +33,10 @@ it('builds search keys from one registry and clears exactly those', () => {
   expect(sessionStorage.getItem('cv_setlists_page')).toBeNull();
   expect(sessionStorage.getItem('unrelated')).toBe('keep');
 });
+
+it('removes legacy bearer secrets and preserves the offline account during enrollment', () => {
+  const account = { id: 8, username: 'singer', role: 'user' };
+  localStorage.setItem('cv_user', JSON.stringify({ ...account, token: 'old-secret' }));
+  expect(getStoredUser()).toEqual({ ...account, sessionId: '' });
+  expect(localStorage.getItem('cv_user')).not.toContain('old-secret');
+});

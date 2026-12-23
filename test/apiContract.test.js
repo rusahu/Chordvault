@@ -231,7 +231,7 @@ test('API responses match the recorded contract', async t => {
   await call('admin', `/api/admin/users/${bob.id}/password`, { method: 'PUT', body: { password: '123' } });
   await call('admin', `/api/admin/users/${bob.id}/password`, { method: 'PUT', body: { password: 'secret12' } });
   await call('admin', '/api/admin/users', { method: 'POST', body: { username: 'ab', password: 'secret12' } });
-  const carol = await call('admin', '/api/admin/users', { method: 'POST', body: { username: ' carol ', password: 'secret12' } });
+  const carol = await call('admin', '/api/admin/users', { method: 'POST', body: { username: ' carol ', email: 'carol@example.com', password: 'secret12' } });
   await call('admin', '/api/admin/users', { method: 'POST', body: { username: 'carol', password: 'secret12' } });
   await call('admin', `/api/admin/users/${carol.id}`, { method: 'DELETE' });
   await call('admin', '/api/admin/invites', { method: 'POST' });

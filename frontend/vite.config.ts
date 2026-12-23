@@ -23,7 +23,7 @@ export default defineConfig({
     workbox: {
       // Waits for Reload in the update banner; then claims uncontrolled tabs too, so every tab reloads.
       skipWaiting: false, clientsClaim: true,
-      navigateFallback: 'index.html', navigateFallbackDenylist: [/^\/api\//],
+      navigateFallback: 'index.html', navigateFallbackDenylist: [/^\/(?:api|mcp|login|consent|\.well-known)(?:[/?]|$)/],
       maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
       globPatterns: ['**/*.{js,css,html,woff,woff2,ttf,json,svg,png}'],
       globIgnores: ['**/*.map'],
@@ -44,6 +44,8 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': 'http://localhost:3100',
+      '/mcp': 'http://localhost:3100',
+      '/.well-known': 'http://localhost:3100',
       '/locales': 'http://localhost:3100',
     },
   },

@@ -11,7 +11,7 @@ const { api, toast } = vi.hoisted(() => ({ api: vi.fn(), toast: vi.fn() }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => api }));
 vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (s: string) => s }) }));
 vi.mock('../../lib/notifications', () => ({ showStatusNotification: toast }));
-const user = { id: 1, username: 'demo', role: 'admin', token: 'fake' };
+const user = { id: 1, username: 'demo', role: 'admin', sessionId: 'fake' };
 const navigate = vi.fn();
 const cases = [
   { View: BrowseView, prefix: 'cv_browse', path: '/api/songs/public' },
@@ -72,7 +72,7 @@ for (const { View, prefix, path } of cases) {
       sessionStorage.setItem(`${prefix}_query`, 'old identity');
       function Harness() {
         const { user, login, logout } = useAuth();
-        return <><button onClick={() => { logout(); login({ id: 2, username: 'second', role: 'user', token: 'next' }); }}>Switch account</button><View key={user?.id ?? 'guest'} navigate={navigate} /></>;
+        return <><button onClick={() => { logout(); login({ id: 2, username: 'second', role: 'user', sessionId: 'next' }); }}>Switch account</button><View key={user?.id ?? 'guest'} navigate={navigate} /></>;
       }
       render(<AuthProvider><Harness /></AuthProvider>);
       await waitFor(() => expect(api).toHaveBeenCalledTimes(1));

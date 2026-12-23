@@ -8,12 +8,17 @@ export const scriptCredentials = () => ({
   password: process.env.CV_CHECK_PASSWORD || DEMO_ACCOUNT.password,
 });
 
-/** Signs in through the API; the result is what the app stores as cv_user. */
-export async function signIn(base, { username, password } = DEMO_ACCOUNT) {
+/** Keep HttpOnly cookies out of the account serialized into local storage. */
+export async function signIn(base, { username, password } = DEMO_ACCOUNT, origin = new URL(base).origin) {
   const res = await fetch(`${base}/api/auth/login`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }),
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify({ username, password }),
   });
   if (!res.ok) throw new Error(`Sign-in failed: ${res.status}`);
-  const { token, id, username: name, role } = await res.json();
-  return { token, id, username: name, role };
+  const user = await res.json();
+  if (!user.sessionId) throw new Error('Complete account enrollment before running browser checks');
+  const cookies = res.headers.getSetCookie().map(line => {
+    const [name, ...value] = line.split(';')[0].split('=');
+    return { name, value: value.join('='), url: origin, httpOnly: true, secure: origin.startsWith('https:') };
+  });
+  return { user, cookies };
 }

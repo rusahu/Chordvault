@@ -35,7 +35,7 @@ export function App() {
   const { readOnly, state } = useOffline();
   const isWriteLocked = useWriteLock();
   const listIdentity = user?.id ?? 'guest';
-  const session = user ? `${user.id}:${user.token}` : 'guest';
+  const session = user ? `${user.id}:${user.sessionId}` : 'guest';
   // An address can name a page the write lock refuses, or nothing at all; both settle on Browse with a clean address.
   const settle = (dest = parseHash(location.hash)): Destination => {
     const next = isWriteLocked() && WRITE_LOCKED_VIEWS.includes(dest.view) ? { view: 'browse', params: {} } : dest;
@@ -92,7 +92,7 @@ export function App() {
       case 'correction':
         return user && params.id ? <CorrectionView key={params.id} songId={parseInt(params.id)} navigate={navigate} /> : <BrowseView key={listIdentity} navigate={navigate} />;
       case 'auth':
-        return user ? <BrowseView key={listIdentity} navigate={navigate} /> : <AuthView navigate={navigate} />;
+        return user?.sessionId && !location.search.includes('signin=') ? <BrowseView key={listIdentity} navigate={navigate} /> : <AuthView navigate={navigate} />;
       case 'setlists':
         return <SetlistsView key={listIdentity} navigate={navigate} />;
       case 'public-setlists':
@@ -135,7 +135,10 @@ export function App() {
     <>
       <DemoBanner />
       {route.view !== 'setlist-play' && <Nav view={route.view} navigate={navigate} />}
-      <main key={listIdentity} id="app" className={animClass}>
+      <main key={session} id="app" className={animClass}>
+        {user?.sessionId === '' && route.view !== 'auth' && <Alert mb="sm" title="Finish upgrading your account">
+          Your downloads are still here. <a href="#auth">Sign in</a> to link your account and resume syncing.
+        </Alert>}
         {readOnly && <OfflineStatus playback={route.view === 'setlist-play'} />}
         {renderView()}
       </main>

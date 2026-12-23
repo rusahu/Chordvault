@@ -4,7 +4,7 @@ const { db, serve } = require('./helpers/app');
 const { createAuthRouter } = require('../routes/auth');
 test.after(() => db.close());
 const mount = app => app.use('/api/auth', createAuthRouter());
-const register = (request, username) => request('/api/auth/register', { method: 'POST', body: { username, password: 'secret1' } });
+const register = (request, username) => request('/api/auth/register', { method: 'POST', body: { username, email: username + '@example.com', password: 'secret1' } });
 const roles = () => db.prepare('SELECT role FROM users ORDER BY role').all().map(r => r.role);
 
 test('two sign-ups racing on an empty install make one owner, and closed registration refuses the other', async t => {

@@ -4,7 +4,7 @@ import { useSettingLoad } from '../../hooks/useSettingLoad';
 import { ApiError, exportSongsBlob } from '../../lib/api';
 import { MIN_PASSWORD_LENGTH } from '../../lib/constants';
 const { call, auth, offline } = vi.hoisted(() => ({
-  call: vi.fn(), auth: { user: null as { id: number; token: string } | null, isAdmin: false },
+  call: vi.fn(), auth: { user: null as { id: number; sessionId: string } | null, isAdmin: false },
   offline: { readOnly: false },
 }));
 vi.mock('../../context/OfflineContext', () => ({ useOffline: () => offline }));
@@ -16,6 +16,8 @@ vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 vi.mock('../../context/DemoContext', () => ({ useDemo: () => ({ demoMode: false }) }));
 vi.mock('../../components/GeminiKeySettings', () => ({ GeminiKeySettings: () => null }));
 const settings = {
+  '/api/settings/mcp-tokens': { enabled: false, tokens: [] },
+  '/api/settings/mcp-connections': { connections: [] },
   '/api/settings/languages': { languages: [] as string[] },
   '/api/settings/ocr-model': { model: 'flash', models: [{ id: 'flash', label: 'Flash' }, { id: 'pro', label: 'Pro' }] },
   '/api/settings/ocr-prompt': { prompt: 'Custom', defaultPrompt: 'Default' },
@@ -97,7 +99,7 @@ it('exposes standalone language removal to keyboard and screen-reader users', as
 });
 
 it('reports a failed export and frees the button', async () => {
-  auth.user = { id: 1, token: 't' };
+  auth.user = { id: 1, sessionId: 't' };
   vi.mocked(exportSongsBlob).mockRejectedValueOnce(new Error('Export failed (500)'));
   render(<SettingsView />);
   fireEvent.click(screen.getByRole('button', { name: 'Export Songs' }));
@@ -225,9 +227,9 @@ it('keeps the confirmed model and prompt after failed writes and allows recovery
 it.each([1, 2])('clears drafts and ignores late reads and writes on a new session for user %i', async id => {
   let finishRead!: (value: { languages: string[] }) => void;
   let finishWrite!: () => void;
-  auth.user = { id: 1, token: 'a' };
+  auth.user = { id: 1, sessionId: 'a' };
   call.mockImplementation(async (method: string, path: SettingPath) => {
-    if (auth.user?.token === 'a') {
+    if (auth.user?.sessionId === 'a') {
       if (path.endsWith('/languages')) return new Promise(resolve => { finishRead = resolve; });
       if (method === 'PUT') return new Promise<void>(resolve => { finishWrite = resolve; });
     }
@@ -236,7 +238,7 @@ it.each([1, 2])('clears drafts and ignores late reads and writes on a new sessio
   const { rerender } = render(<SettingsView />);
   fireEvent.change(await screen.findByLabelText('Prompt'), { target: { value: 'Private draft' } });
   fireEvent.click(screen.getByRole('button', { name: 'Save Prompt' }));
-  auth.user = { id, token: 'b' };
+  auth.user = { id, sessionId: 'b' };
   rerender(<SettingsView />);
   expect(screen.queryByDisplayValue('Private draft')).toBeNull();
   await screen.findByText('No languages set');

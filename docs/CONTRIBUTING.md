@@ -6,7 +6,7 @@
 ├── server.js          # Express server setup, middleware, rate limiting
 ├── lib/               # Backend modules
 │   ├── db.js          # SQLite database schema and initialization
-│   ├── auth.js        # JWT authentication middleware
+│   ├── auth.js        # Session authentication middleware
 │   ├── constants.js   # Shared constants (roles, status, limits)
 │   ├── validation.js  # Input validation functions
 │   ├── errors.js      # AppError class, DB error handling
@@ -49,7 +49,7 @@ cd frontend && npm install && cd ..
 
 # Create env file
 cp .env.example .env
-# Edit .env and set JWT_SECRET
+# Set separate JWT_SECRET and BETTER_AUTH_SECRET values and use BETTER_AUTH_URL=http://localhost:5173 for Vite
 
 # Start both backend and frontend dev servers
 npm run dev
@@ -71,6 +71,8 @@ npm run format:check
 # Browser smoke test against an already running disposable instance
 npx playwright install chromium
 BASE_URL=http://localhost:3118 node test/smoke.js
+node test/integrations-smoke.js
+CV_V1_ROOT=/path/to/built/v1.37.1 node test/upgrade-smoke.js
 
 # Optional local container verification; CI runs this against the built image
 # Both containers and their temporary database volumes are removed afterward.

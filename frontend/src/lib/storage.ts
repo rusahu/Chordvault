@@ -12,7 +12,15 @@ function readJson<T>(key: string, fallback: T): T {
   } catch { return fallback; }
 }
 
-export const getStoredUser = (): User | null => readJson<User | null>(USER_STORAGE_KEY, null);
+export function getStoredUser(): User | null {
+  const value = readJson<User | null>(USER_STORAGE_KEY, null);
+  if (!value || typeof value !== 'object' || !Number.isSafeInteger(value.id)) return null;
+  if (!('token' in value)) return value;
+  const { id, username, role } = value;
+  const account = { id, username, role, sessionId: '' };
+  setStoredUser(account);
+  return account;
+}
 
 export function setStoredUser(user: User): void {
   localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(user));

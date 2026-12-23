@@ -12,8 +12,8 @@ export class ApiError extends Error {
 
 export type ApiCaller = <T = unknown>(method: string, path: string, body?: unknown) => Promise<T>;
 
-export const authHeaders = (token?: string | null): Record<string, string> =>
-  token ? { Authorization: `Bearer ${token}` } : {};
+export const authHeaders = (sessionId?: string | null): Record<string, string> =>
+  sessionId ? { 'X-ChordVault-Session': sessionId } : {};
 
 /** The server's `error` message when the body carries one, else `fallback`. */
 export async function responseError(res: Response, fallback: string): Promise<ApiError> {
@@ -36,13 +36,14 @@ export async function api<T = unknown>(
   method: string,
   path: string,
   body?: unknown,
-  token?: string | null,
+  sessionId?: string | null,
   signal?: AbortSignal
 ): Promise<T> {
   const res = await fetch(path, {
     method,
+    credentials: sessionId || path.startsWith('/api/auth/') ? 'same-origin' : 'omit',
     signal: signal ?? (method === 'GET' ? timeoutSignal(8000) : undefined),
-    headers: { 'Content-Type': 'application/json', ...authHeaders(token) },
+    headers: { 'Content-Type': 'application/json', ...authHeaders(sessionId) },
     body: body ? JSON.stringify(body) : undefined,
   });
   if (!res.ok) throw await responseError(res, `Server error (${res.status})`);
@@ -59,8 +60,8 @@ export interface ImportResult {
   errors: { index: number; error: string }[];
 }
 
-export function importSongs(songs: { content: string }[], token: string): Promise<ImportResult> {
-  return api<ImportResult>('POST', '/api/songs/import', { songs }, token);
+export function importSongs(songs: { content: string }[], sessionId: string): Promise<ImportResult> {
+  return api<ImportResult>('POST', '/api/songs/import', { songs }, sessionId);
 }
 
 export function filenameFromDisposition(header: string | null, fallback: string): string {
@@ -69,8 +70,8 @@ export function filenameFromDisposition(header: string | null, fallback: string)
   return m ? m[1] : fallback;
 }
 
-export async function exportSongsBlob(token: string): Promise<{ blob: Blob; filename: string }> {
-  const res = await fetch('/api/songs/export', { headers: authHeaders(token) });
+export async function exportSongsBlob(sessionId: string): Promise<{ blob: Blob; filename: string }> {
+  const res = await fetch('/api/songs/export', { headers: authHeaders(sessionId) });
   if (!res.ok) throw await responseError(res, `Export failed (${res.status})`);
   const blob = await res.blob();
   const filename = filenameFromDisposition(res.headers.get('Content-Disposition'), 'chordvault-export.zip');

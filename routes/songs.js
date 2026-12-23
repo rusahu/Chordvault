@@ -2,53 +2,19 @@ const express = require('express');
 const yazl = require('yazl');
 const { requireAuth, requireAdmin, optionalAuth, isAdminRole, canManageSong, viewerId } = require('../lib/auth');
 const { STATUS, LIMITS } = require('../lib/constants');
-const { validateListQuery, validateObjectBody, requireId, assertValid, validateSongInput, validateVisibility, validateSongMetadata, parsePaginationParams, songListOptions } = require('../lib/validation');
+const { validateListQuery, validateObjectBody, requireId, validateVisibility, parsePaginationParams, songListOptions } = require('../lib/validation');
 const { AppError, requireFound, requireChanged } = require('../lib/errors');
 const { DEMO_MODE } = require('../lib/demo');
 const { makeUniqueNamer } = require('../lib/exportFilename');
 const Song = require('../lib/models/song');
 const User = require('../lib/models/user');
 const Tags = require('../lib/models/tags');
-const { canViewSongVisibility, familyRootId } = require('../lib/songAccess');
-const { splitTags } = require('../shared/tags.mjs');
 const { normalizeVisibility } = require('../shared/access.mjs');
-const { readSongMetadata, parseBpm } = require('../shared/chordpro.mjs');
-
-function extractMetadata(content) {
-  const { title, artist, key, bpm, youtubeUrl, tags, language } = readSongMetadata(content);
-  return {
-    title: title || '',
-    artist: artist || '',
-    key: key || '',
-    bpm: parseBpm(bpm, LIMITS.MIN_BPM, LIMITS.MAX_BPM),
-    youtube_url: youtubeUrl || null,
-    tags: splitTags(tags).join(',') || null,
-    language: language || '',
-  };
-}
-
-/** Every song save: the submitted text, then the metadata stored from the saved text (an edit without text keeps the stored text). */
-function checkSongSave({ content, format_detected }, { fallbackContent = null } = {}) {
-  const error = validateSongInput({ content, format_detected, requireContent: fallbackContent === null });
-  if (error) return { error };
-  const saved = fallbackContent === null ? content : content?.trim() || fallbackContent;
-  const meta = extractMetadata(saved);
-  const metaError = validateSongMetadata(meta);
-  return metaError ? { error: metaError } : { meta, content: saved };
-}
-
-function requireSongSave(body, options) {
-  const { error, ...saved } = checkSongSave(body, options);
-  assertValid(error);
-  return saved;
-}
+const { canViewSongVisibility } = require('../lib/songAccess');
+const { findSong, checkSongSave, requireSongSave, getSong, getVersions, createSong, updateSong, createVersion } = require('../lib/songOperations');
 
 function assertManagesCorrections(user, ownerId, action) {
   if (!canManageSong(user, ownerId)) throw new AppError(`Only the song owner or admins can ${action} corrections`, 403);
-}
-
-function findSong(rawId) {
-  return requireFound(Song.findById(requireId(rawId, 'Invalid song ID')), 'Song not found');
 }
 
 function createSongsRouter() {
@@ -91,27 +57,11 @@ function createSongsRouter() {
   router.get('/tags', (_req, res) => res.json({ tags: Tags.getTags() }));
 
   router.get('/songs/:id', optionalAuth, (req, res) => {
-    const song = findSong(req.params.id);
-    if (song.status === STATUS.PENDING) {
-      const isOriginalOwner = req.user && song.parent_id && Song.findById(song.parent_id)?.user_id === req.user.id;
-      if (!canManageSong(req.user, song.user_id) && !isOriginalOwner) throw new AppError('Song not found', 404);
-    }
-    if (!canViewSongVisibility(req.user, song)) throw new AppError('Song not found', 404);
-    // Include version_count for single song view
-    const versionCount = Song.getVersionCount(song.parent_id, song.id, viewerId(req));
-    const { correction_target_verified: _, ...detail } = song;
-    res.json({ ...detail, version_count: versionCount });
+    res.json(getSong(req.user, req.params.id));
   });
 
   router.post('/songs', requireAuth, (req, res) => {
-    const { content, format_detected, visibility } = req.body;
-    const { meta } = requireSongSave(req.body);
-    assertValid(validateVisibility(visibility));
-
-    const fmt = format_detected?.trim() || null;
-    const finalVisibility = normalizeVisibility(visibility);
-    const result = Song.create(req.user.id, meta, content, finalVisibility, fmt);
-    res.json({ id: result.lastInsertRowid });
+    res.json(createSong(req.user, req.body));
   });
 
   router.post('/songs/import', requireAuth, requireAdmin, (req, res) => {
@@ -147,17 +97,7 @@ function createSongsRouter() {
   });
 
   router.put('/songs/:id', requireAuth, (req, res) => {
-    const id = requireId(req.params.id, 'Invalid song ID');
-    const existing = Song.findById(id);
-    if (!existing || !canManageSong(req.user, existing.user_id)) throw new AppError('Song not found or not yours', 404);
-    const { format_detected, visibility } = req.body;
-    const { meta, content: finalContent } = requireSongSave(req.body, { fallbackContent: existing.content });
-    assertValid(validateVisibility(visibility));
-
-    const fmt = format_detected !== undefined ? (format_detected?.trim() || null) : existing.format_detected;
-    const finalVisibility = visibility !== undefined ? normalizeVisibility(visibility) : existing.visibility;
-    Song.update(id, meta, finalContent, finalVisibility, fmt);
-    res.json({ success: true });
+    res.json(updateSong(req.user, req.params.id, req.body));
   });
 
   router.delete('/songs/:id', requireAuth, (req, res) => {
@@ -167,22 +107,11 @@ function createSongsRouter() {
   });
 
   router.post('/songs/:id/version', requireAuth, (req, res) => {
-    const original = findSong(req.params.id);
-    if (original.status !== STATUS.ACTIVE) throw new AppError('Song not found', 404);
-
-    if (!canViewSongVisibility(req.user, original)) throw new AppError('Not authorized', 403);
-
-    const { content } = req.body;
-    const { meta } = requireSongSave({ content });
-    const parentId = familyRootId(original);
-    const result = Song.createVersion(req.user.id, parentId, meta, content, original.visibility);
-    res.json({ id: result.lastInsertRowid });
+    res.json(createVersion(req.user, req.params.id, req.body));
   });
 
   router.get('/songs/:id/versions', optionalAuth, (req, res) => {
-    const song = findSong(req.params.id);
-    if (song.status !== STATUS.ACTIVE || !canViewSongVisibility(req.user, song)) throw new AppError('Song not found', 404);
-    res.json(Song.getVersions(familyRootId(song), viewerId(req)));
+    res.json(getVersions(req.user, req.params.id));
   });
 
   router.post('/songs/:id/correction', requireAuth, (req, res) => {

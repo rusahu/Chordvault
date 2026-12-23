@@ -59,7 +59,7 @@ function ImportContent({ busy, setBusy, onClose }: Omit<ImportModalProps, 'opene
   async function postBatchWithRetry(songs: { content: string }[]): Promise<ImportResult> {
     for (let attempt = 0; ; attempt++) {
       try {
-        return await importSongs(songs, user?.token as string);
+        return await importSongs(songs, user?.sessionId as string);
       } catch (e) {
         if (e instanceof ApiError && e.status === 429 && attempt < 3) {
           await sleep(1500);

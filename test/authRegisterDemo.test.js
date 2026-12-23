@@ -7,7 +7,7 @@ test.after(() => db.close());
 
 test('in demo mode only the first account can sign up', async t => {
   const request = await serve(t, app => app.use('/api/auth', createAuthRouter()));
-  const register = username => request('/api/auth/register', { method: 'POST', body: { username, password: 'secret1' } });
+  const register = username => request('/api/auth/register', { method: 'POST', body: { username, email: username + '@example.com', password: 'secret1' } });
   const first = await register('demo-owner');
   assert.deepEqual([first.status, (await first.json()).role], [200, 'owner']);
   const second = await register('demo-second');

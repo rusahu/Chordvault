@@ -1,6 +1,8 @@
+import type { User } from '../types';
+import { McpTokenSettings } from '../components/McpTokenSettings';
 import { OfflineLibrarySettings } from '../components/OfflineLibrarySettings';
 import { useOffline } from '../context/OfflineContext';
-import { Anchor, Box, Group, Text, Select, Pill, Button, PasswordInput, Stack, Textarea } from '@mantine/core';
+import { Anchor, Box, Group, Text, Select, Pill, Button, PasswordInput, TextInput, Stack, Textarea } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDisclosure } from '@mantine/hooks';
 import { useState } from 'react';
@@ -22,12 +24,31 @@ import { MAX_PREFERRED_LANGUAGES, MAX_OCR_PROMPT, MIN_PASSWORD_LENGTH } from '..
 import { PageTitle } from '../components/PageTitle';
 import { SettingsSection } from '../components/SettingsSection';
 import { ModelSelect } from '../components/ModelSelect';
-import { getLanguages, getOcrModels, getOcrPrompt } from '../lib/settingsApi';
+import { getLoginMethods, getLanguages, getOcrModels, getOcrPrompt } from '../lib/settingsApi';
 import { useI18n } from '../context/I18nContext';
 
 export function SettingsView() {
   const { user } = useAuth();
-  return <AccountSettings key={user?.token} />;
+  return <AccountSettings key={user?.sessionId} />;
+}
+
+function GoogleSettings() {
+  const { data } = useSettingLoad(getLoginMethods);
+  const { run, busy } = useBusyAction({ lockOnSuccess: true });
+  const call = useApi();
+  const link = () => run(async () => {
+    const { url } = await call<{ url: string }>('POST', '/api/auth/link-google', {});
+    sessionStorage.removeItem('cv_mcp_login');
+    location.assign(url);
+  });
+  if (!data?.googleStatus) return null;
+  return <SettingsSection title="Google sign-in">
+    {data.googleStatus === 'available' ? <Stack gap="sm">
+      <Text size="sm">Use the Google account with the same email as your ChordVault account. Your library and public name stay the same.</Text>
+      <Button variant="default" onClick={link} loading={busy}>Link Google account</Button>
+    </Stack> : <Text size="sm">{data.googleStatus === 'verified' ? 'Google sign-in verified.' :
+      'Google linked. Sign out and sign in with Google once to verify access before password sign-in is turned off.'}</Text>}
+  </SettingsSection>;
 }
 
 function AccountSettings() {
@@ -35,7 +56,15 @@ function AccountSettings() {
   const { t, tReplace } = useI18n();
   const apiCall = useApi();
   const { demoMode } = useDemo();
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, login } = useAuth();
+  const [name, setName] = useState(user?.displayName === user?.username ? '' : user?.displayName || '');
+  const nameStatus = useStatusMessage();
+  const nameAction = useBusyAction();
+  const updateName = () => nameAction.run(async () => {
+    const account = await apiCall<User>('PUT', '/api/settings/display-name', { displayName: name });
+    login(account);
+    nameStatus.succeed('Display name saved');
+  }, e => nameStatus.fail(errorMessage(e)));
   const passwordForm = useForm({ initialValues: { currentPw: '', newPw: '', confirmPw: '' }, validate: { currentPw: value => value ? null : 'All fields are required', newPw: value => value.length >= MIN_PASSWORD_LENGTH ? null : `New password must be at least ${MIN_PASSWORD_LENGTH} characters`, confirmPw: (value, values) => value === values.newPw ? null : 'New passwords do not match' } });
   const { currentPw, newPw } = passwordForm.values;
   const pwStatus = useStatusMessage();
@@ -46,17 +75,18 @@ function AccountSettings() {
 
   const changePassword = () => passwordAction.run(async () => {
     pwStatus.clear();
-    await apiCall('PUT', '/api/auth/password', { current_password: currentPw, new_password: newPw });
+    const account = await apiCall<User>('PUT', '/api/auth/password', { current_password: currentPw, new_password: newPw });
+    if (account?.sessionId) login(account);
     pwStatus.succeed('Password changed successfully');
     passwordForm.reset();
   }, (e) => pwStatus.fail(errorMessage(e)));
 
   const handleExport = () => {
-    const token = user?.token;
-    if (!token) return;
+    const sessionId = user?.sessionId;
+    if (!sessionId) return;
     void exportAction.run(async () => {
       exportStatus.clear();
-      const { blob, filename } = await exportSongsBlob(token);
+      const { blob, filename } = await exportSongsBlob(sessionId);
       downloadBlob(blob, filename);
     }, (e) => exportStatus.fail(errorMessage(e)));
   };
@@ -67,7 +97,18 @@ function AccountSettings() {
       <OfflineLibrarySettings />
       <Box component="fieldset" disabled={readOnly} bd={0} p={0} m={0} miw={0} mt="lg">
       <div className="settings-grid">
-        <SettingsSection title="Change Password">
+        {!demoMode && user && <GoogleSettings />}
+        {!demoMode && user && <McpTokenSettings />}
+        {user && <SettingsSection title="Public profile">
+          <Stack gap="sm" renderRoot={props => <form {...props} onSubmit={event => { event.preventDefault(); void updateName(); }} />}>
+            <TextInput label="Display name" placeholder={user.username} maxLength={80} value={name}
+              description="Shown on songs and setlists. Leave blank to use your username."
+              onChange={event => setName(event.currentTarget.value)} />
+            <Button style={{ alignSelf: 'flex-start' }} type="submit" loading={nameAction.busy}>Save display name</Button>
+            <StatusText status={nameStatus.status} />
+          </Stack>
+        </SettingsSection>}
+        {user?.passwordEnabled !== false && <SettingsSection title="Change Password">
           {demoMode ? (
             <Text size="sm" c="dimmed">{t('common.demoDisabled')}</Text>
           ) : (
@@ -84,7 +125,7 @@ function AccountSettings() {
               <StatusText status={pwStatus.status} />
             </Stack>
           )}
-        </SettingsSection>
+        </SettingsSection>}
 
         <SettingsSection title="My Languages">
           <Text size="sm" c="dimmed" mb="sm">

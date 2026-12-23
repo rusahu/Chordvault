@@ -1,6 +1,7 @@
-import { createContext, useContext, useState, useCallback, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useState, useCallback, useMemo, useEffect, type ReactNode } from 'react';
 import type { User } from '../types';
 import { getStoredUser, setStoredUser, removeStoredUser, clearSearchSession, USER_STORAGE_KEY } from '../lib/storage';
+import { api, ApiError } from '../lib/api';
 import { isAdminRole } from '../lib/constants';
 
 import { useWindowEvent } from '@mantine/hooks';
@@ -11,6 +12,19 @@ interface AuthContextValue {
   isAdmin: boolean;
   login: (user: User) => void;
   logout: () => void;
+}
+
+const pendingLogout = 'cv_pending_logout';
+
+async function finishLogout() {
+  const sessionId = localStorage.getItem(pendingLogout);
+  if (!sessionId || !navigator.onLine) return;
+  try {
+    await api('POST', '/api/auth/logout', {}, sessionId);
+  } catch (error) {
+    if (!(error instanceof ApiError) || ![401, 403, 409].includes(error.status)) return;
+  }
+  if (localStorage.getItem(pendingLogout) === sessionId) localStorage.removeItem(pendingLogout);
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -29,6 +43,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     const previous = getStoredUser();
     if (previous) void offlineLibrary.disable(previous.id).catch(() => {});
+    if (previous?.sessionId) {
+      localStorage.setItem(pendingLogout, previous.sessionId);
+      void finishLogout();
+    }
     setUser(null);
     removeStoredUser();
     clearSearchSession();
@@ -36,13 +54,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const syncStoredUser = useCallback(() => {
     const next = getStoredUser();
-    if (next?.id === user?.id && next?.token === user?.token
+    if (next?.displayName === user?.displayName && next?.id === user?.id && next?.sessionId === user?.sessionId
       && next?.role === user?.role && next?.username === user?.username) return;
     if (user && user.id !== next?.id) void offlineLibrary.disable(user.id).catch(() => {});
     setUser(next);
     clearSearchSession();
   }, [user]);
 
+  useEffect(() => { void finishLogout(); }, []);
+  useWindowEvent('online', () => { void finishLogout(); });
   useWindowEvent('storage', event => {
     if (event.key === USER_STORAGE_KEY || event.key === null) syncStoredUser();
   });

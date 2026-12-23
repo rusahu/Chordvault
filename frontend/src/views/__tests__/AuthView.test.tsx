@@ -28,19 +28,20 @@ it('shows backend failure and allows a subsequent attempt', async () => {
 it('keeps invite redemption distinct when registration is closed', async () => {
   api.mockImplementation((method: string) => method === 'GET'
     ? Promise.resolve({ allowRegistration: false, invitesEnabled: true })
-    : Promise.resolve({ token: 'local-test-token' }));
+    : Promise.resolve({ sessionId: 'local-test-token' }));
   const navigate = vi.fn();
   render(<AuthView navigate={navigate} />);
   fireEvent.click(await screen.findByRole('button', { name: 'auth.haveInvite' }));
   const invite = screen.getByLabelText('auth.inviteCode');
   expect(invite).toHaveFocus();
+  fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'preview@example.com' } });
   fireEvent.change(invite, { target: { value: 'local-invite' } });
   fireEvent.change(screen.getByLabelText('auth.username'), { target: { value: 'preview' } });
   fireEvent.change(screen.getByLabelText('auth.password'), { target: { value: 'password' } });
   fireEvent.click(document.querySelector('#auth-submit')!);
   await waitFor(() => expect(navigate).toHaveBeenCalledWith('browse', {}, { leave: true }));
   expect(api).toHaveBeenCalledWith('POST', '/api/auth/redeem-invite', {
-    code: 'local-invite', username: 'preview', password: 'password', turnstile_token: null,
+    code: 'local-invite', username: 'preview', email: 'preview@example.com', password: 'password', turnstile_token: null,
   });
 });
 
@@ -69,4 +70,26 @@ it('signs in without an invite code', async () => {
   fireEvent.change(screen.getByLabelText('auth.password'), { target: { value: 'password' } });
   fireEvent.click(document.querySelector('#auth-submit')!);
   await waitFor(() => expect(api).toHaveBeenCalledWith('POST', '/api/auth/login', { username: 'preview', password: 'password' }));
+});
+
+it('waits for an explicit Google link before entering the existing account', async () => {
+  api.mockResolvedValueOnce({ allowRegistration: false, googleEnabled: true, passwordEnabled: true })
+    .mockResolvedValueOnce({ enrollment: true, username: 'Singer', google: true });
+  const navigate = vi.fn();
+  render(<AuthView navigate={navigate} />);
+  await screen.findByRole('button', { name: 'Continue with Google' });
+  fireEvent.change(screen.getByLabelText('auth.username'), { target: { value: 'Singer' } });
+  fireEvent.change(screen.getByLabelText('auth.password'), { target: { value: 'password' } });
+  fireEvent.click(document.querySelector('#auth-submit')!);
+  expect(await screen.findByRole('button', { name: 'Link Google' })).toBeInTheDocument();
+  expect(login).not.toHaveBeenCalled();
+  expect(navigate).not.toHaveBeenCalled();
+});
+
+it('hides password sign-in when only Google is enabled', async () => {
+  api.mockResolvedValueOnce({ passwordEnabled: false, googleEnabled: true, allowRegistration: false });
+  render(<AuthView navigate={vi.fn()} />);
+  await screen.findByRole('button', { name: 'Continue with Google' });
+  expect(screen.queryByLabelText('auth.password')).toBeNull();
+  expect(document.querySelector('#auth-submit')).toBeNull();
 });

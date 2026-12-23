@@ -104,9 +104,23 @@ jobs:
       - name: Install Playwright
         run: npx playwright install chromium --with-deps
 
+      - uses: actions/checkout@v7
+        with:
+          ref: v1.37.1
+          path: previous
+          persist-credentials: false
+
+      - name: Verify a real offline upgrade
+        run: |
+          HUSKY=0 npm ci --prefix previous
+          npm ci --prefix previous/frontend
+          npm run build --prefix previous/frontend
+          CV_V1_ROOT=previous node test/upgrade-smoke.js
+
       - name: Start server and run smoke test
         run: |
           mkdir -p data
+          node scripts/seed-data.mjs
           node server.js &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
@@ -121,6 +135,10 @@ jobs:
           done
           [ "$ready" = true ] || exit 1
           node test/smoke.js
+          node test/integrations-smoke.js
           node test/offline-smoke.js
         env:
+          NODE_ENV: test
+          DEMO_MODE: "true"
           JWT_SECRET: ci-test-secret
+          BETTER_AUTH_SECRET: ci-only-disposable-identity-provider-secret

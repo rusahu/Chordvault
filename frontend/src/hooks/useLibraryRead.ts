@@ -29,9 +29,9 @@ export function useLibraryRead() {
     async function read<T>(path: string, cached?: (account: number, allowStale: boolean) => Promise<T>, eviction?: LibraryChange, fresh = false) {
       let before: OfflineState | undefined;
       let stateUnavailable = false;
-      const currentSession = () => getStoredUser()?.token === user?.token;
+      const currentSession = () => getStoredUser()?.sessionId === user?.sessionId;
       const local = cached && accountId && !fresh ? () => deviceCopy(id => cached(id, false)) : undefined;
-      return readLibraryResource({ online: navigator.onLine !== false, local },
+      return readLibraryResource({ online: navigator.onLine !== false && user?.sessionId !== '', local },
         async () => {
           if (eviction && accountId) {
             try { before = await offlineLibrary.state(); }
@@ -78,7 +78,7 @@ export function useLibraryRead() {
       try {
         return await getSetlist(id, false, fresh);
       } catch (error) {
-        if (getStoredUser()?.token === user?.token && error instanceof ApiError && error.code !== 'ACCOUNT_DISABLED' &&
+        if (getStoredUser()?.sessionId === user?.sessionId && error instanceof ApiError && error.code !== 'ACCOUNT_DISABLED' &&
             (error.status === 403 || error.status === 404)) return getSetlist(id, true, fresh);
         throw error;
       }
@@ -90,5 +90,5 @@ export function useLibraryRead() {
       querySongs: (query: LibraryQuery) => read<LibraryPage<SongListItem, 'songs'>>(`/api/songs${query.own ? '' : '/public'}${libraryQueryString(query)}`, (account, allowStale) => offlineLibrary.querySongs(account, query, allowStale)),
       querySetlists: (query: LibraryQuery) => read<LibraryPage<SetlistListItem, 'setlists'>>(`/api/setlists${libraryQueryString(query)}`, (account, allowStale) => offlineLibrary.querySetlists(account, query, allowStale)),
     };
-  }, [call, accountId, user?.token, reportSource, refresh]);
+  }, [call, accountId, user?.sessionId, reportSource, refresh]);
 }
