@@ -94,12 +94,20 @@ async function mountOAuth(accounts) {
         selected.some(s => !requested.includes(s)) || new Set(selected).size !== selected.length))) {
       throw new AppError('Select valid permissions requested by the app', 400);
     }
+    const keepAccess = selected.includes('offline_access');
+    if (accept && keepAccess && req.body.keep_until_disconnected !== true) {
+      throw new AppError('Reload the consent screen to confirm continued access', 400);
+    }
     const response = await auth.api.oauth2Consent({
       headers: { ...providerHeaders(req), origin: config.baseURL }, asResponse: true,
       body: { accept, ...(accept ? { scope } : {}), oauth_query },
     });
     if (!response.ok) throw new AppError('Could not complete consent', 400);
-    res.json(await response.json());
+    const result = await response.json();
+    if (accept && new URL(result.url, config.baseURL).searchParams.has('code')) {
+      grants.setLifetime(client.grantId, member.identity, keepAccess);
+    }
+    res.json(result);
   }
   return app => {
     app.get('/.well-known/oauth-authorization-server/api/auth', restricted, (_req, res) => res.json(metadata));

@@ -41,7 +41,7 @@ export function McpConsentView() {
     void run(async () => {
       const scope = [...scopes, ...(offline ? ['offline_access'] : [])].join(' ');
       const response = await api<{ url: string }>('POST', '/api/auth/oauth2/consent', {
-        oauth_query, accept, ...(accept ? { scope } : {}),
+        oauth_query, accept, ...(accept ? { scope, keep_until_disconnected: offline } : {}),
       }, preview.sessionId);
       location.replace(response.url);
     }, e => setError(errorMessage(e)));
@@ -57,8 +57,8 @@ export function McpConsentView() {
           <Text ff="monospace" size="sm" style={{ overflowWrap: 'anywhere' }}>{preview.redirectOrigin}</Text>
           <Text>Choose what {preview.name} can do in the library of <strong>{preview.account}</strong>.</Text>
           <McpPermissions scopes={scopes} setScopes={setScopes} available={preview.requested} />
-          {preview.requested.includes('offline_access') && <Checkbox label="Keep access when I’m away"
-            description="This app can refresh its access for up to 30 days. Disconnect it anytime in Settings."
+          {preview.requested.includes('offline_access') && <Checkbox label="Stay connected until I disconnect"
+            description="Leave unchecked for one hour of access. You can disconnect this app anytime in Settings → Integrations."
             checked={offline} onChange={event => setOffline(event.currentTarget.checked)} />}
           <Group justify="end">
             <Button variant="default" disabled={busy} onClick={() => respond(false)}>Cancel</Button>

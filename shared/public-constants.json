@@ -1,5 +1,6 @@
 {
   "limits": {
+    "TOKEN_LIFETIME": { "days": 36525, "months": 1200, "years": 100 },
     "MAX_CONTENT": 100000,
     "MAX_BPM": 300,
     "MIN_BPM": 1,

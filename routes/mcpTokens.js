@@ -4,17 +4,30 @@ const { validateScopes, scopesFor, permissionsFor } = require('../shared/mcpScop
 const { DEMO_MODE, blockInDemo } = require('../lib/demo');
 const { AppError } = require('../lib/errors');
 const { providerHeaders } = require('../lib/browserSession');
+const { LIMITS } = require('../lib/constants');
 
-const input = z.strictObject({
+const fields = {
   name: z.string().trim().min(1).max(80),
   scopes: z.array(z.string()).refine(validateScopes),
-  expires_in_days: z.int().min(1).max(365).default(90),
-});
+};
+const limits = LIMITS.TOKEN_LIFETIME;
+const input = z.union([
+  z.strictObject({ ...fields, expires_in_days: z.int().min(1).max(limits.days).default(90) }),
+  z.strictObject({ ...fields, expires_in_months: z.int().min(1).max(limits.months) }),
+  z.strictObject({ ...fields, expires_in_years: z.int().min(1).max(limits.years) }),
+  z.strictObject({ ...fields, never_expires: z.literal(true) }),
+]);
+
+function lifetime({ expires_in_days: days, expires_in_months: months, expires_in_years: years, never_expires }) {
+  if (never_expires) return null;
+  const today = globalThis.Temporal.Now.plainDateISO('UTC');
+  return today.until(today.add({ days, months, years })).days * 86400;
+}
 
 function metadata(key) {
   return {
     id: key.id, name: key.name, scopes: scopesFor(key.permissions),
-    created_at: key.createdAt.toISOString(), expires_at: key.expiresAt.toISOString(),
+    created_at: key.createdAt.toISOString(), expires_at: key.expiresAt?.toISOString() ?? null,
     last_used_at: key.lastRequest?.toISOString() ?? null,
   };
 }
@@ -34,11 +47,11 @@ function createTokenRouter() {
     if (!config.mcp) throw new AppError('MCP is disabled', 403);
     const parsed = input.safeParse(req.body);
     if (!parsed.success) throw new AppError('Invalid token name, scopes or lifetime', 400);
-    const { name, scopes, expires_in_days } = parsed.data;
+    const { name, scopes } = parsed.data;
     const member = memberships.byMember(req.user.id);
     if (!member || member.disabled) throw new AppError('Account unavailable', 403);
     const key = await auth.api.createApiKey({ body: {
-      userId: member.identity, name, permissions: permissionsFor(scopes), expiresIn: expires_in_days * 86400,
+      userId: member.identity, name, permissions: permissionsFor(scopes), expiresIn: lifetime(parsed.data),
     } });
     res.status(201).json({ token: metadata(key), secret: key.key });
   });

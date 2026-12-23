@@ -229,7 +229,7 @@ Set `BETTER_AUTH_URL` to the public HTTPS origin, enable `MCP_ENABLED`, restart 
 
 ### OAuth
 
-Add the MCP endpoint to your assistant and start the connection there. Clients that support dynamic client registration (DCR) register automatically. No owner action is needed. Sign in to ChordVault, check the app name and callback destination, and approve only the permissions you need. Names are supplied by the app. Decline unexpected requests. Choose continued access only if the app should be able to refresh its authorization for up to 30 days.
+Add the MCP endpoint to your assistant and start the connection there. Clients that support dynamic client registration (DCR) register automatically. No owner action is needed. Sign in to ChordVault, check the app name and callback destination, and approve only the permissions you need. Names are supplied by the app. Decline unexpected requests. Select **Stay connected until I disconnect** to let the app renew access even after long periods of inactivity. Leave it unchecked for a one-hour access token without renewal. Disconnect an app in Settings → Integrations at any time. Older approvals keep their original deadline until you authorize the app again.
 
 - **Codex**. Add the server URL to the TOML example below, omit `bearer_token_env_var` and run `codex mcp login chordvault`.
 - **Claude Code**. Add the HTTP server to a trusted project's configuration as shown below, omit `headers` and authenticate through `/mcp`.
@@ -242,7 +242,7 @@ With MCP enabled the authorization server advertises a rate-limited public regis
 
 ### Personal access tokens
 
-Use a separate token per client. Read access is selected by default. Add Write for private edits and Publish for public changes, independently for songs and setlists. Creating setlists with songs also needs song read access. Tokens expire after 90 days by default, with a range of 1 to 365 days. Copy the secret once into a secret manager. Have it populate `CHORDVAULT_TOKEN` in your client environment. Never put the secret in a URL, prompt, repository or shell history.
+Use a separate token per client. Read access is selected by default. Add Write for private edits and Publish for public changes, independently for songs and setlists. Creating setlists with songs also needs song read access. Tokens expire after 90 days by default. Choose a duration in days, calendar months or years, or select **Never** to keep the token valid until you revoke it. Copy the secret once into a secret manager. Have it populate `CHORDVAULT_TOKEN` in your client environment. Never put the secret in a URL, prompt, repository or shell history.
 
 For [Codex](https://developers.openai.com/codex/mcp/), use this configuration in your local `config.toml`.
 
