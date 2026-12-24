@@ -1,7 +1,7 @@
 import { chordTokens, lineRanges, readChordName } from './chordTokens';
 import { detectFormat } from './chords';
 
-export type ChordProblemCode = 'unclosed' | 'missingOpen' | 'unknown' | 'unmatchedStart' | 'unmatchedEnd';
+type ChordProblemCode = 'unclosed' | 'missingOpen' | 'unknown' | 'unmatchedStart' | 'unmatchedEnd';
 
 export interface ChordProblem {
   from: number;

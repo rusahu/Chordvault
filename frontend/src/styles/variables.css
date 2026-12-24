@@ -7,7 +7,6 @@
   --border: var(--cv-border);
   --band: var(--cv-band);
   --ctrl: var(--cv-ctrl);
-  --ctrl-hover: var(--cv-ctrl-hover);
   --line-strong: var(--cv-line-strong);
   --raise: var(--cv-raise);
   --text: var(--mantine-color-text);
@@ -19,7 +18,6 @@
   --chord-tint: color-mix(in srgb, var(--cv-chord) 8%, transparent);
   --ui-card-bg: var(--raise);
   --ui-modal-bg: var(--raise);
-  --ui-shadow: none;
   --shadow-lift: 0 6px 18px rgba(29, 27, 25, 0.1);
   --font-sans: var(--mantine-font-family);
   --font-chord: var(--font-sans);

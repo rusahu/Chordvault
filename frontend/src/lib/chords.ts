@@ -127,7 +127,7 @@ function parseNormalized(content: string): { song: ChordSheetJS.Song; format: st
   return lyricsOnly ? { song: lyricsOnly, format: null } : null;
 }
 
-export function parseSongAuto(content: string): ChordSheetJS.Song | null {
+function parseSongAuto(content: string): ChordSheetJS.Song | null {
   const result = parseSongAutoWithFormat(content);
   return result ? result.song : null;
 }

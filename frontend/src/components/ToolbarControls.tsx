@@ -6,7 +6,7 @@ import { useI18n } from '../context/I18nContext';
 import { TWO_COL_MIN_WIDTH } from '../lib/displayPreferences';
 import { KeyPicker } from './KeyPicker';
 
-export type ControlSize = Extract<MantineSize, 'md' | 'lg'>;
+type ControlSize = Extract<MantineSize, 'md' | 'lg'>;
 
 /** A small dot marking a setting changed for this song only. */
 function OverrideDot({ on, children, ...rest }: { on?: boolean; children: ReactNode; role?: string; 'aria-label'?: string }) {

@@ -33,7 +33,7 @@ export interface AdminConfig {
   allowRegistration: boolean;
 }
 
-export interface AdminTag {
+interface AdminTag {
   name: string;
   count: number;
 }
