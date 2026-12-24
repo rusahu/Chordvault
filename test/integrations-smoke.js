@@ -67,10 +67,13 @@ async function checkSettings(browser, base) {
 async function checkWrite(page, url) {
   step = 'create private writer';
   await page.getByLabel('Token name').fill('Writer');
+  await page.getByLabel('Expiration unit').selectOption('never');
+  assert.equal(await page.getByLabel('Duration', { exact: true }).count(), 0);
   for (const label of ['Write songs', 'Write setlists']) await page.getByLabel(label).check();
   await button(page, 'Create token').click();
   const token = await page.getByLabel('Personal access token', { exact: true }).inputValue();
   await button(page, 'Done').click();
+  await page.getByText(/Never expires/).waitFor();
   const client = new Client({ name: 'writer', version: '1' });
   const call = async (name, args) => {
     const result = await client.callTool({ name, arguments: args });
@@ -132,7 +135,9 @@ async function checkConsent(browser, base) {
   });
   assert.equal(registration.status, 201);
   const { client_id } = await registration.json();
-  for (const accept of [false, true]) {
+  for (const choice of ['decline', 'once', 'continued']) {
+    const accept = choice !== 'decline';
+    const keep = choice === 'continued';
     step = accept ? 'approve read access' : 'resume signed-out authorization';
     const state = randomUUID();
     const verifier = randomBytes(48).toString('base64url');
@@ -151,6 +156,9 @@ async function checkConsent(browser, base) {
     await page.getByRole('heading', { name: 'Connect Practice assistant?' }).waitFor();
     await page.getByText('https://assistant.example.org', { exact: true }).waitFor();
     await page.getByText(credentials.username, { exact: true }).waitFor();
+    const renewal = page.getByRole('checkbox', { name: /Stay connected until I disconnect/ });
+    assert.equal(await renewal.isChecked(), false);
+    if (keep) await renewal.check();
     await button(page, accept ? 'Allow' : 'Cancel').click();
     await page.waitForURL(redirect_uri + '?**');
     const result = new URL(page.url()).searchParams;
@@ -162,8 +170,10 @@ async function checkConsent(browser, base) {
         method: 'POST', body: new URLSearchParams({ grant_type: 'authorization_code', code: result.get('code'),
           client_id, redirect_uri, code_verifier: verifier, resource: base + '/mcp' }),
       })).json();
-      assert.ok(tokens.access_token && !tokens.refresh_token);
-      assert.deepEqual(tokens.scope.split(' ').sort(), ['setlists:read', 'songs:read']);
+      assert.ok(tokens.access_token);
+      assert.equal(Boolean(tokens.refresh_token), keep);
+      const expected = keep ? ['offline_access', 'setlists:read', 'songs:read'] : ['setlists:read', 'songs:read'];
+      assert.deepEqual(tokens.scope.split(' ').sort(), expected);
     }
   }
   await context.close();

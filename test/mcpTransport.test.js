@@ -32,8 +32,8 @@ async function fixture(t) {
   const { user } = await accounts.auth.api.signUpEmail({ body: { name, username: name, email: name + '@example.com', password: randomUUID() } });
   const member = accounts.memberships.attach(user.id, () => User.create(name, '!', 'owner'));
   const endpoint = baseURL + '/mcp';
-  async function connect(scopes) {
-    const key = await accounts.auth.api.createApiKey({ body: { name: 'test', userId: user.id, permissions: permissionsFor(scopes), expiresIn: 86400 } });
+  async function connect(scopes, expiresIn = 86400) {
+    const key = await accounts.auth.api.createApiKey({ body: { name: 'test', userId: user.id, permissions: permissionsFor(scopes), expiresIn } });
     const client = new Client({ name: 'fixture', version: '1' });
     t.after(() => client.close());
     const headers = { authorization: 'Bearer ' + key.key };
@@ -66,7 +66,7 @@ test('transport validates origin, bearer and size and hides unavailable tools on
 
 test('all 16 tools use restricted visibility, revisions, retry receipts and atomic playlist workflows', async t => {
   const { connect, member } = await fixture(t);
-  const { client, call } = await connect(allScopes);
+  const { client, call } = await connect(allScopes, null);
   assert.equal((await client.listTools()).tools.length, 16);
   const body = { idempotency_key: randomUUID(), content: '{title: Amazing Grace 恩典}\n{key: C}\n[C]Verse' };
   const chart = await call('create_song', body);

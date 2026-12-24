@@ -32,9 +32,36 @@ it('starts with both reads, links publish to write and reveals the secret only u
   await waitFor(() => expect(screen.queryByDisplayValue('once-only')).toBeNull());
 });
 
-it('allows confirmed revocation while issuance is off', async () => {
-  api.mockResolvedValueOnce({ enabled: false, tokens: [{ id: 'key1', name: 'Practice', expires_at: '2027-01-01', scopes: ['songs:read'] }] });
+it.each([
+  ['months', { expires_in_months: 2 }],
+  ['years', { expires_in_years: 2 }],
+  ['never', { never_expires: true }],
+] as const)('creates tokens with %s and resets to 90 days', async (unit, expected) => {
   render(<McpTokenSettings />);
+  fireEvent.change(await screen.findByLabelText('Token name'), { target: { value: 'Studio' } });
+  fireEvent.change(screen.getByLabelText('Expiration unit'), { target: { value: unit } });
+  if (unit === 'never') {
+    expect(screen.queryByLabelText('Duration')).toBeNull();
+    expect(screen.getByText(/until you revoke it/)).toBeVisible();
+  } else {
+    fireEvent.change(screen.getByLabelText('Duration'), { target: { value: '' } });
+    expect(screen.getByRole('button', { name: 'Create token' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('Duration'), { target: { value: '2' } });
+  }
+  fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+  await screen.findByDisplayValue('once-only');
+  expect(api).toHaveBeenCalledWith('POST', '/api/settings/mcp-tokens', {
+    name: 'Studio', scopes: ['songs:read', 'setlists:read'], ...expected,
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  expect(screen.getByLabelText('Expiration unit')).toHaveValue('days');
+  expect(screen.getByLabelText('Duration')).toHaveValue('90');
+});
+
+it('allows confirmed revocation while issuance is off', async () => {
+  api.mockResolvedValueOnce({ enabled: false, tokens: [{ id: 'key1', name: 'Practice', expires_at: null, scopes: ['songs:read'] }] });
+  render(<McpTokenSettings />);
+  expect(await screen.findByText(/Never expires/)).toBeVisible();
   fireEvent.click(await screen.findByRole('button', { name: 'Revoke' }));
   expect(screen.queryByLabelText('Token name')).toBeNull();
   expect(screen.queryByText('Setup guides')).toBeNull();
@@ -97,6 +124,7 @@ it('offers all four clients and copies instance-specific configuration without c
 
 it('shows each approved app and disconnects only the selected grant', async () => {
   const connections = ['Rehearsal', 'Songbook'].map(name => ({
+    expires_at: name === 'Rehearsal' ? null : '2027-01-10T00:00:00Z',
     id: name.toLowerCase(), name, origins: ['https://' + name.toLowerCase() + '.example.org'], scopes: ['songs:read'], created_at: '2026-12-23', last_used_at: null,
   }));
   api.mockResolvedValueOnce({ enabled: true, endpoint: 'https://example.org/mcp', tokens: [] })
@@ -104,6 +132,8 @@ it('shows each approved app and disconnects only the selected grant', async () =
   render(<McpTokenSettings />);
   expect(await screen.findByText('Rehearsal')).toBeVisible();
   expect(screen.getByText('Songbook')).toBeVisible();
+  expect(screen.getByText('Until disconnected')).toBeVisible();
+  expect(screen.getByText('Expires ' + new Date('2027-01-10T00:00:00Z').toLocaleString())).toBeVisible();
   expect(screen.getByText('https://songbook.example.org')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Disconnect Songbook' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Disconnect' }));

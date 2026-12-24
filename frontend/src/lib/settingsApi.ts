@@ -25,12 +25,13 @@ interface McpAccess {
   scopes: string[];
   created_at: string;
   last_used_at: string | null;
+  expires_at: string | null;
 }
 interface McpConnection extends McpAccess { origins: string[] }
-interface McpToken extends McpAccess { expires_at: string }
+export type TokenLifetime = { expires_in_days: number } | { expires_in_months: number } | { expires_in_years: number } | { never_expires: true };
 const tokensPath = '/api/settings/mcp-tokens';
 const appsPath = '/api/settings/mcp-connections';
-export const getMcpTokens = (call: ApiCaller) => call<{ enabled: boolean; endpoint: string; tokens: McpToken[] }>('GET', tokensPath);
+export const getMcpTokens = (call: ApiCaller) => call<{ enabled: boolean; endpoint: string; tokens: McpAccess[] }>('GET', tokensPath);
 export async function getMcpSettings(call: ApiCaller) {
   const [tokens, apps] = await Promise.all([
     getMcpTokens(call),
@@ -38,7 +39,7 @@ export async function getMcpSettings(call: ApiCaller) {
   ]);
   return { ...tokens, ...apps };
 }
-export const createMcpToken = (call: ApiCaller, input: { name: string; scopes: string[]; expires_in_days: number }) =>
-  call<{ token: McpToken; secret: string }>('POST', tokensPath, input);
+export const createMcpToken = (call: ApiCaller, input: { name: string; scopes: string[] } & TokenLifetime) =>
+  call<{ token: McpAccess; secret: string }>('POST', tokensPath, input);
 export const revokeMcpToken = (call: ApiCaller, id: string) => call('DELETE', tokensPath + '/' + encodeURIComponent(id));
 export const disconnectApp = (call: ApiCaller, id: string) => call('DELETE', appsPath + '/' + encodeURIComponent(id));

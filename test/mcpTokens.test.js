@@ -51,7 +51,8 @@ test('scoped tokens are displayed once, bound to membership and revocable while 
   const create = values => call(path, owner.headers, 'POST', { name: 'test', scopes: ['songs:read'], ...values });
   assert.equal((await call(path, {})).status, 401);
   for (const values of [{ name: ' ' }, { name: 'a'.repeat(81) }, { scopes: [] }, { scopes: ['songs:write'] },
-    { expires_in_days: 0 }, { expires_in_days: 366 }, { expires_in_days: 1.5 }]) {
+    { expires_in_days: 0 }, { expires_in_days: 1.5 }, { expires_in_days: null }, { expires_in_days: 36526 }, { expires_in_years: 101 }, { expires_in_months: -1 }, { expires_in_years: 0 },
+    { never_expires: false }, { never_expires: true, expires_in_days: 1 }, { expires_in_months: 1, expires_in_years: 2 }]) {
     assert.equal((await create(values)).status, 400);
   }
   const response = await create({ name: 'a'.repeat(80), expires_in_days: 365 });
@@ -78,6 +79,26 @@ test('scoped tokens are displayed once, bound to membership and revocable while 
   assert.equal((await call(path + '/' + token.id, owner.headers, 'DELETE')).status, 200);
   config.mcp = true;
   assert.equal(await verifyPersonalToken(accounts, secret), null);
+  await t.test('calendar durations and the default lifetime are applied by the server', async () => {
+    const today = globalThis.Temporal.Now.plainDateISO('UTC');
+    for (const [input, duration] of [[{}, { days: 90 }], [{ expires_in_months: 2 }, { months: 2 }], [{ expires_in_years: 3 }, { years: 3 }]]) {
+      const result = await create(input);
+      assert.equal(result.status, 201);
+      const { token } = await result.json();
+      assert.equal(token.expires_at.slice(0, 10), today.add(duration).toString());
+    }
+  });
+  await t.test('a token without expiry is listed, usable and immediately revocable', async () => {
+    const result = await create({ never_expires: true });
+    assert.equal(result.status, 201);
+    const { token, secret } = await result.json();
+    assert.equal(token.expires_at, null);
+    const list = await (await call(path, owner.headers)).json();
+    assert.equal(list.tokens.find(item => item.id === token.id).expires_at, null);
+    assert.equal((await verifyPersonalToken(accounts, secret)).user.id, owner.id);
+    assert.equal((await call(path + '/' + token.id, owner.headers, 'DELETE')).status, 200);
+    assert.equal(await verifyPersonalToken(accounts, secret), null);
+  });
   const second = await (await create({ name: 'x'.repeat(33), expires_in_days: 1 })).json();
   User.updateDisabled(owner.id, true);
   User.updateDisabled(owner.id, false);
