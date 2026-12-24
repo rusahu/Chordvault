@@ -110,3 +110,32 @@ it('explains an unlinked Google account without suggesting cancellation or regis
   expect(location.search).toBe('');
   history.replaceState(null, '', '/');
 });
+
+it('handles a cancelled Google sign-in without logging in', async () => {
+  history.replaceState(null, '', '/?signin=cancelled#auth');
+  render(<AuthView navigate={vi.fn()} />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Google sign-in was cancelled.');
+  expect(login).not.toHaveBeenCalled();
+  expect(location.search).toBe('');
+  history.replaceState(null, '', '/');
+});
+
+it('resumes the pending MCP authorization exactly once after Google sign-in', async () => {
+  history.replaceState(null, '', '/?signin=google#auth');
+  sessionStorage.setItem('cv_mcp_login', 'client_id=practice');
+  api.mockImplementation(async (_, path) => {
+    if (path === '/api/auth/session') return { sessionId: 'session' };
+    if (path === '/api/auth/oauth2/continue') return { url: '#consent' };
+    return { googleEnabled: true };
+  });
+  const navigate = vi.fn();
+  render(<AuthView navigate={navigate} />);
+  await waitFor(() => expect(location.hash).toBe('#consent'));
+  expect(login).toHaveBeenCalledTimes(1);
+  expect(api.mock.calls.filter(([method]) => method === 'POST')).toEqual([
+    ['POST', '/api/auth/oauth2/continue', { oauth_query: 'client_id=practice' }, 'session'],
+  ]);
+  expect(sessionStorage.getItem('cv_mcp_login')).toBeNull();
+  expect(navigate).not.toHaveBeenCalled();
+  history.replaceState(null, '', '/');
+});

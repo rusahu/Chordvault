@@ -3,6 +3,7 @@ import { useForm } from '@mantine/form';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
+import { useGoogleSignIn } from '../hooks/useGoogleSignIn';
 import { useBusyAction } from '../hooks/useBusyAction';
 import { api } from '../lib/api';
 import { errorMessage } from '../lib/errors';
@@ -25,7 +26,6 @@ export function AuthView({ navigate }: AuthViewProps) {
   const { setValues } = form;
   const { busy: submitting, run } = useBusyAction();
   const [error, setError] = useState('');
-  const [unlinked, setUnlinked] = useState(false);
   const [config, setConfig] = useState<AuthConfig>({ allowRegistration: true, invitesEnabled: false, turnstileSiteKey: null, demoMode: false });
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const userRef = useRef<HTMLInputElement>(null);
@@ -83,37 +83,15 @@ export function AuthView({ navigate }: AuthViewProps) {
     } else navigate('browse', {}, { leave: true });
   }, [login, navigate]);
 
-  useEffect(() => {
-    const status = new URLSearchParams(location.search).get('signin');
-    if (!status) return;
-    history.replaceState(null, '', location.pathname + location.hash);
-    if (status === 'unlinked') {
-      setUnlinked(true);
-      return;
-    }
-    if (status !== 'google') {
-      setError(status === 'cancelled' ? 'Google sign-in was cancelled.' : 'Could not complete Google sign-in. Please try again.');
-      return;
-    }
-    void api<User>('GET', '/api/auth/session').then(complete).catch(e => setError(errorMessage(e)));
-  }, [complete]);
-
-  const startGoogle = () => run(async () => {
+  const { start, unlinked, clearUnlinked } = useGoogleSignIn(complete, setError);
+  const submitAction = (action: () => Promise<void>) => run(async () => {
     setError('');
-    setUnlinked(false);
-    const intent = enrolling ? 'enroll' : tab === 'login' ? 'login' : 'register';
-    const body = intent === 'register'
-      ? { intent, username, code: tab === 'invite' ? inviteCode : undefined, turnstile_token: turnstileToken }
-      : { intent };
-    const { url } = await api<{ url: string }>('POST', '/api/auth/google', body);
-    if (location.pathname === '/login') sessionStorage.setItem('cv_mcp_login', location.search.slice(1));
-    else sessionStorage.removeItem('cv_mcp_login');
-    location.assign(url);
+    clearUnlinked();
+    await action();
   }, e => setError(errorMessage(e)));
 
-  const submit = () => run(async () => {
-    setError('');
-    setUnlinked(false);
+  const startGoogle = () => submitAction(() => start({ tab, enrolling, username, inviteCode, turnstileToken }));
+  const submit = () => submitAction(async () => {
     if (config.passwordEnabled === false || (enrolling && config.googleEnabled)) return;
     if (enrolling) {
       const account = await api<User>('POST', '/api/auth/enroll', { email, password });
@@ -129,7 +107,7 @@ export function AuthView({ navigate }: AuthViewProps) {
       return;
     }
     return complete(data);
-  }, (e) => setError(errorMessage(e)));
+  });
 
   const passwords = config.passwordEnabled !== false;
   const dualLogin = !enrolling && tab === 'login' && passwords && config.googleEnabled;
