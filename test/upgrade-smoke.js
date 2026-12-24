@@ -1,4 +1,4 @@
-/* global navigator, localStorage, indexedDB */
+/* global navigator, localStorage, window */
 const { join, resolve } = require('node:path');
 const { tmpdir } = require('node:os');
 const { mkdtempSync, rmSync } = require('node:fs');
@@ -6,6 +6,7 @@ const { spawn } = require('node:child_process');
 const { freePort, waitForServer, stop } = require('./helpers/smokeServer');
 const { randomUUID } = require('node:crypto');
 const assert = require('node:assert/strict');
+const { installOfflineReader } = require('./helpers/offline-db');
 const { chromium } = require('playwright');
 
 async function login(page, credentials) {
@@ -61,6 +62,7 @@ async function run() {
     await stop(server);
     server = null;
     context = await open();
+    await installOfflineReader(context);
     await context.setOffline(true);
     page = await context.newPage();
     page.setDefaultTimeout(12000);
@@ -86,13 +88,8 @@ async function run() {
     await context.setOffline(true);
     await page.reload();
     await readSong();
-    assert.ok(await page.evaluate(() => new Promise(resolve => {
-      const open = indexedDB.open('chordvault-offline');
-      open.onsuccess = () => {
-        const request = open.result.transaction('setlists').objectStore('setlists').get(1);
-        request.onsuccess = () => { resolve(request.result?.name === 'Sunday rehearsal'); open.result.close(); };
-      };
-    })));
+    const stored = await page.evaluate(() => window.readOfflineRecord('setlists', 1));
+    assert.equal(stored?.name, 'Sunday rehearsal');
     console.log('v2 offline cold start preserved the library and removed the v1 JWT');
     await context.setOffline(false);
     await page.getByRole('link', { name: 'Sign in' }).click();

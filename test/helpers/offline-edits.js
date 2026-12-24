@@ -1,4 +1,4 @@
-/* global window, Response, indexedDB */
+/* global window, Response */
 const assert = require('node:assert/strict');
 
 async function checkOfflineEdits({ page, base, db, setDisconnected }) {
@@ -24,14 +24,7 @@ async function checkOfflineEdits({ page, base, db, setDisconnected }) {
 
     setOwner.run(other.id, removed.id);
     await page.goto(base + '/#setlist/22');
-    await page.waitForFunction(() => new Promise(resolve => {
-      const open = indexedDB.open('chordvault-offline');
-      open.onsuccess = () => {
-        const db = open.result;
-        const row = db.transaction('setlists').objectStore('setlists').get(22);
-        row.onsuccess = () => { resolve(!row.result); db.close(); };
-      };
-    }));
+    await page.waitForFunction(async () => (await window.readOfflineRecord('setlists', 22)) === undefined);
     await setDisconnected(true);
     const cold = await page.context().newPage();
     try {
