@@ -145,7 +145,7 @@ test('setlist tools validate IDs and distinguish clearing the date from omitting
   const { id } = created;
   await assert.rejects(call('get_setlist', { id: String(id) }));
   const update = (list, patch) => call('update_setlist', { id, expected_revision: list.revision, idempotency_key: randomUUID(), ...patch });
-  await assert.rejects(update(created, { event_date: '' }));
+  await assert.rejects(update(created, { event_date: '' }), /Invalid ISO date/);
   const renamed = await update(created, { name: ' Weekend ' });
   const list = await call('get_setlist', { id });
   assert.equal(list.name, 'Weekend');
