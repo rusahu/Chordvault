@@ -1,3 +1,4 @@
+import { useI18n } from '../context/I18nContext';
 import { ActionIcon, Box, Center, Divider, Group } from '@mantine/core';
 import { useEffect } from 'react';
 import { useDebouncedValue } from '@mantine/hooks';
@@ -13,6 +14,7 @@ interface EditorPreviewProps {
 
 /** Live preview of the editor text, with the song page's key and notation controls. */
 export function EditorPreview({ content, forceRender }: EditorPreviewProps) {
+  const { t } = useI18n();
   const [debouncedContent, , { flush }] = useDebouncedValue(content, 300);
   const chord = useChordRenderer(debouncedContent);
 
@@ -23,7 +25,7 @@ export function EditorPreview({ content, forceRender }: EditorPreviewProps) {
   if (!debouncedContent.trim()) {
     return (
       <Box p={12} className="editor-preview">
-        <Center mih={200} c="dimmed" fz={14} fs="italic">Start typing to see a live preview</Center>
+        <Center mih={200} c="dimmed" fz={14} fs="italic">{t('songEdit.previewEmpty')}</Center>
       </Box>
     );
   }
@@ -34,7 +36,7 @@ export function EditorPreview({ content, forceRender }: EditorPreviewProps) {
         <KeyGroup currentKey={chord.currentKey} onPickKey={chord.pickKey} nashville={chord.nashville}
           nashvilleDisabled={!chord.hasKey} onNashvilleChange={chord.toggleNashville} dense />
         {chord.targetKey && (
-          <ActionIcon size="input-md" variant="default" aria-label="Reset transpose" title="Reset transpose" onClick={chord.resetKey}>
+          <ActionIcon size="input-md" variant="default" aria-label={t('display.resetTranspose')} title={t('display.resetTranspose')} onClick={chord.resetKey}>
             <IconRestore size={18} aria-hidden />
           </ActionIcon>
         )}

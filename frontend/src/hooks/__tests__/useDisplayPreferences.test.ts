@@ -86,7 +86,7 @@ it.each([true, false, null])('keeps a song column choice of %s through two narro
   expect(result.current.controls).toMatchObject({ canUseTwoCol: false, twoCol: false });
   act(() => result.current.controls.onAutoFit());
   act(() => result.current.controls.onAutoFit());
-  expect(fitChordSheet).toHaveBeenLastCalledWith(-3, false);
+  expect(fitChordSheet).toHaveBeenLastCalledWith(-3, false, expect.any(Function));
   expect(result.current.savedFontSize).toBe(2);
   resize(768);
   expect(result.current.controls.twoCol).toBe(choice ?? true);
@@ -107,7 +107,7 @@ it.each([true, false, null])('leaves entry columns %s untouched when fitting twi
   rerender({ ...entry, ...update.mock.calls[0][0] });
   result.current.controls.onAutoFit();
   expect(update.mock.calls).toStrictEqual([[{ _font: -3 }], [{ _font: -3 }]]);
-  expect(fitChordSheet).toHaveBeenLastCalledWith(-3, false);
+  expect(fitChordSheet).toHaveBeenLastCalledWith(-3, false, expect.any(Function));
   resize(640);
   expect(result.current.settings.twoCol).toBe(true);
   expect(result.current.controls.twoCol).toBe(_twoCol ?? true);

@@ -1,3 +1,4 @@
+import { useI18n } from '../context/I18nContext';
 import { ActionIcon, Divider, Group } from '@mantine/core';
 import { IconDownload, IconRestore } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
@@ -27,21 +28,22 @@ export interface ToolbarProps {
 }
 
 export function Toolbar({ dense, ...props }: ToolbarProps & { dense?: boolean }) {
+  const { t } = useI18n();
   const { twoCol, onReset, onAutoFit, onExportPdf, settingsPanel, canReset, overrides = {} } = props;
   return (
-    <Group className="action-bar transpose-bar" role="group" aria-label="Display" gap="xs">
+    <Group className="action-bar transpose-bar" role="group" aria-label={t('display.title')} gap="xs">
       <KeyGroup {...props} dense={dense} numOverridden={overrides.num} />
       <TextSizeGroup dense={dense} onFontChange={props.onFontChange} overridden={overrides.font} />
       {onAutoFit && <FitButton dense={dense} onAutoFit={onAutoFit} />}
       <ColumnsToggle twoCol={twoCol} canUseTwoCol={props.canUseTwoCol} onTwoColToggle={props.onTwoColToggle} overridden={overrides.twoCol} />
       <Divider orientation="vertical" mx={4} />
       {onExportPdf && (
-        <ActionIcon variant="subtle" size="input-md" aria-label="Export PDF" title="Export as PDF" onClick={onExportPdf}>
+        <ActionIcon variant="subtle" size="input-md" aria-label={t('display.exportPdf')} title={t('display.exportAsPdf')} onClick={onExportPdf}>
           <IconDownload size={20} aria-hidden />
         </ActionIcon>
       )}
       {settingsPanel && <SetlistDefaultsButton panel={settingsPanel} />}
-      <ActionIcon variant="subtle" size="input-md" aria-label="Reset font and columns" title="Reset font and columns" onClick={onReset} disabled={!canReset}>
+      <ActionIcon variant="subtle" size="input-md" aria-label={t('display.resetFont')} title={t('display.resetFont')} onClick={onReset} disabled={!canReset}>
         <IconRestore size={20} aria-hidden />
       </ActionIcon>
     </Group>

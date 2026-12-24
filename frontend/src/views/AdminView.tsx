@@ -88,16 +88,16 @@ export function AdminView({ navigate }: AdminViewProps) {
       <StatGrid>
         <StatCard value={stats.userCount} label={t('admin.users')} />
         <StatCard value={stats.songCount} label={t('admin.songs')} />
-        {stats.pendingCount > 0 && <StatCard value={stats.pendingCount} label="Pending corrections" />}
-        {stats.noFormatCount > 0 && <StatCard value={stats.noFormatCount} label="No chords detected" />}
+        {stats.pendingCount > 0 && <StatCard value={stats.pendingCount} label={t('admin.pendingTitle')} />}
+        {stats.noFormatCount > 0 && <StatCard value={stats.noFormatCount} label={t('admin.noChords')} />}
       </StatGrid>
 
       {stats.languageDistribution && stats.languageDistribution.length > 0 && (
         <Box mt={16}>
-          <SectionTitle>Languages</SectionTitle>
+          <SectionTitle>{t('admin.languages')}</SectionTitle>
           <StatGrid>
             {stats.languageDistribution.map(({ language, count }) => (
-              <StatCard key={language} value={count} label={language ? languageName(language) : 'Not set'} />
+              <StatCard key={language} value={count} label={language ? languageName(language) : t('admin.notSet')} />
             ))}
           </StatGrid>
         </Box>
@@ -124,7 +124,7 @@ export function AdminView({ navigate }: AdminViewProps) {
               <ListCard
                 key={s.id}
                 title={s.title}
-                meta={<>{s.artist ? `${s.artist} · ` : ''}@{s.username} &middot; {formatDbDate(s.created_at)}</>}
+                meta={<>{s.artist ? `${s.artist} · ` : ''}@{s.username} · {formatDbDate(s.created_at)}</>}
                 onClick={() => navigate('song-view', { id: String(s.id) })}
                 actions={<Button color="red" size="xs" disabled={busy} aria-label={`${t('admin.delete')} ${s.title}`} onClick={() => deleteSong(s.id, s.title)}>{t('admin.delete')}</Button>}
               />
@@ -141,9 +141,9 @@ export function AdminView({ navigate }: AdminViewProps) {
               <ListCard
                 key={c.id}
                 title={c.title}
-                meta={<>by @{c.submitter} &middot; {formatDbDate(c.created_at)}</>}
+                meta={<>{tReplace('admin.bySubmitter', { username: c.submitter })} · {formatDbDate(c.created_at)}</>}
                 onClick={() => navigate('song-view', { id: String(c.parent_id) })}
-                actions={<Badge color="yellow">{c.needs_target ? 'Select arrangement' : 'Pending'}</Badge>}
+                actions={<Badge color="yellow">{c.needs_target ? t('admin.selectArrangement') : t('admin.pending')}</Badge>}
               />
             ))}
           </CardGrid>

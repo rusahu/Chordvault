@@ -9,7 +9,6 @@ vi.mock('../../lib/constants', async (original) => ({
   ...await original<typeof import('../../lib/constants')>(), IMPORT_CONFIRM_FILE_COUNT: 2,
 }));
 
-vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 vi.mock('../../lib/api', () => ({
   importSongs: vi.fn(async () => ({ imported: 1, skipped: [{ index: 1, reason: 'already_exists' }], errors: [] })),
   ApiError: class extends Error { status = 0; },

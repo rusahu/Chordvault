@@ -37,7 +37,7 @@ export function PublicSetlistsView({ navigate }: PublicSetlistsViewProps) {
   const { query, dateFrom, dateTo } = filters;
   const showSearch = !!loadError || !!query || !!dateFrom || !!dateTo || !loaded || setlists.length > 0 || page > 1;
 
-  if (readOnly) return <Alert>Other people’s setlists are available online. Open My Setlists to use your download.<Button mt="sm" display="block" onClick={() => navigate('setlists')}>My Setlists</Button></Alert>;
+  if (readOnly) return <Alert>{t('setlist.publicOffline')}<Button mt="sm" display="block" onClick={() => navigate('setlists')}>{t('setlist.mine')}</Button></Alert>;
 
   return (
     <>

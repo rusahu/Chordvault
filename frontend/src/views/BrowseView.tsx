@@ -59,12 +59,12 @@ export function BrowseView({ navigate }: BrowseViewProps) {
       <LoadErrorAlert message={loadError} />
       {showHero ? (
         <Box ta="center" px="md" pt={48} pb={36} mb="xs">
-          <Title order={1} size={42} c="var(--cv-brand)" mb="xs">&#9833; ChordVault</Title>
+          <Title order={1} size={42} c="var(--cv-brand)" mb="xs">{t('common.brandHeading')}</Title>
           <Text size="lg" mb={6}>{t('hero.tagline')}</Text>
           <Text size="sm" c="dimmed" maw={360} mx="auto">{t('hero.cta')}</Text>
           <Group mt="md" gap="sm" justify="center">
             <Button onClick={() => navigate('auth')}>{t('auth.signIn')}</Button>
-            <Button variant="default" onClick={() => navigate('about')}>Learn more</Button>
+            <Button variant="default" onClick={() => navigate('about')}>{t('hero.learnMore')}</Button>
           </Group>
         </Box>
       ) : (
@@ -72,9 +72,9 @@ export function BrowseView({ navigate }: BrowseViewProps) {
           <SearchRow>
             <SearchField label={t('songs.searchPlaceholder')} value={query} onChange={setQuery} onSearch={search} onClear={clear} />
             <Button variant="default" size="sm" onClick={search}>{t('songs.search')}</Button>
-            <FilterToggle label="Filters" icon={<IconAdjustmentsHorizontal size={18} aria-hidden />} pressed={showFilters} active={showFilters || hasFilters} onToggle={toggleFilters} />
+            <FilterToggle label={t('songs.filters')} icon={<IconAdjustmentsHorizontal size={18} aria-hidden />} pressed={showFilters} active={showFilters || hasFilters} onToggle={toggleFilters} />
             {user && (
-              <Button size="sm" w={{ base: '100%', xs: 'auto' }} leftSection={<IconPlus size={16} aria-hidden />} disabled={readOnly} onClick={() => navigate('song-edit')}>{t('songs.newSong', 'New Song')}</Button>
+              <Button size="sm" w={{ base: '100%', xs: 'auto' }} leftSection={<IconPlus size={16} aria-hidden />} disabled={readOnly} onClick={() => navigate('song-edit')}>{t('songs.newSong')}</Button>
             )}
           </SearchRow>
           {showFilters && (
@@ -85,7 +85,7 @@ export function BrowseView({ navigate }: BrowseViewProps) {
                 value={langFilter}
                 onChange={(e) => { setLangFilter(e.target.value); refine({ language: e.target.value }); }}
               >
-                <option value="">All languages</option>
+                <option value="">{t('songs.allLanguages')}</option>
                 {LANGUAGES.map(l => (
                   <option key={l.code} value={l.code}>{l.name}</option>
                 ))}

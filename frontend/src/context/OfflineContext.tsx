@@ -1,3 +1,4 @@
+import { useI18n } from './I18nContext';
 import { liveQuery } from 'dexie';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useCallbackRef, useDocumentVisibility, useNetwork, useWindowEvent } from '@mantine/hooks';
@@ -25,6 +26,7 @@ const OfflineContext = createContext({
 });
 
 export function OfflineProvider({ children }: { children: ReactNode }) {
+  const { t, tReplace } = useI18n();
   const { user, logout } = useAuth();
   const network = useNetwork();
   const visibility = useDocumentVisibility();
@@ -86,7 +88,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       }
     } catch (err) {
       if (!abort.signal.aborted && mountedRef.current && currentSession()) {
-        setError(errorMessage(err, 'Could not download library'));
+        setError(errorMessage(err, t('offline.downloadFailed')));
         stale.current = true;
         if (hasDownload && isServerUnreachable(err)) setUsingDownload(true);
         if (err instanceof ApiError && (err.status === 401 || err.code === 'ACCOUNT_DISABLED')) logout();
@@ -101,7 +103,7 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
             (latest?.pending?.length && latest.localRevision !== initialRevision))) void refreshLatest();
       }
     }
-  }, [user, logout, readState, mountedRef, refreshLatest]);
+  }, [user, logout, readState, mountedRef, refreshLatest, t]);
   function refreshCurrentSession(): Promise<void> { return refresh(); }
 
   const holdRefresh = useCallback((hold: boolean) => {
@@ -118,23 +120,23 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
       await offlineLibrary.change(user.id, change);
     } catch {
       flagFailedWrite(user.id);
-      setError('Saved to the server. Refresh your offline library before going offline.');
+      setError(t('offline.savedRefresh'));
     }
     void refreshLatest();
-  }, [user, refreshLatest]);
+  }, [user, refreshLatest, t]);
   const enable = useCallback(async () => {
     if (!user || getStoredUser()?.id !== user.id) return;
     setError('');
     try {
       if (!('serviceWorker' in navigator) || !window.isSecureContext || !import.meta.env.PROD) {
-        throw new Error('Offline downloads need the built app over HTTPS or localhost.');
+        throw new Error(t('offline.requiresHttps'));
       }
       await offlineLibrary.enable(user.id);
       await readState();
       void requestPersistence();
       await refresh(true);
     } catch (err) { setError(errorMessage(err)); }
-  }, [user, readState, refresh, requestPersistence]);
+  }, [user, readState, refresh, requestPersistence, t]);
   const disable = useCallback(async () => {
     controller.current?.abort();
     controller.current = null;
@@ -147,9 +149,9 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
     } catch (err) { setError(errorMessage(err)); }
   }, [user, readState]);
   useEffect(() => {
-    const subscription = liveQuery(() => offlineLibrary.status()).subscribe({ next: setState, error: err => { setState(undefined); setError(`Offline storage unavailable: ${errorMessage(err)}`); } });
+    const subscription = liveQuery(() => offlineLibrary.status()).subscribe({ next: setState, error: err => { setState(undefined); setError(tReplace('offline.storageUnavailable', { message: errorMessage(err) })); } });
     return () => subscription.unsubscribe();
-  }, []);
+  }, [tReplace]);
   useEffect(() => { if (visibility === 'visible') void refreshLatest(); }, [visibility, refreshLatest]);
   useEffect(() => {
     return () => controller.current?.abort();
@@ -171,9 +173,9 @@ export function OfflineProvider({ children }: { children: ReactNode }) {
         await offlineLibrary.disable(current.accountId);
         await readState();
       } else if (user) void refreshLatest();
-    }).catch(err => { if (active) setError(`Offline storage unavailable: ${errorMessage(err)}`); });
+    }).catch(err => { if (active) setError(tReplace('offline.storageUnavailable', { message: errorMessage(err) })); });
     return () => { active = false; controller.current?.abort(); };
-  }, [user, readState, refreshLatest]);
+  }, [user, readState, refreshLatest, tReplace]);
   useWindowEvent('online', () => { void refreshLatest(); });
   useWindowEvent('focus', () => { void readState().then(() => refreshLatest()).catch(() => {}); });
   useWindowEvent('storage', (event) => {

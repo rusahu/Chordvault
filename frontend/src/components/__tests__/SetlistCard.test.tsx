@@ -1,9 +1,5 @@
 import { render, screen, fireEvent } from '@testing-library/react';
-import en from '../../../../public/locales/en.json';
 import { SetlistCard } from '../SetlistCard';
-
-const t = (key: string) => (en as Record<string, string>)[key] ?? key;
-vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t }) }));
 
 it.each([
   { event_date: '2026-10-18', updated_at: '2026-10-15 23:30:00', suffix: ` · Event ${new Date(2026, 9, 18).toLocaleDateString()}` },

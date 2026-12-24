@@ -7,7 +7,6 @@ import { ChordBar } from '../ChordBar';
 import { CodeMirrorEditor } from '../CodeMirrorEditor';
 import { chordAt } from '../../lib/chordTokens';
 
-vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 
 let coarse = true;
 const original = window.matchMedia;

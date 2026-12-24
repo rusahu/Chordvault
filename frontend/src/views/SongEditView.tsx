@@ -144,27 +144,27 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
           </Button>
         )}
         <SimpleGrid cols={{ base: 1, xs: 2 }} spacing="sm">
-          <TextInput label={<>{t('songEdit.titleLabel')}</>} type="text" value={state.title} onChange={(e) => setField('title', e.target.value)} placeholder={t('songEdit.titlePlaceholder')} />
-          <TextInput label={<>{t('songEdit.artistLabel')}</>} type="text" value={state.artist} onChange={(e) => setField('artist', e.target.value)} placeholder={t('songEdit.artistPlaceholder')} />
+          <TextInput label={t('songEdit.titleLabel')} type="text" value={state.title} onChange={(e) => setField('title', e.target.value)} placeholder={t('songEdit.titlePlaceholder')} />
+          <TextInput label={t('songEdit.artistLabel')} type="text" value={state.artist} onChange={(e) => setField('artist', e.target.value)} placeholder={t('songEdit.artistPlaceholder')} />
           <LanguagePicker value={state.language} onChange={language => setField('language', language)} preferredLanguages={preferredLanguages} />
-          <NumberInput label={<>BPM</>} value={state.bpm} onChange={(value) => setField('bpm', String(value))} placeholder="e.g. 120" min={MIN_BPM} max={MAX_BPM} clampBehavior="none" allowDecimal={false} allowNegative={false} />
+          <NumberInput label={t('songEdit.bpm')} value={state.bpm} onChange={(value) => setField('bpm', String(value))} placeholder={t('songEdit.bpmExample')} min={MIN_BPM} max={MAX_BPM} clampBehavior="none" allowDecimal={false} allowNegative={false} />
         </SimpleGrid>
-        <TextInput label={<>YouTube URL</>} type="url" value={state.youtubeUrl} onChange={(e) => setField('youtubeUrl', e.target.value)} placeholder="https://youtube.com/watch?v=..." />
+        <TextInput label={t('songEdit.youtubeUrl')} type="url" value={state.youtubeUrl} onChange={(e) => setField('youtubeUrl', e.target.value)} placeholder={t('songEdit.youtubeExample')} />
         <Input.Wrapper label={t('songs.tags')} labelElement="div">
           <TagPicker label={t('songs.tags')} selected={state.tags} onChange={tags => setField('tags', tags)} />
         </Input.Wrapper>
-        <Switch label={<>Public {visibility === VISIBILITY.PRIVATE && <Text span size="xs" c="dimmed"><IconLock size={12} aria-hidden /> {t('songEdit.privateOnly')}</Text>}</>}
+        <Switch label={<>{t('common.public')} {visibility === VISIBILITY.PRIVATE && <Text span size="xs" c="dimmed"><IconLock size={12} aria-hidden /> {t('songEdit.privateOnly')}</Text>}</>}
                 disabled={!isOwner}
                 checked={visibility === VISIBILITY.PUBLIC}
                 onChange={(e) => setVisibility(e.target.checked ? VISIBILITY.PUBLIC : VISIBILITY.PRIVATE)}
                />
         <Box>
           <Group align="flex-start" justify="space-between" gap="xs" mb="xs">
-            <Text size="xs" c="dimmed" flex="1 1 220px" className="chordpro-hint" dangerouslySetInnerHTML={{ __html: t('songEdit.chordproHint') + ' You can also paste chords-over-lyrics or Ultimate Guitar format. It will be auto-converted.' }} />
+            <Text size="xs" c="dimmed" flex="1 1 220px" className="chordpro-hint" dangerouslySetInnerHTML={{ __html: t('songEdit.chordproHint') }} />
             {state.formatBadge && <Badge size="md" h="auto" py={4} c="var(--mantine-color-text)" color={state.formatBadge.ok ? 'green' : 'orange'} styles={{ root: { flexShrink: state.formatBadge.ok ? 0 : 1 }, label: { whiteSpace: 'normal' } }}>{state.formatBadge.text}</Badge>}
           </Group>
           <Tabs value={editorTab} onChange={(value) => { if (value === 'preview') { setEditorTab('preview'); setForceRender(n => n + 1); } else setEditorTab('edit'); }} keepMounted keepMountedMode="display-none">
-            <Tabs.List grow hiddenFrom="sm"><Tabs.Tab value="edit">{t('songView.edit')}</Tabs.Tab><Tabs.Tab value="preview">Preview</Tabs.Tab></Tabs.List>
+            <Tabs.List grow hiddenFrom="sm"><Tabs.Tab value="edit">{t('songView.edit')}</Tabs.Tab><Tabs.Tab value="preview">{t('moveChords.preview')}</Tabs.Tab></Tabs.List>
             <div className="editor-split">
               <Tabs.Panel value="edit" className="cm-editor-wrap">
                 <CodeMirrorEditor
@@ -172,7 +172,7 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
                   value={state.content}
                   onChange={handleContentChange}
                   onViewReady={setEditorView}
-                  placeholder={'Paste any format:\n\nChordPro:  [G]Let it [D]be\n\nOr chords over lyrics:\n  G        D\n  Let it be'}
+                  placeholder={t('songEdit.pasteExample')}
                 />
               </Tabs.Panel>
               <Tabs.Panel value="preview" className="editor-preview-wrap">

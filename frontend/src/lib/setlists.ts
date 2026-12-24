@@ -1,3 +1,4 @@
+import { t, tReplace } from './i18n';
 import type { ApiCaller } from './api';
 import { shallowEqual } from '@mantine/hooks';
 import { entryContent, legacyTransposeToTargetKey, localEntryId } from './setlistKeys';
@@ -19,7 +20,7 @@ export function sameLocalEntries(expected: readonly Readonly<LocalSetlistEntry>[
 }
 
 export function privateSetlistEntry({ entry_id, song_id, position }: SetlistEntry): SetlistEntry {
-  return { entry_id, song_id, position, title: '[Private Song]', artist: '', content: '', content_override: null,
+  return { entry_id, song_id, position, title: t('setlist.privatePlaceholder'), artist: '', content: '', content_override: null,
     target_key: null, nashville: 0, bpm: null, youtube_url: null, language: '', key: '', tags: null, username: '', is_private_placeholder: true };
 }
 
@@ -58,7 +59,7 @@ export function formatLocalEntry(e: LocalSetlistEntry, idx: number): SetlistEntr
  * Used when initializing playback or editing views requiring full song details.
  */
 export function enrichLocalEntry(e: LocalSetlistEntry, song: Song | null, idx: number): SetlistEntry | null {
-  if (!song) return { ...formatLocalEntry(e, idx), title: `${e.title} (not downloaded)`, is_private_placeholder: true, not_downloaded: true };
+  if (!song) return { ...formatLocalEntry(e, idx), title: tReplace('setlist.missingTitle', { title: e.title }), is_private_placeholder: true, not_downloaded: true };
   return {
     song_id: song.id,
     entry_id: localEntryId(idx),

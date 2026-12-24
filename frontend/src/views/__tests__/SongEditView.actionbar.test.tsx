@@ -30,20 +30,20 @@ describe('SongEditView action bar', () => {
 
   it('new song: Save only, unsaved once something is typed', async () => {
     await renderEditor();
-    expect(screen.getByRole('heading', { level: 1, name: 'songEdit.newSong' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'songEdit.moreActions' })).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'New song' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
     expect(screen.queryByRole('button', { name: /import from image or pdf/i })).toBeNull();
     expect(mockApiCall.mock.calls.map(([, path]) => path)).not.toContain('/api/settings/gemini-key');
-    expect(screen.queryByText('songEdit.jumpToChart')).toBeNull();
-    expect(screen.queryByText('songEdit.unsaved')).toBeNull();
+    expect(screen.queryByText('Jump to chart')).toBeNull();
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
     fireEvent.change(screen.getByTestId('editor'), { target: { value: '[G]Amazing grace' } });
-    expect(screen.getByText('songEdit.unsaved')).toBeInTheDocument();
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
   });
 
   it('waits for the existing song before offering Jump to chart', async () => {
     mockApiCall.mockReturnValue(new Promise(() => {}));
     await renderEditor(5);
-    expect(screen.queryByText('songEdit.jumpToChart')).toBeNull();
+    expect(screen.queryByText('Jump to chart')).toBeNull();
   });
 
   it.each(['Edit', 'Preview'])('jumps from %s to the same chart without replacing the draft', async tab => {
@@ -53,27 +53,27 @@ describe('SongEditView action bar', () => {
     expect(editor).not.toHaveFocus();
     fireEvent.change(editor, { target: { value: '[G]My draft' } });
     if (tab === 'Preview') fireEvent.click(screen.getByRole('tab', { name: 'Preview', hidden: true }));
-    const jump = screen.getByText('songEdit.jumpToChart').closest('button')!;
+    const jump = screen.getByText('Jump to chart').closest('button')!;
     expect(jump.closest('header')).toBeNull();
     fireEvent.click(jump);
     expect(screen.getByTestId('editor')).toBe(editor);
     expect(editor).toBeVisible();
     expect(editor).toHaveFocus();
     expect(editor).toHaveValue('[G]My draft');
-    expect(screen.getByText('songEdit.unsaved')).toBeInTheDocument();
+    expect(screen.getByText('Unsaved changes')).toBeInTheDocument();
   });
 
   it('own song: loads clean, the bar menu offers Save as new version and Delete', async () => {
     serveEditorSong(SONG);
     await renderEditor(5);
-    expect(screen.getByRole('textbox', { name: 'songEdit.chartLabel' })).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'songEdit.editSong' })).toBeInTheDocument());
+    expect(screen.getByRole('textbox', { name: 'Song chord chart' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Edit song' })).toBeInTheDocument());
     await waitFor(() => expect((screen.getByTestId('editor') as HTMLTextAreaElement).value).toContain('It Is Well'));
-    expect(screen.queryByText('songEdit.unsaved')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'songEdit.moreActions' }));
-    expect(await screen.findByRole('menuitem', { name: 'songEdit.saveAsNewVersion' })).toBeInTheDocument();
-    expect(screen.getByRole('menuitem', { name: 'songEdit.deleteSong' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'songEdit.deleteSong' })).toBeNull();
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Save as new version' })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'Delete song' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Delete song' })).toBeNull();
   });
 
   it.each([true, false])('ignores late save results after leaving (success %s)', async success => {
@@ -85,9 +85,9 @@ describe('SongEditView action bar', () => {
     mockApiCall.mockReturnValueOnce(new Promise<void>((resolve, reject) => {
       finish = () => success ? resolve() : reject(new Error('Save failed'));
     }));
-    fireEvent.click(screen.getByRole('button', { name: 'songEdit.save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(mockApiCall).toHaveBeenCalledWith('PUT', '/api/songs/5', expect.anything());
-    expect(screen.getByText('songEdit.jumpToChart').closest('[inert]')).not.toBeNull();
+    expect(screen.getByText('Jump to chart').closest('[inert]')).not.toBeNull();
     unmount();
     await act(async () => finish());
     expect(navigate).not.toHaveBeenCalled();
@@ -98,7 +98,7 @@ describe('SongEditView action bar', () => {
     serveEditorSong({ ...SONG, content: SONG.content.replace(/\n/g, '\r\n') + '\r\n{x_language: en}' });
     await renderEditor(5);
     await waitFor(() => expect((screen.getByTestId('editor') as HTMLTextAreaElement).value).toContain('It Is Well'));
-    fireEvent.click(screen.getByRole('button', { name: 'songEdit.save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mockApiCall).toHaveBeenCalledWith('PUT', '/api/songs/5', expect.anything()));
     const body = mockApiCall.mock.calls.find((c) => c[0] === 'PUT')![2] as { content: string };
     expect(body.content).not.toContain('\r');
@@ -107,11 +107,11 @@ describe('SongEditView action bar', () => {
   it("someone else's song: one primary Save as my version, no menu, no Delete", async () => {
     serveEditorSong({ ...SONG, user_id: 2 });
     await renderEditor(5);
-    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'songEdit.createVersion' })).toBeInTheDocument());
-    expect(screen.getByRole('button', { name: 'songEdit.saveAsMyVersion' })).toHaveAttribute('data-variant', 'filled');
-    expect(screen.queryByRole('button', { name: 'songEdit.save' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'songEdit.moreActions' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'songEdit.deleteSong' })).toBeNull();
+    await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Create version' })).toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Save as my version' })).toHaveAttribute('data-variant', 'filled');
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete song' })).toBeNull();
   });
 });
 
@@ -127,20 +127,20 @@ describe('SongEditView opened from a setlist', () => {
   });
 
   it('save goes back to the setlist instead of the song page', async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'songEdit.save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('setlist-play', { id: '7', index: '2' }, { leave: true }));
     expect(navigate).not.toHaveBeenCalledWith('song-view', expect.anything());
   });
 
   it('leaving goes back to the setlist', () => {
-    fireEvent.click(screen.getByRole('button', { name: 'songEdit.back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(navigate).toHaveBeenCalledWith('setlist-play', { id: '7', index: '2' }, { leave: true });
   });
 });
 
 it('connects tabs to persistent panels and preserves editor content when switching', async () => {
   await renderEditor();
-  const edit = screen.getByRole('tab', { name: 'songView.edit', hidden: true });
+  const edit = screen.getByRole('tab', { name: 'Edit', hidden: true });
   const preview = screen.getByRole('tab', { name: 'Preview', hidden: true });
   const panel = document.getElementById(edit.getAttribute('aria-controls')!);
   expect(panel).not.toBeNull();

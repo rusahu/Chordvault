@@ -1,3 +1,4 @@
+import { useI18n } from '../context/I18nContext';
 import { updateSetlistEntry } from '../lib/setlists';
 import { useCallback, useMemo } from 'react';
 import { useApi } from './useApi';
@@ -17,6 +18,7 @@ interface EntryKeySaveOptions {
 
 /** Whether the entry's key differs from the saved one, and saving it to the cloud (owner) or this browser. */
 export function useEntryKeySave({ setlist, entry, savedTargetKeys, markSaved }: EntryKeySaveOptions) {
+  const { t } = useI18n();
   const apiCall = useApi();
   const { user } = useAuth();
   const { readOnly } = useOffline();
@@ -28,18 +30,18 @@ export function useEntryKeySave({ setlist, entry, savedTargetKeys, markSaved }: 
     try {
       await updateSetlistEntry(apiCall, setlist.id, entry.entry_id, { target_key: entry.target_key });
       markSaved(entry.entry_id, entry.target_key);
-      toast('Key saved to cloud', 'success');
+      toast(t('setlist.keyOnline'), 'success');
     } catch (e) {
       notifyError(e);
     }
-  }, [setlist, entry, apiCall, user, readOnly, markSaved]);
+  }, [setlist, entry, apiCall, user, readOnly, markSaved, t]);
 
   const saveLocal = useCallback(() => {
     if (readOnly || !setlist || !entry) return;
     saveSetlistOverride(setlist.id, entry.entry_id, { target_key: entry.target_key });
     markSaved(entry.entry_id, entry.target_key);
-    toast('Key saved locally', 'success');
-  }, [setlist, entry, readOnly, markSaved]);
+    toast(t('setlist.keyLocal'), 'success');
+  }, [setlist, entry, readOnly, markSaved, t]);
 
   return { isModified, saveOnline, saveLocal };
 }

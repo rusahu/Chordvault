@@ -1,3 +1,4 @@
+import { t, tReplace } from './i18n';
 import { timeoutSignal } from './util';
 
 export class ApiError extends Error {
@@ -46,11 +47,11 @@ export async function api<T = unknown>(
     headers: { 'Content-Type': 'application/json', ...authHeaders(sessionId) },
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (!res.ok) throw await responseError(res, `Server error (${res.status})`);
+  if (!res.ok) throw await responseError(res, tReplace('common.serverError', { status: res.status }));
   try {
     return await res.json() as T;
   } catch {
-    throw new ApiError('Invalid response from server', res.status);
+    throw new ApiError(t('common.invalidResponse'), res.status);
   }
 }
 
@@ -72,7 +73,7 @@ export function filenameFromDisposition(header: string | null, fallback: string)
 
 export async function exportSongsBlob(sessionId: string): Promise<{ blob: Blob; filename: string }> {
   const res = await fetch('/api/songs/export', { headers: authHeaders(sessionId) });
-  if (!res.ok) throw await responseError(res, `Export failed (${res.status})`);
+  if (!res.ok) throw await responseError(res, tReplace('common.exportFailed', { status: res.status }));
   const blob = await res.blob();
   const filename = filenameFromDisposition(res.headers.get('Content-Disposition'), 'chordvault-export.zip');
   return { blob, filename };

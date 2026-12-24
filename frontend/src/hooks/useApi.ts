@@ -1,3 +1,4 @@
+import { useI18n } from '../context/I18nContext';
 import { libraryMutation } from '../lib/offlineChanges';
 import { getStoredUser } from '../lib/storage';
 import { useCallback } from 'react';
@@ -7,15 +8,16 @@ import { useWriteLock } from './useWriteLock';
 import { useOffline } from '../context/OfflineContext';
 
 export function useApi() {
+  const { t } = useI18n();
   const { user, logout } = useAuth();
   const isWriteLocked = useWriteLock();
   const { markLibraryChanged } = useOffline();
 
   const call: ApiCaller = useCallback(<T = unknown>(method: string, path: string, body?: unknown): Promise<T> => {
-    if (user && !user.sessionId) return Promise.reject(new Error('Sign in to finish upgrading your account.'));
-    if (method !== 'GET' && isWriteLocked()) return Promise.reject(new Error('Connect to the server to make changes.'));
+    if (user && !user.sessionId) return Promise.reject(new Error(t('auth.upgradeRequired')));
+    if (method !== 'GET' && isWriteLocked()) return Promise.reject(new Error(t('offline.connectForChanges')));
     return api<T>(method, path, body, user?.sessionId).then(async (result) => {
-      if (getStoredUser()?.sessionId !== user?.sessionId) throw new Error('Your sign-in changed. Reload and try again.');
+      if (getStoredUser()?.sessionId !== user?.sessionId) throw new Error(t('auth.sessionChanged'));
       const change = libraryMutation(method, path, result);
       if (change) await markLibraryChanged(change);
       return result;
@@ -25,7 +27,7 @@ export function useApi() {
       }
       throw err;
     });
-  }, [user, logout, isWriteLocked, markLibraryChanged]);
+  }, [user, logout, isWriteLocked, markLibraryChanged, t]);
 
   return call;
 }

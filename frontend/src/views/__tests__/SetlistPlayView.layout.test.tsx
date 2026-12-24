@@ -7,7 +7,6 @@ import { useSetlistPlayer } from '../../hooks/useSetlistPlayer';
 vi.mock('../../hooks/useSetlistPlayer', () => ({ useSetlistPlayer: vi.fn() }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => vi.fn() }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 1 } }) }));
-vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 vi.mock('../../components/CodeMirrorEditor', () => import('../../test/codeMirrorMock'));
 vi.mock('../../lib/notifications', () => ({ showStatusNotification: vi.fn() }));
 vi.mock('../../hooks/useSwipe', () => ({ useSwipe: vi.fn() }));

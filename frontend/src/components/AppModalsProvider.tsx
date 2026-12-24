@@ -5,6 +5,6 @@ import { appModals } from './appModals';
 
 export function AppModalsProvider({ children }: { children: ReactNode }) {
   const { t } = useI18n();
-  const labels = { confirm: t('common.confirm', 'Confirm'), cancel: t('common.cancel', 'Cancel') };
+  const labels = { confirm: t('common.confirm'), cancel: t('common.cancel') };
   return <ModalsProvider modals={appModals} labels={labels}>{children}</ModalsProvider>;
 }

@@ -9,6 +9,6 @@ export function SetlistNameModal({ context, id, innerProps }: ContextModalProps<
   const { t } = useI18n();
   const form = useForm({ initialValues: { name: '' }, validate: { name: value => setlistNameError(value, t) } });
   return <form onSubmit={form.onSubmit(({ name }) => { context.closeModal(id); innerProps.onSubmit(name.trim()); })}>
-    <Stack><TextInput label={t('setlist.name')} maxLength={MAX_SETLIST_NAME_LENGTH} data-autofocus {...form.getInputProps('name')} /><Button type="submit">Create setlist</Button></Stack>
+    <Stack><TextInput label={t('setlist.name')} maxLength={MAX_SETLIST_NAME_LENGTH} data-autofocus {...form.getInputProps('name')} /><Button type="submit">{t('setlist.createTitle')}</Button></Stack>
   </form>;
 }

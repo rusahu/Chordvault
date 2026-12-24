@@ -180,7 +180,7 @@ function LanguageSettings() {
     return <SettingLoadFeedback state={setting.state} retry={setting.retry} message={t('settings.languagesLoadError')} />;
   }
   const { data: languages, busy, save, feedback } = setting;
-  const update = (next: string[]) => save(next, call => call('PUT', '/api/settings/languages', { languages: next }), 'Saved');
+  const update = (next: string[]) => save(next, call => call('PUT', '/api/settings/languages', { languages: next }), t('settings.saved'));
 
   return <Stack gap="sm">
     <Group gap="xs">

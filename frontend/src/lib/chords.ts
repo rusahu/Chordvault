@@ -9,9 +9,9 @@ import { extractDirective, SONG_FIELDS } from '../../../shared/chordpro.mjs';
 // preserveWhitespace is only an option on UltimateGuitarParser; the other two take
 // no constructor arguments and accept their options on parse() instead.
 const PARSERS = [
-  { make: () => new ChordSheetJS.ChordProParser(), label: 'ChordPro' },
-  { make: () => new ChordSheetJS.UltimateGuitarParser({ preserveWhitespace: false }), label: 'Ultimate Guitar' },
-  { make: () => new ChordSheetJS.ChordsOverWordsParser(), label: 'Chords over lyrics' },
+  { make: () => new ChordSheetJS.ChordProParser(), format: 'ChordPro' },
+  { make: () => new ChordSheetJS.UltimateGuitarParser({ preserveWhitespace: false }), format: 'Ultimate Guitar' },
+  { make: () => new ChordSheetJS.ChordsOverWordsParser(), format: 'Chords over lyrics' },
 ] as const;
 
 
@@ -115,13 +115,13 @@ function parseNormalized(content: string): { song: ChordSheetJS.Song; format: st
           l.items.some((it) => {
             const chords = (it as { chords?: string }).chords;
             if (!chords) return false;
-            if (p.label === 'ChordPro' && SECTION_LABEL_RE.test(chords)) return false;
+            if (p.format === 'ChordPro' && SECTION_LABEL_RE.test(chords)) return false;
             return true;
           })
         )
       );
-      if (hasChords) return { song, format: p.label };
-      if (p.label === 'ChordPro') lyricsOnly = song;
+      if (hasChords) return { song, format: p.format };
+      if (p.format === 'ChordPro') lyricsOnly = song;
     } catch { /* try next parser */ }
   }
 

@@ -29,7 +29,7 @@ import { usePdfExport } from '../hooks/usePdfExport';
 
 export function SetlistPlayView(props: SetlistPlaybackProps) {
   const { navigate, setlistId } = props;
-  const { t } = useI18n();
+  const { t, tReplace } = useI18n();
 
   const { readOnly } = useOffline();
   const [editing, setEditing] = useState(false);
@@ -104,14 +104,14 @@ export function SetlistPlayView(props: SetlistPlaybackProps) {
   const exportPdf = usePdfExport();
   const handleExportAllPdf = () => {
     if (!setlist) return;
-    void exportPdf('Setlist PDF exported', async () => (await import('../lib/pdf-export')).exportSetlistPdf(setlist, {
+    void exportPdf(t('setlist.pdfExported'), async () => (await import('../lib/pdf-export')).exportSetlistPdf(setlist, {
       nashville: settings.nashville, fontSize: settings.fontSize,
     }));
   };
 
-  if (loadError) return <Alert title="Setlist unavailable" color="red">{loadError}<Button mt="sm" display="block" onClick={() => navigate('setlists')}>Back to setlists</Button></Alert>;
-  if (missingEntry) return <Alert title="Entry unavailable">This entry is unavailable in this setlist.
-    <Button mt="sm" display="block" onClick={exit}>Back to setlist</Button>
+  if (loadError) return <Alert title={t('setlist.unavailable')} color="red">{loadError}<Button mt="sm" display="block" onClick={() => navigate('setlists')}>{t('setlist.backToLists')}</Button></Alert>;
+  if (missingEntry) return <Alert title={t('setlist.entryUnavailable')}>{t('setlist.missingEntry')}
+    <Button mt="sm" display="block" onClick={exit}>{t('setlist.backToList')}</Button>
   </Alert>;
   if (!setlist || (index === -1 && !entry)) return <Loading />;
   if (!entry) return <EmptyState text={t('setlist.noSongsYet')} />;
@@ -147,7 +147,7 @@ export function SetlistPlayView(props: SetlistPlaybackProps) {
 
   return (
     <div ref={swipeRef} className={`setlist-play-container${layout === 'desktop' ? '' : ' has-dock'}`}>
-      <PlaybackTopBar layout={layout} title={entry.title} position={`${index + 1} of ${total}, ${setlist.name}`}
+      <PlaybackTopBar layout={layout} title={entry.title} position={tReplace('setlist.position', { index: index + 1, total, name: setlist.name })}
         nav={nav} onExit={() => leave(exit)} toolbar={toolbar} more={more}
         bpm={entry.bpm} youtubeUrl={hideYt ? null : entry.youtube_url} {...editActions} />
 
@@ -160,7 +160,7 @@ export function SetlistPlayView(props: SetlistPlaybackProps) {
         <>
           {entry?.is_private_placeholder ? (
             <Box mt={40}>
-              <EmptyState icon={<IconLock size={56} aria-hidden />} text={entry.not_downloaded ? "This song is not downloaded. Connect and refresh your library." : <>This song is private<Text span display="block" size="sm" mt="xs">The song owner has marked it as private.</Text></>} />
+              <EmptyState icon={<IconLock size={56} aria-hidden />} text={entry.not_downloaded ? t('setlist.notDownloaded') : <>{t('setlist.privateTitle')}<Text span display="block" size="sm" mt="xs">{t('setlist.privateDescription')}</Text></>} />
             </Box>
           ) : (
             <ChordSheet

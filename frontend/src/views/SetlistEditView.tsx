@@ -44,7 +44,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   const isWriteLocked = useWriteLock();
   const { user } = useAuth();
   const { t, tReplace } = useI18n();
-  const copyWithFeedback = useCopyNotification(t('setlist.linkCopied', 'Link copied to clipboard'));
+  const copyWithFeedback = useCopyNotification(t('setlist.linkCopied'));
   const isLocal = isLocalSetlistId(setlistId);
   const store = useSetlistStore(isLocal);
   const { getOne } = store;
@@ -160,7 +160,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
       notifyError(error);
       if (isLocal) void load(true);
     }), {
-      labels: { cancel: t('common.cancel'), confirm: t('setlist.removeSong', 'Remove') },
+      labels: { cancel: t('common.cancel'), confirm: t('setlist.removeSong') },
       title: t('setlist.removeTitle'),
       withCloseButton: false,
       cancelProps: { 'data-autofocus': true, mih: 'var(--touch-target)' },
@@ -272,10 +272,10 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
         </Box>
         <Group gap={16} mt={12} py={8}>
           {isLocal ? (
-            <Text span fz={13} c="dimmed">Local Setlist (Saved in Browser)</Text>
+            <Text span fz={13} c="dimmed">{t('setlist.localTitle')}</Text>
           ) : !isEditable ? (
             <>
-              {setlist.username && <Text span fz={13} c="dimmed">By {setlist.display_name || '@' + setlist.username}</Text>}
+              {setlist.username && <Text span fz={13} c="dimmed">{t('setlist.by')} {setlist.display_name || '@' + setlist.username}</Text>}
               {date && <Text span fz={13} c="dimmed" ml={8}>{date}</Text>}
             </>
           ) : (

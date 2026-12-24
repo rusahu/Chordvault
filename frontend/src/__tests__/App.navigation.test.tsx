@@ -9,7 +9,6 @@ vi.mock('../lib/api', async importOriginal => ({
 }));
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user, isAdmin: false }) }));
 vi.mock('../components/Nav', () => ({ Nav: () => null }));
-vi.mock('../context/I18nContext', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 vi.mock('../views/SetlistPlayView', async () => {
   const { useSetlistPlayer } = await import('../hooks/useSetlistPlayer');
   return {

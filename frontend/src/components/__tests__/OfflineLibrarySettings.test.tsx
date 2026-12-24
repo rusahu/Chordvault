@@ -3,7 +3,6 @@ import { OfflineLibrarySettings } from '../OfflineLibrarySettings';
 import { useOffline } from '../../context/OfflineContext';
 
 vi.mock('../../context/OfflineContext', () => ({ useOffline: vi.fn() }));
-vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (_key: string, fallback: string) => fallback }) }));
 
 const WARNING = 'Your browser may clear offline songs when storage is low. Adding ChordVault to your home screen helps keep them.';
 const requestPersistence = vi.fn();

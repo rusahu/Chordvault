@@ -185,7 +185,7 @@ export function SongView({ songId, navigate }: SongViewProps) {
           <TagBadges tags={song.tags} />
           {song.youtube_url && (
             <Button component="a" href={song.youtube_url} target="_blank" rel="noopener" variant="default" size="xs"
-              leftSection={<IconBrandYoutube size={16} color="var(--mantine-color-red-6)" aria-hidden />}>YouTube</Button>
+              leftSection={<IconBrandYoutube size={16} color="var(--mantine-color-red-6)" aria-hidden />}>{t('common.youtube')}</Button>
           )}
         </Group>
       )}

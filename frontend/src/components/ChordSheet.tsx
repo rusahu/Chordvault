@@ -9,10 +9,10 @@ interface ChordSheetProps {
   fontSize?: number;
 }
 
-export function fitChordSheet(fontSize: number, twoCol: boolean) {
+export function fitChordSheet(fontSize: number, twoCol: boolean, t: (key: string) => string) {
   const layout = autoFit();
-  if (layout.needsScroll) showStatusNotification('This chart still needs scrolling.');
-  else if (layout.fontSize === fontSize && layout.twoCol === twoCol) showStatusNotification('This chart already fits.');
+  if (layout.needsScroll) showStatusNotification(t('display.needsScroll'));
+  else if (layout.fontSize === fontSize && layout.twoCol === twoCol) showStatusNotification(t('display.alreadyFits'));
   window.scrollTo(0, 0);
   return layout;
 }

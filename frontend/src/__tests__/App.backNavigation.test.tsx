@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { MantineProvider } from '@mantine/core';
 import { App } from '../App';
 import { I18nProvider } from '../context/I18nContext';
+
+vi.unmock('../context/I18nContext');
 import type { Navigate } from '../lib/routes';
 
 const auth = vi.hoisted(() => ({ user: null as { id: number; sessionId: string } | null }));

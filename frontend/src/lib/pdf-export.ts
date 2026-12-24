@@ -1,3 +1,4 @@
+import { t, tReplace } from './i18n';
 import { PdfFormatter } from 'chordsheetjs/pdf';
 import { PDFDocument } from 'pdf-lib';
 import { prepareSong } from './chords';
@@ -19,7 +20,7 @@ async function loadFontFor(content: string): Promise<PdfFontData | null> {
   try {
     return await loadPdfFont(content);
   } catch {
-    throw new Error('Could not load the font needed for this song');
+    throw new Error(t('display.pdfFontError'));
   }
 }
 
@@ -30,7 +31,7 @@ async function renderOne(
   fontSize: number,
 ): Promise<Uint8Array> {
   const song = prepareSong(content, transpose, nashville);
-  if (!song) throw new Error('Could not parse this song');
+  if (!song) throw new Error(t('display.pdfParseError'));
 
   const fontBase64 = await loadFontFor(content);
   const Doc = makePdfConstructor(fontBase64);
@@ -44,7 +45,7 @@ async function renderOne(
     return Array.isArray(value) ? value.join(',') : value || '';
   };
   const key = metadata('key');
-  const headerText = [metadata('title'), key ? `Key of ${key}` : '', metadata('artist')];
+  const headerText = [metadata('title'), key ? tReplace('display.pdfKey', { key }) : '', metadata('artist')];
   const measurement = new PdfFormatter(buildPdfConfig({ fontName, fontSize }));
   measurement.format(forPdf, Doc);
   const measureDoc = measurement.getDocumentWrapper().doc;
@@ -88,7 +89,7 @@ export async function exportSetlistPdf(
   globalSettings: { nashville: boolean; fontSize: number },
 ): Promise<string[]> {
   const entries = setlist.entries.filter((e) => !e.is_private_placeholder);
-  if (!entries.length) throw new Error('No exportable songs in this setlist');
+  if (!entries.length) throw new Error(t('display.pdfEmpty'));
 
   const missing = new Set<string>();
   const parts: Uint8Array[] = [];

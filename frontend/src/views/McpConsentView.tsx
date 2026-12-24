@@ -52,7 +52,7 @@ export function McpConsentView() {
   return <Center mih="100dvh" p="md">
     <Paper withBorder radius="lg" p="xl" maw={560} w="100%">
       <Stack>
-        <Text c="dimmed" fw={600}>ChordVault</Text>
+        <Text c="dimmed" fw={600}>{t('common.brand')}</Text>
         {preview ? <>
           <Title order={2} style={{ overflowWrap: 'anywhere' }}>{tReplace('mcp.connectTitle', { name: preview.name })}</Title>
           <Text size="sm">{t('mcp.appWarning')}</Text>

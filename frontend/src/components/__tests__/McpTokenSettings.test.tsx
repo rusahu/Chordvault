@@ -1,7 +1,6 @@
 import { screen, render, fireEvent, waitFor, within } from '@testing-library/react';
 import { McpTokenSettings } from '../McpTokenSettings';
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));
-vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => api }));
 vi.mock('../../context/OfflineContext', () => ({ useOffline: () => ({ readOnly: false }) }));
 

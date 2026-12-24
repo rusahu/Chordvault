@@ -19,7 +19,7 @@ export function CorrectionReviewCard({ correction, readOnly, approve, reject }: 
   return (
     <Paper withBorder className="correction-card" bg="var(--ui-card-bg)" radius={12} p={16} mb={12} shadow="sm">
       <Group justify="space-between" gap={8} mb={12} c="dimmed" fz={13}>
-        <span>{correction.display_name || '@' + correction.username} &middot; {formatDbDate(correction.created_at)}</span>
+        <span>{correction.display_name || '@' + correction.username} · {formatDbDate(correction.created_at)}</span>
         <Group gap={8}>
           <Button size="xs" disabled={readOnly || (correction.needs_target && !targetId)} onClick={() => approve(correction.id, targetId)}>{t('correction.approve')}</Button>
           <Button color="red" size="xs" disabled={readOnly} onClick={() => reject(correction.id)}>{t('correction.reject')}</Button>

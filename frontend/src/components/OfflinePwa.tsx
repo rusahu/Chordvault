@@ -10,7 +10,7 @@ import { useReloadOnUpdate } from '../hooks/useReloadOnUpdate';
 const UPDATE_CHECK_MS = 60 * 60 * 1000;
 
 function Registration({ draft }: { draft: boolean }) {
-  const { t } = useI18n();
+  const { t, tReplace } = useI18n();
   const { setShellReady, setShellError, activity } = useOffline();
   const [registration, setRegistration] = useState<ServiceWorkerRegistration>();
   const { needRefresh: [needRefresh, setNeedRefresh], updateServiceWorker } = useRegisterSW({
@@ -21,10 +21,10 @@ function Registration({ draft }: { draft: boolean }) {
         const assets = [...document.querySelectorAll<HTMLScriptElement>('script[type="module"][src]')].map(script => script.src);
         const available = assets.length > 0 && (await Promise.all(assets.map(url => caches.match(url)))).every(Boolean);
         setShellReady(available);
-        setShellError(available ? '' : 'This app version is not downloaded. Reconnect and reopen ChordVault before using it offline.');
-      }).catch(error => setShellError(`Offline app preparation failed: ${error.message}`));
+        setShellError(available ? '' : t('offline.reconnect'));
+      }).catch(error => setShellError(tReplace('offline.prepareFailed', { message: error.message })));
     },
-    onRegisterError: error => setShellError(`Offline app preparation failed: ${error.message}`),
+    onRegisterError: error => setShellError(tReplace('offline.prepareFailed', { message: error.message })),
     // useReloadOnUpdate reloads every tab, not just the one that tapped Reload.
     onNeedReload: () => {},
   });
@@ -34,9 +34,9 @@ function Registration({ draft }: { draft: boolean }) {
   }, UPDATE_CHECK_MS, { autoInvoke: true });
   return needRefresh && !activity && !draft ? <Alert>
     <Group gap="xs">
-      <Text inherit flex="1 1 14rem">{t('offline.updateReady', 'A new version of ChordVault is ready.')}</Text>
+      <Text inherit flex="1 1 14rem">{t('offline.updateReady')}</Text>
       <Group className="action-bar" gap="xs" wrap="nowrap" ml="auto">
-        <Button variant="filled" onClick={() => void updateServiceWorker()}>{t('offline.reload', 'Reload')}</Button>
+        <Button variant="filled" onClick={() => void updateServiceWorker()}>{t('offline.reload')}</Button>
         <ActionIcon size="input-sm" aria-label={t('offline.dismissUpdate')} onClick={() => setNeedRefresh(false)}>
           <IconX size={18} aria-hidden />
         </ActionIcon>

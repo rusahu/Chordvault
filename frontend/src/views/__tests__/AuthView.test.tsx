@@ -3,7 +3,6 @@ import { AuthView } from '../AuthView';
 const { api, login } = vi.hoisted(() => ({ api: vi.fn(), login: vi.fn() }));
 vi.mock('../../lib/api', () => ({ api }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ login }) }));
-vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 beforeEach(() => { vi.clearAllMocks(); api.mockImplementation((method: string) => method === 'GET' ? Promise.resolve({ allowRegistration: true }) : new Promise(() => {})); });
 it('keeps one sign-in request pending and blocks repeated submits', async () => {
   render(<AuthView navigate={vi.fn()} />);

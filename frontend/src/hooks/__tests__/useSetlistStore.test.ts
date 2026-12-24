@@ -5,7 +5,6 @@ import type { SetlistEntry } from '../../types';
 
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));
 vi.mock('../useApi', () => ({ useApi: () => api }));
-vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (key: string) => key }) }));
 
 const KEY = 'cv_local_setlists';
 const song = { id: 9, title: 'Picked', artist: null };
@@ -44,12 +43,12 @@ it('stores local entries with the pick and Nashville as 1 or 0', async () => {
 it('rejects with the messages the views show', async () => {
   localStorage.setItem(KEY, JSON.stringify(Array.from({ length: 50 }, (_, i) => ({ id: `local_${i}`, name: `${i}`, entries: [] }))));
   const { result } = renderHook(() => useSetlistStore(true));
-  await expect(result.current.saveMeta('missing', { name: 'Name', visibility: 'private', event_date: '' })).rejects.toThrow('setlist.saveFailed');
+  await expect(result.current.saveMeta('missing', { name: 'Name', visibility: 'private', event_date: '' })).rejects.toThrow("Could not save the setlist");
   const invalid = new LocalRemovalSnapshot(result.current.getOne('local_0')!, 1);
-  await expect(result.current.removeEntry('local_0', 'local_1', invalid)).rejects.toThrow('setlist.removeFailed');
+  await expect(result.current.removeEntry('local_0', 'local_1', invalid)).rejects.toThrow("The setlist changed. Review it before removing a song.");
   await expect(result.current.create('One more')).rejects.toThrow('Max 50 setlists');
   await expect(result.current.addSong('missing', song)).rejects.toThrow('Failed to add song');
-  await expect(result.current.reorder('local_0', [{} as SetlistEntry], [])).rejects.toThrow('setlist.reorderFailed');
+  await expect(result.current.reorder('local_0', [{} as SetlistEntry], [])).rejects.toThrow("Could not save the new order");
 });
 
 it('reorders cloud entries by id and local entries by stored position', async () => {
@@ -59,7 +58,7 @@ it('reorders cloud entries by id and local entries by stored position', async ()
     { song_id: 1, title: 'A', artist: '', nashville: 0, transpose: 2 }, { song_id: 2, title: 'B', artist: '', nashville: 0 },
   ] }]));
   const local = renderHook(() => useSetlistStore(true)).result;
-  await expect(local.current.reorder('local_1', [b, a], [a, b])).rejects.toThrow('setlist.reorderFailed');
+  await expect(local.current.reorder('local_1', [b, a], [a, b])).rejects.toThrow("Could not save the new order");
   await act(() => local.current.reorder('local_1', [b, a], [a, b], local.current.getOne('local_1')));
   expect(stored()[0].entries.map((e: { title: string }) => e.title)).toEqual(['B', 'A']);
   expect(stored()[0].entries[1].transpose).toBe(2);

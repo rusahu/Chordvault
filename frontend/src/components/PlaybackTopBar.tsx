@@ -36,7 +36,7 @@ export function PlaybackTopBar({ layout, title, position, nav, onExit, toolbar, 
   const { t } = useI18n();
   const roomy = useMediaQuery('(min-width: 1200px)', true, { getInitialValueInEffect: false });
   if (layout === 'desktop') {
-    const editLabel = t(onEditEntry ? 'songEdit.editSong' : 'setlist.editLibrarySong');
+    const editLabel = onEditEntry ? t('songEdit.editSong') : t('setlist.editLibrarySong');
     const pencil = (
       <ActionIcon size="input-md" aria-label={editLabel} title={editLabel} onClick={onEditEntry ? undefined : onEdit}>
         <IconPencil size={22} aria-hidden />
@@ -46,11 +46,11 @@ export function PlaybackTopBar({ layout, title, position, nav, onExit, toolbar, 
       <Group component="header" className="action-bar playback-topbar" data-no-swipe gap="xs" wrap="nowrap" mih={72} px={20} bg="var(--cv-band)">
         <Button variant="subtle" size="md" px="sm" className="btn-exit" leftSection={<IconArrowLeft size={20} aria-hidden />} onClick={onExit}>{t('setlist.exit')}</Button>
         <Divider orientation="vertical" my={14} />
-        <ActionIcon size="input-md" aria-label="Previous Song" disabled={!nav.hasPrev} onClick={nav.onPrev}><IconChevronLeft size={22} aria-hidden /></ActionIcon>
+        <ActionIcon size="input-md" aria-label={t('display.previousSong')} disabled={!nav.hasPrev} onClick={nav.onPrev}><IconChevronLeft size={22} aria-hidden /></ActionIcon>
         <TitleBlock title={title} position={position} layout={layout} bpm={bpm} />
-        <ActionIcon size="input-md" aria-label="Next Song" disabled={!nav.hasNext} onClick={nav.onNext}><IconChevronRight size={22} aria-hidden /></ActionIcon>
+        <ActionIcon size="input-md" aria-label={t('display.nextSong')} disabled={!nav.hasNext} onClick={nav.onNext}><IconChevronRight size={22} aria-hidden /></ActionIcon>
         {youtubeUrl && (
-          <ActionIcon component="a" href={youtubeUrl} target="_blank" rel="noopener" size="input-md" aria-label="Watch on YouTube" title="Watch on YouTube">
+          <ActionIcon component="a" href={youtubeUrl} target="_blank" rel="noopener" size="input-md" aria-label={t('display.watchYoutube')} title={t('display.watchYoutube')}>
             <IconBrandYoutube size={22} aria-hidden />
           </ActionIcon>
         )}
@@ -68,7 +68,7 @@ export function PlaybackTopBar({ layout, title, position, nav, onExit, toolbar, 
   }
   return (
     <Group component="header" className="action-bar playback-topbar compact" data-no-swipe gap={4} wrap="nowrap" justify="space-between" mih={60} px={8} bg="var(--cv-band)">
-      <ActionIcon size="input-md" className="btn-exit" aria-label="Exit playback" onClick={onExit}><IconX size={22} aria-hidden /></ActionIcon>
+      <ActionIcon size="input-md" className="btn-exit" aria-label={t('display.exit')} onClick={onExit}><IconX size={22} aria-hidden /></ActionIcon>
       <TitleBlock title={title} position={position} layout={layout} />
       <Group gap={0} wrap="nowrap">
         {toolbar.settingsPanel && <SetlistDefaultsButton panel={toolbar.settingsPanel} />}

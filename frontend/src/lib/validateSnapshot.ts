@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import type { OfflineSnapshot } from '../types/offline';
 import { STATUS, VISIBILITY } from './constants';
 
@@ -42,13 +43,13 @@ function validSetlist(setlist: Row, accountId: number) {
 export function validateSnapshot(value: unknown, accountId: number): asserts value is OfflineSnapshot {
   if (!record(value) || value.schemaVersion !== 1 || value.accountId !== accountId ||
       !identifiedRows(value.songs) || !identifiedRows(value.catalog) || !identifiedRows(value.setlists)) {
-    throw new Error('Invalid offline library download');
+    throw new Error(t('offline.invalidDownload'));
   }
 
   const songs = new Map(value.songs.map(song => [song.id, song]));
   if (value.catalog.length !== songs.size || !value.songs.every(song => validSong(song, accountId)) ||
       !value.catalog.every(row => validCatalogRow(row, songs.get(row.id))) ||
       !value.setlists.every(list => validSetlist(list, accountId))) {
-    throw new Error('Incomplete offline library download');
+    throw new Error(t('offline.incompleteDownload'));
   }
 }

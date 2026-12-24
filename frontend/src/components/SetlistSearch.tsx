@@ -33,7 +33,7 @@ export function SetlistSearch({ filters, search, clear, refine, local = false }:
       <SearchRow>
         <SearchField label={t('setlist.searchPlaceholder')} value={query} onChange={changeQuery} onSearch={search} onClear={clear} />
         <Button variant="default" size="sm" onClick={search}>{t('songs.search')}</Button>
-        {!local && <FilterToggle label="Filter by date" icon={<IconCalendar size={18} aria-hidden />} pressed={showDates} onToggle={toggleDates} />}
+        {!local && <FilterToggle label={t('setlist.filterDate')} icon={<IconCalendar size={18} aria-hidden />} pressed={showDates} onToggle={toggleDates} />}
       </SearchRow>
       {!local && showDates && <DateRangeFilter dateFrom={dateFrom} dateTo={dateTo} onChange={changeDates} />}
     </>

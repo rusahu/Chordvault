@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import { PdfFormatter } from 'chordsheetjs/pdf';
 import type { jsPDF } from 'jspdf';
 
@@ -73,7 +74,7 @@ export function buildPdfConfig({
   // "By". Conditions do not suppress an item, so strip the fixed text instead.
   const header = defaults.layout.header.content.map((item) => {
     const template = (item as { template?: string }).template;
-    if (template?.startsWith('Key of')) return { ...item, template: 'Key of %{key}' };
+    if (template?.startsWith('Key of')) return { ...item, template: t('display.pdfKeyTemplate') };
     if (template?.startsWith('By ')) return { ...item, template: '%{artist}' };
     return item;
   });

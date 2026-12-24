@@ -4,7 +4,6 @@ import { AdminInvites } from '../AdminInvites';
 const { api, demo, toast } = vi.hoisted(() => ({ api: vi.fn(), demo: { demoMode: false }, toast: vi.fn() }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => api }));
 vi.mock('../../context/DemoContext', () => ({ useDemo: () => demo }));
-vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (k: string) => k, tReplace: (k: string) => k }) }));
 vi.mock('../../lib/notifications', () => ({ showStatusNotification: toast }));
 
 const invite = (id: number, code: string, used_at: string | null = null) => ({ id, code, created_at: '2026-01-01', used_at });
@@ -22,16 +21,16 @@ beforeEach(() => {
     return Promise.resolve(invites);
   });
 });
-const deleteButtons = () => screen.queryAllByRole('button', { name: 'admin.delete' });
+const deleteButtons = () => screen.queryAllByRole('button', { name: 'Delete' });
 
 it('lists only pending invites, generates a code and reloads the list', async () => {
   render(<AdminInvites />);
   expect(await screen.findByText('OLDCODE')).toBeInTheDocument();
   expect(screen.queryByText('USEDCODE')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'admin.generateInvite' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Generate Invite Code' }));
   await waitFor(() => expect(deleteButtons()).toHaveLength(2));
   expect(screen.getAllByText('NEWCODE')).toHaveLength(2);
-  expect(screen.getByRole('button', { name: 'admin.copy' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Copy' })).toBeInTheDocument();
 });
 
 it('deletes a pending invite', async () => {
@@ -65,10 +64,10 @@ it('disables the switch, generate and invite delete in demo mode', async () => {
   demo.demoMode = true;
   render(<AdminInvites />);
   expect(await screen.findByRole('switch', { name: 'Open Registration' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'admin.generateInvite' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Generate Invite Code' })).toBeDisabled();
   await waitFor(() => expect(deleteButtons()).toHaveLength(1));
   expect(deleteButtons()[0]).toBeDisabled();
-  expect(screen.getByText('common.demoDisabled')).toBeInTheDocument();
+  expect(screen.getByText('Disabled in demo mode')).toBeInTheDocument();
 });
 
 it('reloads the invite list when refreshKey changes', async () => {

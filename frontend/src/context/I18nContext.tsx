@@ -1,18 +1,13 @@
-import { createContext, useContext, useState, useEffect, useCallback, useMemo, type ReactNode } from 'react';
+import { createTranslator, locale as english, type Locale } from '../lib/i18n';
+import { createContext, useContext, useState, useEffect, useMemo, type ReactNode } from 'react';
 
-type Locale = Record<string, string>;
-
-interface I18nContextValue {
-  t: (key: string, fallback?: string) => string;
-  tReplace: (key: string, replacements: Record<string, string | number>) => string;
-  loaded: boolean;
-}
+type I18nContextValue = ReturnType<typeof createTranslator> & { loaded: boolean };
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 const SHIPPED_LOCALES = ['en'];
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [locale, setLocale] = useState<Locale>({});
+  const [locale, setLocale] = useState<Locale>(english);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
@@ -39,19 +34,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     })();
   }, []);
 
-  const t = useCallback((key: string, fallback?: string): string => {
-    return locale[key] || fallback || key;
-  }, [locale]);
-
-  const tReplace = useCallback((key: string, replacements: Record<string, string | number>): string => {
-    let str = locale[key] || key;
-    for (const k in replacements) {
-      str = str.replace(`{${k}}`, () => String(replacements[k]));
-    }
-    return str;
-  }, [locale]);
-
-  const value = useMemo(() => ({ t, tReplace, loaded }), [t, tReplace, loaded]);
+  const value = useMemo(() => ({ ...createTranslator(locale), loaded }), [locale, loaded]);
 
   // Wait for the strings (precached offline) so raw keys never flash on screen.
   return <I18nContext.Provider value={value}>{loaded ? children : null}</I18nContext.Provider>;

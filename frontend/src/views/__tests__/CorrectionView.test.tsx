@@ -4,7 +4,6 @@ import { CorrectionView } from '../CorrectionView';
 const { api, toast } = vi.hoisted(() => ({ api: vi.fn(), toast: vi.fn() }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => api }));
 vi.mock('../../lib/notifications', () => ({ showStatusNotification: toast }));
-vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 vi.mock('../../components/CodeMirrorEditor', () => import('../../test/codeMirrorMock'));
 
 beforeEach(() => vi.clearAllMocks());

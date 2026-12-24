@@ -3,7 +3,7 @@ import { SongCard } from '../SongCard';
 import type { SongListItem } from '../../types';
 
 vi.mock('../../context/I18nContext', () => ({
-  useI18n: () => ({ t: (key: string) => ({ 'tag.worship': '敬拜' } as Record<string, string>)[key] ?? key }),
+  useI18n: () => ({ t: (key: string) => ({ 'tag.worship': '敬拜', 'common.private': 'Private' } as Record<string, string>)[key] ?? key }),
 }));
 
 describe('SongCard', () => {
