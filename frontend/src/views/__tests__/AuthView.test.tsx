@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { AuthView } from '../AuthView';
 const { api, login } = vi.hoisted(() => ({ api: vi.fn(), login: vi.fn() }));
 vi.mock('../../lib/api', () => ({ api }));
@@ -138,4 +138,36 @@ it('resumes the pending MCP authorization exactly once after Google sign-in', as
   expect(sessionStorage.getItem('cv_mcp_login')).toBeNull();
   expect(navigate).not.toHaveBeenCalled();
   history.replaceState(null, '', '/');
+});
+
+it.each(['password', 'Google'])('gets a fresh challenge after failed %s registration', async method => {
+  const renderWidget = vi.fn().mockReturnValue('widget');
+  const remove = vi.fn();
+  api.mockResolvedValueOnce({ allowRegistration: true, googleEnabled: true, turnstileSiteKey: 'site' })
+    .mockRejectedValueOnce(new Error('Name taken'));
+  const view = render(<AuthView navigate={vi.fn()} />);
+  await screen.findByRole('button', { name: 'Continue with Google' });
+  expect(document.querySelector('#cf-turnstile-script')).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: 'auth.register' }));
+  const script = document.querySelector('#cf-turnstile-script')!;
+  vi.stubGlobal('turnstile', { render: renderWidget, remove });
+  try {
+    fireEvent.load(script);
+    act(() => renderWidget.mock.calls[0][1].callback('challenge-1'));
+    fireEvent.change(screen.getByLabelText('auth.username'), { target: { value: 'Singer' } });
+    fireEvent.change(screen.getByLabelText('auth.password'), { target: { value: 'password' } });
+    const submit = screen.getByRole('button', { name: method === 'Google' ? 'Continue with Google' : 'auth.createAccount' });
+    fireEvent.click(submit);
+    await screen.findByText('Name taken');
+    expect(remove).toHaveBeenCalledWith('widget');
+    expect(renderWidget).toHaveBeenCalledTimes(2);
+    act(() => renderWidget.mock.calls[1][1].callback('challenge-2'));
+    fireEvent.click(submit);
+    expect(api.mock.calls.filter(([verb]) => verb === 'POST').map(([, , body]) => body.turnstile_token))
+      .toEqual(['challenge-1', 'challenge-2']);
+  } finally {
+    view.unmount();
+    vi.unstubAllGlobals();
+    script.remove();
+  }
 });

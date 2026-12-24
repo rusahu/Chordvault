@@ -1,4 +1,5 @@
 import { Anchor, Box, Center, Divider, Paper, Text, Tabs, Button, PasswordInput, TextInput } from '@mantine/core';
+import { Turnstile } from '../components/Turnstile';
 import { useForm } from '@mantine/form';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
@@ -30,7 +31,7 @@ export function AuthView({ navigate }: AuthViewProps) {
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const userRef = useRef<HTMLInputElement>(null);
   const inviteRef = useRef<HTMLInputElement>(null);
-  const turnstileRef = useRef<HTMLDivElement>(null);
+  const [challenge, setChallenge] = useState(0);
 
   useEffect(() => {
     api<AuthConfig>('GET', '/api/auth/config').then((cfg) => {
@@ -43,35 +44,6 @@ export function AuthView({ navigate }: AuthViewProps) {
     if (tab === 'invite' && inviteRef.current) inviteRef.current.focus();
     else if (userRef.current) userRef.current.focus();
   }, [tab]);
-
-  useEffect(() => {
-    const siteKey = config.turnstileSiteKey;
-    if (!siteKey || tab === 'login') return;
-    setTurnstileToken(null);
-
-    const scriptId = 'cf-turnstile-script';
-    const renderWidget = () => {
-      const w = window as unknown as { turnstile?: { render: (el: HTMLElement, opts: { sitekey: string; callback: (token: string) => void }) => void } };
-      if (turnstileRef.current && w.turnstile) {
-        while (turnstileRef.current.firstChild) turnstileRef.current.removeChild(turnstileRef.current.firstChild);
-        w.turnstile.render(turnstileRef.current, {
-          sitekey: siteKey,
-          callback: (token: string) => setTurnstileToken(token),
-        });
-      }
-    };
-
-    if (document.getElementById(scriptId)) {
-      renderWidget();
-      return;
-    }
-    const script = document.createElement('script');
-    script.id = scriptId;
-    script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
-    script.async = true;
-    script.onload = renderWidget;
-    document.head.appendChild(script);
-  }, [config.turnstileSiteKey, tab]);
 
   const complete = useCallback(async (account: User) => {
     const oauth_query = location.pathname === '/login' ? location.search.slice(1) : sessionStorage.getItem('cv_mcp_login');
@@ -88,7 +60,13 @@ export function AuthView({ navigate }: AuthViewProps) {
     setError('');
     clearUnlinked();
     await action();
-  }, e => setError(errorMessage(e)));
+  }, e => {
+    setError(errorMessage(e));
+    if (config.turnstileSiteKey && tab !== 'login') {
+      setTurnstileToken(null);
+      setChallenge(value => value + 1);
+    }
+  });
 
   const startGoogle = () => submitAction(() => start({ tab, enrolling, username, inviteCode, turnstileToken }));
   const submit = () => submitAction(async () => {
@@ -144,7 +122,9 @@ export function AuthView({ navigate }: AuthViewProps) {
         {!enrolling && (passwords || tab !== 'login') && <TextInput mb={14} label={<>{t('auth.username')}</>} type="text" ref={userRef} id="auth-user" {...form.getInputProps('username')} placeholder={t('auth.usernamePlaceholder')} autoComplete="username" />}
         {showPasswordForm && (tab !== 'login' || enrolling) && <TextInput mb={14} label="Email" type="email" value={email} onChange={e => setEmail(e.currentTarget.value)} autoComplete="email" />}
         {showPasswordForm && !enrolling && <PasswordInput mb={14} label={<>{t('auth.password')}</>} {...form.getInputProps('password')} placeholder="••••••••" autoComplete={tab === 'login' ? 'current-password' : 'new-password'} />}
-        {config.turnstileSiteKey && tab !== 'login' && <Box ref={turnstileRef} mt={8} />}
+        {config.turnstileSiteKey && tab !== 'login' && !enrolling && (
+          <Turnstile key={tab + challenge} siteKey={config.turnstileSiteKey} onTokenChange={setTurnstileToken} />
+        )}
         {showPasswordForm && <Button fullWidth id="auth-submit" mt={8} type="submit" loading={submitting} disabled={submitting}>
           {enrolling ? 'Finish upgrade' : tab === 'invite' ? t('auth.createAccount') : (tab === 'login' || !showTabs ? t('auth.signIn') : t('auth.createAccount'))}
         </Button>}
