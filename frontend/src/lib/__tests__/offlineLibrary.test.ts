@@ -76,11 +76,18 @@ it('does not let out-of-order responses from two connections overwrite a later r
   } finally { second.db.close(); }
 });
 
-it('rejects malformed snapshots before replacing a completed download', async () => {
+it.each<[string, (data: OfflineSnapshot) => void, string]>([
+  ['duplicate song IDs', data => data.songs.push(data.songs[0]), 'Invalid'],
+  ['mismatched catalog ownership', data => { data.catalog[0].user_id = 99; }, 'Incomplete'],
+  ['malformed search terms', data => { Object.assign(data.catalog[0].search, { lyrics: [null] }); }, 'Incomplete'],
+  ['exposed private chart', data => {
+    Object.assign(data.setlists[0], { entries: [{ song_id: 1, title: 'Private', content: '', content_override: 'secret', is_private_placeholder: true }] });
+  }, 'Incomplete'],
+])('keeps the previous download after rejecting %s', async (_, corrupt, error) => {
   await save();
   const broken = snapshot();
-  broken.songs.push(broken.songs[0]);
-  await expect(save(broken, 'B')).rejects.toThrow();
+  corrupt(broken);
+  await expect(save(broken, 'B')).rejects.toThrow(error + ' offline library download');
   expect((await library.state())?.revision).toBe('A');
 });
 
@@ -99,14 +106,6 @@ it('does not report an evicted partial download as ready or serve its remaining 
   await library.db.catalog.delete(2);
   expect((await library.status())?.revision).toBeNull();
   await expect(library.getSong(1, 1)).rejects.toThrow('not available');
-});
-
-it('rejects catalog metadata that does not describe the downloaded song', async () => {
-  await save();
-  const invalid = snapshot();
-  invalid.catalog[0].user_id = 99;
-  await expect(save(invalid, 'bad')).rejects.toThrow();
-  expect((await library.state())?.revision).toBe('A');
 });
 
 it('does not accept a 304 as validation of an unsupported stored contract', async () => {

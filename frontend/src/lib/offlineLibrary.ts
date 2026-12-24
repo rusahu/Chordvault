@@ -4,7 +4,8 @@ import type { CatalogSong, LibraryQuery, OfflineSnapshot, OfflineSong, OfflineSt
 import { failedWrite, type LibraryChange } from './offlineChanges';
 import { privateSetlistEntry } from './setlists';
 import { splitTags } from './tagName';
-import { STATUS, VISIBILITY } from './constants';
+import { VISIBILITY } from './constants';
+import { validateSnapshot } from './validateSnapshot';
 import { pageMeta, pageOffset } from '../../../shared/paging.mjs';
 import { includesTerm, normalizeSearchText, songQuery, SEARCH_SCORE } from '../../../shared/search.mjs';
 
@@ -21,33 +22,6 @@ const freshState = (accountId: number): OfflineState => ({
 });
 const matches = (state: OfflineState | undefined, ticket: RefreshTicket) => state?.enabled &&
   state.accountId === ticket.accountId && state.epoch === ticket.epoch && state.requestSerial === ticket.requestSerial;
-
-function record(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === 'object' && !Array.isArray(value);
-}
-function identifiedRows(rows: unknown): rows is Record<string, unknown>[] {
-  return Array.isArray(rows) && rows.every(row => record(row) && Number.isSafeInteger(row.id) && Number(row.id) > 0) &&
-    new Set(rows.map(row => row.id)).size === rows.length;
-}
-function validateSnapshot(value: unknown, accountId: number): asserts value is OfflineSnapshot {
-  if (!record(value) || value.schemaVersion !== 1 || value.accountId !== accountId ||
-      !identifiedRows(value.songs) || !identifiedRows(value.catalog) || !identifiedRows(value.setlists)) {
-    throw new Error('Invalid offline library download');
-  }
-  const ids = new Set(value.songs.map(s => s.id));
-  const songs = new Map(value.songs.map(s => [s.id, s]));
-  if (value.catalog.length !== ids.size || value.songs.some(s => typeof s.content !== 'string' ||
-      typeof s.title !== 'string' || typeof s.updated_at !== 'string' || typeof s.created_at !== 'string' || !Number.isSafeInteger(s.familyId) || s.status !== STATUS.ACTIVE ||
-      (s.visibility !== VISIBILITY.PUBLIC && s.user_id !== accountId)) ||
-      value.catalog.some(s => !ids.has(s.id) || ['familyId', 'user_id', 'title', 'artist', 'visibility', 'status', 'language', 'updated_at', 'created_at'].some(key => s[key] !== songs.get(s.id)?.[key]) || !record(s.search) || typeof s.search.pinyin !== 'string' ||
-        !['title', 'artist', 'lyrics'].every(key => Array.isArray((s.search as Record<string, unknown>)[key]) &&
-          ((s.search as Record<string, unknown>)[key] as unknown[]).every(v => typeof v === 'string'))) ||
-      value.setlists.some(s => s.user_id !== accountId || typeof s.name !== 'string' || !Array.isArray(s.entries) ||
-        s.entries.some(e => !record(e) || typeof e.content !== 'string' || typeof e.title !== 'string' ||
-          !Number.isSafeInteger(e.song_id) || (e.is_private_placeholder && (e.content !== '' || e.content_override !== null))))) {
-    throw new Error('Incomplete offline library download');
-  }
-}
 
 function collectVisibleEntries(setlists: Setlist[], ids: Set<number>) {
   for (const setlist of setlists) {
