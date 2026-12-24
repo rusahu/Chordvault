@@ -15,7 +15,7 @@ mkdir -p data
 umask 077
 openssl rand -hex 32 | sed 's/^/BETTER_AUTH_SECRET=/' > .env
 echo 'BETTER_AUTH_URL=http://localhost:5173' >> .env
-npm run dev
+BIND_HOST=localhost npm run dev
 ```
 
 Open `http://localhost:5173`. Vite proxies requests to Express on port 3100. Keep the browser origin in `.env` in sync if you change ports. Use a disposable library and keep the development server private. Development mode bypasses the normal browser API rate limits.

@@ -56,12 +56,12 @@ Signed-in users can choose **Export Songs** for a ZIP of accessible charts. A so
 
 ## Prepare a setlist
 
-A local setlist belongs to this browser. Clearing site data can erase it. For a rehearsal across devices, sign in before creating the setlist.
+- **As a guest**, open **Setlists → My Setlists → New Setlist**. Enter a name. Local setlists stay in this browser and have no date or sharing controls. Clearing site data can erase them.
+- **When signed in**, choose **Setlists → New Setlist** to save across devices. The new setlist is **public by default** as soon as you submit its name. For a private set, start with a neutral name, turn off **Public setlist** in the editor and wait for the change to save before renaming it or adding details. You can set an event date here too.
 
-1. Open **Setlists → New Setlist**, enter a name and choose the date and visibility.
-2. Choose **+ Add Songs**. Add a song twice if you want to bring it back at the end. Drag the handles to put the songs in order.
-3. Set the key on each entry. The opening song can come back in a higher key without changing the first entry or the library chart.
-4. Start **Play setlist** or select an entry to start there. When editing during playback, choose **Save to Setlist** for a change just to that entry. Use **Save as New Version** to keep a separate library arrangement.
+1. Choose **+ Add Songs**. Add a song twice if you want to bring it back at the end. Drag the handles to put the songs in order.
+2. Set the key on each entry. The opening song can come back in a higher key without changing the first entry or the library chart.
+3. Start **Play setlist** or select an entry to start there. When editing your saved setlist during playback, choose **Save to Setlist** for a change just to that entry. Use **Save as New Version** to keep a separate library arrangement.
 
 Share a public setlist by copying its link. People who cannot open a private song see a placeholder in its place. Check the link while signed out before sharing it with the team.
 
@@ -75,7 +75,7 @@ Tap **Key** to transpose. Choose **123** for Nashville numbers, or look under **
 
 During playback, swipe left or right or use the navigation buttons. The playback settings apply across songs. Adjust the current song’s controls for an exception. The browser remembers your preferred font size. Per-song font and column changes last for this playback session. Save a key change to keep it for next time.
 
-For a paper copy, open the song or setlist, use the PDF download action and open the downloaded file to print. Check the keys and page breaks before handing it out.
+For a paper copy, open the song or start setlist playback, use the PDF download action and open the downloaded file to print. Check the keys and page breaks before handing it out.
 
 ### Keyboard shortcuts
 

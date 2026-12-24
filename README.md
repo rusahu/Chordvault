@@ -94,7 +94,7 @@ For a new installation on the computer running Docker, use Docker Compose and Op
 
 3. Run `docker compose up -d`. Open [localhost:3100](http://localhost:3100), choose **Sign in → Register** and create the first account. It becomes the owner. Registration then closes by default.
 
-4. Choose **New Song**, paste a chart, fill in the title and language, and check **Public** before saving. Open **Setlists → New Setlist**, add the song and start playback.
+4. Choose **New Song**, paste a chart, fill in the title and language, and check **Public** before saving. Open **Setlists → New Setlist**, add the song and start playback. New setlists are [public by default](docs/USAGE.md#prepare-a-setlist).
 
 This setup accepts connections only from the Docker host. To use a tablet, another computer or a hosted assistant, [configure HTTPS and the public address](docs/SELF_HOSTING.md#connect-other-devices). Keep `.env` and the `data` directory together when backing up.
 
