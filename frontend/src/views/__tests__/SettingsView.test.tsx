@@ -12,7 +12,6 @@ vi.mock('../../hooks/useApi', () => ({ useApi: () => call }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
 vi.mock('../../lib/api', async (original) => ({ ...await original<typeof import('../../lib/api')>(), exportSongsBlob: vi.fn() }));
 afterEach(() => { auth.user = null; offline.readOnly = false; });
-vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 vi.mock('../../context/DemoContext', () => ({ useDemo: () => ({ demoMode: false }) }));
 const settings = {
   '/api/settings/mcp-tokens': { enabled: false, tokens: [] },

@@ -1,6 +1,8 @@
 import '@testing-library/jest-dom/vitest';
 import { createElement, type ReactNode } from 'react';
 
+vi.mock('../context/I18nContext', () => import('./i18nMock'));
+
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.scrollTo = vi.fn();
 Object.defineProperty(window, 'matchMedia', {

@@ -42,7 +42,7 @@ export function SongCard({ song, isOwner, onClick, onEdit }: SongCardProps) {
           <TagBadges tags={song.tags} />
           {(song.version_count ?? 0) > 1 && <Badge variant="filled">{tReplace('songs.versionCount', { count: song.version_count ?? 0 })}</Badge>}
           {song.language && <LanguageBadge code={song.language} />}
-          {song.visibility === VISIBILITY.PRIVATE && <Badge px={8} title="Private"><IconLock size={14} aria-hidden /><VisuallyHidden>Private</VisuallyHidden></Badge>}
+          {song.visibility === VISIBILITY.PRIVATE && <Badge px={8} title={t('common.private')}><IconLock size={14} aria-hidden /><VisuallyHidden>{t('common.private')}</VisuallyHidden></Badge>}
         </Group>
       )}
     </ListCard>

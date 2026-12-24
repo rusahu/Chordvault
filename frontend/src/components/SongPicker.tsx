@@ -91,11 +91,11 @@ function SongPickerContent({ onPick }: Pick<SongPickerProps, 'onPick'>) {
               {expandedId === s.id && (
                 <Flex className="song-card version-list-card" align="center" justify="space-between" wrap="wrap" gap={12} px={16} py={12} mt={-12} bg="var(--bg-alt)" bdrs="0 0 14px 14px" style={{ gridColumn: '1 / -1' }}>
                   {loadingVersions ? (
-                    <Text p={8} fz={13} c="dimmed">Loading versions...</Text>
+                    <Text p={8} fz={13} c="dimmed">{t('songView.loadingVersions')}</Text>
                   ) : (
                     <>
                       <Group gap="xs" wrap="nowrap" maw="100%">
-                        <Text component="label" htmlFor={`picker-version-${s.id}`} size="xs" c="dimmed" fw={600}>Version</Text>
+                        <Text component="label" htmlFor={`picker-version-${s.id}`} size="xs" c="dimmed" fw={600}>{t('songView.version')}</Text>
                         <NativeSelect
                           id={`picker-version-${s.id}`} size="xs" miw={0}
                           onChange={(e) => {
@@ -105,7 +105,7 @@ function SongPickerContent({ onPick }: Pick<SongPickerProps, 'onPick'>) {
                           }}
                           defaultValue=""
                         >
-                          <option value="" disabled>Select...</option>
+                          <option value="" disabled>{t('common.select')}</option>
                           {versions.map((v, idx) => (
                             <option key={v.id} value={v.id}>
                               {versionLabel(v, idx)}

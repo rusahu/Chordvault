@@ -6,7 +6,6 @@ import { history, undo } from '@codemirror/commands';
 import { act } from 'react';
 import { MoveChordsView } from '../MoveChordsView';
 
-vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 
 let view: EditorView;
 afterEach(() => view?.destroy());

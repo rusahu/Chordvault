@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { render, screen, within, fireEvent, act, waitFor } from '@testing-library/react';
 import { mockApiCall, mockToast, serveEditorSong } from '../../test/songEditMocks';
 import { SongEditView } from '../SongEditView';
 import { SONG_ERRORS } from '../../../../shared/song-errors.mjs';
@@ -26,11 +26,11 @@ describe('SongEditView two-way sync', () => {
   }
 
   function getTitleInput(): HTMLInputElement {
-    return screen.getByPlaceholderText('songEdit.titlePlaceholder') as HTMLInputElement;
+    return screen.getByPlaceholderText('Song title') as HTMLInputElement;
   }
 
   function getArtistInput(): HTMLInputElement {
-    return screen.getByPlaceholderText('songEdit.artistPlaceholder') as HTMLInputElement;
+    return screen.getByPlaceholderText('Artist / Band') as HTMLInputElement;
   }
 
   function getBpmInput(): HTMLInputElement {
@@ -43,15 +43,15 @@ describe('SongEditView two-way sync', () => {
       : { languages: [] }));
     render(<SongEditView songId={1} navigate={navigate} />);
     await waitFor(() => expect(getEditor().value).toBe('{title: Grace}\n[C]A\n[G]B'));
-    expect(screen.queryByText('songEdit.unsaved')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'songEdit.back' }));
+    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(navigate).toHaveBeenCalledWith('song-view', { id: '1' }, { leave: true });
   });
 
   it('saves the latest source before metadata parsing has completed', async () => {
     await renderEditor();
     fireEvent.change(getEditor(), { target: { value: '{title: Latest}\n{x_language: en}\n[G]Latest lyrics' } });
-    fireEvent.click(screen.getByRole('button', { name: 'songEdit.save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(mockApiCall).toHaveBeenCalledWith('POST', '/api/songs', expect.objectContaining({ content: expect.stringContaining('{title: Latest}') })));
   });
 
@@ -64,8 +64,8 @@ describe('SongEditView two-way sync', () => {
     render(<SongEditView songId={1} navigate={navigate} />);
     await waitFor(() => expect(getEditor().value).toContain('Original'));
     fireEvent.change(getEditor(), { target: { value: '{title: Version latest}\n{x_language: en}\n[C]Version lyrics' } });
-    fireEvent.click(screen.getByRole('button', { name: 'songEdit.moreActions' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'songEdit.saveAsNewVersion' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Save as new version' }));
     await waitFor(() => expect(mockApiCall).toHaveBeenCalledWith('POST', '/api/songs/1/version', expect.objectContaining({ content: expect.stringContaining('{title: Version latest}') })));
   });
 
@@ -78,8 +78,8 @@ describe('SongEditView two-way sync', () => {
     render(<SongEditView songId={1} navigate={navigate} />);
     await waitFor(() => expect(getEditor().value).toContain('Original'));
     fireEvent.change(getEditor(), { target: { value: '{title: Bad tempo}\n{tempo: 120bpm}\n{x_language: en}\n[C]a' } });
-    fireEvent.click(screen.getByRole('button', { name: 'songEdit.moreActions' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'songEdit.saveAsNewVersion' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Save as new version' }));
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith(SONG_ERRORS.bpmRange, 'error'));
     expect(mockApiCall).not.toHaveBeenCalledWith('POST', '/api/songs/1/version', expect.anything());
   });
@@ -92,10 +92,11 @@ describe('SongEditView two-way sync', () => {
     });
     render(<SongEditView songId={1} navigate={navigate} />);
     await waitFor(() => expect(getEditor().value).toContain('Original'));
-    fireEvent.click(screen.getByRole('button', { name: 'songEdit.moreActions' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'songEdit.deleteSong' }));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('songEdit.confirmDelete');
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete song' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent('Delete this song? This cannot be undone.');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(mockApiCall.mock.calls.filter(call => call[0] === 'DELETE')).toHaveLength(0);
   });
 

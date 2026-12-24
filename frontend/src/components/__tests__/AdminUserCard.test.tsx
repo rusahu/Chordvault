@@ -4,7 +4,6 @@ import type { AdminUser, User } from '../../types';
 
 const { demo } = vi.hoisted(() => ({ demo: { demoMode: false } }));
 vi.mock('../../context/DemoContext', () => ({ useDemo: () => demo }));
-vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (k: string) => k, tReplace: (k: string) => k }) }));
 
 const owner: User = { id: 1, username: 'boss', role: 'owner', sessionId: 't' };
 const admin: User = { id: 5, username: 'helper', role: 'admin', sessionId: 't' };
@@ -17,29 +16,29 @@ const renderCard = (target: AdminUser, actor: User | null = owner) =>
 
 it('passes the target to each action', () => {
   renderCard(member);
-  fireEvent.click(screen.getByRole('button', { name: 'admin.promote' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Promote' }));
   expect(handlers.onSetRole).toHaveBeenCalledExactlyOnceWith(2, 'admin');
-  fireEvent.click(screen.getByRole('button', { name: 'admin.resetPassword' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Reset Password' }));
   expect(handlers.onResetPassword).toHaveBeenCalledExactlyOnceWith(2, 'member');
-  fireEvent.click(screen.getByRole('button', { name: 'admin.disable' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Disable' }));
   expect(handlers.onSetDisabled).toHaveBeenCalledExactlyOnceWith(2, true);
-  fireEvent.click(screen.getByRole('button', { name: 'admin.delete' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
   expect(handlers.onDelete).toHaveBeenCalledExactlyOnceWith(2, 'member');
 });
 
 it('offers demote for an admin and enable for a disabled user', () => {
   renderCard({ ...member, role: 'admin', disabled: true });
-  fireEvent.click(screen.getByRole('button', { name: 'admin.demote' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Demote' }));
   expect(handlers.onSetRole).toHaveBeenCalledExactlyOnceWith(2, 'user');
-  fireEvent.click(screen.getByRole('button', { name: 'admin.enable' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Enable' }));
   expect(handlers.onSetDisabled).toHaveBeenCalledExactlyOnceWith(2, false);
   expect(screen.getByText('disabled')).toBeInTheDocument();
 });
 
 it('leaves role changes to the owner', () => {
   renderCard(member, admin);
-  expect(screen.queryByRole('button', { name: 'admin.promote' })).not.toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'admin.resetPassword' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Promote' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Reset Password' })).toBeInTheDocument();
 });
 
 it.each([
@@ -60,6 +59,6 @@ it('shows no actions in demo mode', () => {
 
 it('labels your own card', () => {
   renderCard({ ...member, id: 1, username: 'boss' });
-  expect(screen.getByText(/admin\.you/)).toBeInTheDocument();
+  expect(screen.getByText(/\(you\)/)).toBeInTheDocument();
   expect(screen.getByText('@boss', { exact: false })).toBeInTheDocument();
 });

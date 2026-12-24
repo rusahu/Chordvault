@@ -5,7 +5,6 @@ import { AddToSetlistModal } from '../AddToSetlistModal';
 const { api, toast, auth } = vi.hoisted(() => ({ api: vi.fn(), toast: vi.fn(), auth: { user: null as { id: number } | null } }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => api }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 vi.mock('../../lib/notifications', () => ({ showStatusNotification: toast }));
 
 const props = { isOpen: true, onClose: vi.fn(), songId: 7, songTitle: 'Song', songArtist: 'Artist', targetKey: 'D', nashville: true };

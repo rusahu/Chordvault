@@ -1,3 +1,4 @@
+import { tReplace } from './i18n';
 import type { Setlist, SongVersion } from '../types';
 
 /** SQLite CURRENT_TIMESTAMP is UTC without a zone; read it as UTC. */
@@ -16,7 +17,7 @@ export function formatSetlistDate({ event_date, updated_at }: Pick<Setlist, 'eve
 
 export const formatTimestamp = (ms: number) => new Date(ms).toLocaleString();
 
-export const formatBpm = (bpm: number) => `${bpm} bpm`;
+export const formatBpm = (bpm: number) => tReplace('display.bpm', { bpm });
 
 export const formatSongCount = (count: number, t: (key: string) => string) =>
   `${count} ${count !== 1 ? t('admin.songPlural') : t('admin.song')}`;

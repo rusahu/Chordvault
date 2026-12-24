@@ -1,3 +1,4 @@
+import { t } from './i18n';
 export function escHtml(s: string): string {
   return String(s)
     .replace(/&/g, '&amp;')
@@ -11,7 +12,7 @@ export function escHtml(s: string): string {
 export function timeoutSignal(ms: number): AbortSignal {
   if (typeof AbortSignal.timeout === 'function') return AbortSignal.timeout(ms);
   const controller = new AbortController();
-  setTimeout(() => controller.abort(new DOMException('The operation timed out.', 'TimeoutError')), ms);
+  setTimeout(() => controller.abort(new DOMException(t('common.timeout'), 'TimeoutError')), ms);
   return controller.signal;
 }
 

@@ -26,7 +26,6 @@ const session = vi.hoisted(() => ({ user: { id: 1 } as { id: number } | null, re
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => session }));
 vi.mock('../../context/OfflineContext', () => ({ useOffline: () => session }));
 
-vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 
 vi.mock('../../lib/notifications', () => ({
   showStatusNotification: vi.fn(),

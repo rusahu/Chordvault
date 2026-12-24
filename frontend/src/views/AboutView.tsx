@@ -1,3 +1,4 @@
+import { useI18n } from '../context/I18nContext';
 import { Button, Box, Stack, Title, Text, Group } from '@mantine/core';
 import { BackButton } from '../components/BackButton';
 import type { Navigate } from '../lib/routes';
@@ -6,44 +7,45 @@ interface AboutViewProps {
 }
 
 export function AboutView({ navigate }: AboutViewProps) {
+  const { t } = useI18n();
   return (
     <Box maw={600} mx="auto">
-      <BackButton onClick={() => navigate('browse', {}, { leave: true })} mb="md">Back</BackButton>
-      <Title order={1} size={36} c="var(--cv-brand)" ta="center">&#9833; ChordVault</Title>
-      <Text ta="center" c="dimmed" mb="xl">Your chord sheet library</Text>
+      <BackButton onClick={() => navigate('browse', {}, { leave: true })} mb="md">{t('songView.back')}</BackButton>
+      <Title order={1} size={36} c="var(--cv-brand)" ta="center">{t('common.brandHeading')}</Title>
+      <Text ta="center" c="dimmed" mb="xl">{t('hero.tagline')}</Text>
 
       <Stack gap="xs" mb="lg">
-        <Title order={2} size="h4">Browse &amp; Search</Title>
-        <Text c="dimmed" size="sm">Browse the full chord library without an account. Search by title or artist to find what you need.</Text>
+        <Title order={2} size="h4">{t('about.browse')}</Title>
+        <Text c="dimmed" size="sm">{t('about.browseHelp')}</Text>
       </Stack>
 
       <Stack gap="xs" mb="lg">
-        <Title order={2} size="h4">Transpose &amp; Key Picker</Title>
-        <Text c="dimmed" size="sm">Tap the key to open a picker with all 12 keys. Chords update instantly — no more counting semitones.</Text>
+        <Title order={2} size="h4">{t('about.transpose')}</Title>
+        <Text c="dimmed" size="sm">{t('about.transposeHelp')}</Text>
       </Stack>
 
       <Stack gap="xs" mb="lg">
-        <Title order={2} size="h4">Number Notation</Title>
-        <Text c="dimmed" size="sm">Toggle number notation (Nashville numbers) to see chords as 1, 4, 5 instead of C, F, G. Useful for playing in any key.</Text>
+        <Title order={2} size="h4">{t('about.numbers')}</Title>
+        <Text c="dimmed" size="sm">{t('about.numbersHelp')}</Text>
       </Stack>
 
       <Stack gap="xs" mb="lg">
-        <Title order={2} size="h4">Setlists</Title>
-        <Text c="dimmed" size="sm">Build setlists for worship sessions or gigs. Swipe or tap through songs, with per-song key and global settings for font size, multi-column layout, and more.</Text>
+        <Title order={2} size="h4">{t('nav.setlists')}</Title>
+        <Text c="dimmed" size="sm">{t('about.setlistsHelp')}</Text>
       </Stack>
 
       <Stack gap="xs" mb="lg">
-        <Title order={2} size="h4">Multi-Column &amp; Font Size</Title>
-        <Text c="dimmed" size="sm">Toggle multi-column layout to fit more on screen. Use the Fit button to automatically adjust columns and font size for your device. Great for tablets on a music stand.</Text>
+        <Title order={2} size="h4">{t('about.layout')}</Title>
+        <Text c="dimmed" size="sm">{t('about.layoutHelp')}</Text>
       </Stack>
 
       <Stack gap="xs" mb="lg">
-        <Title order={2} size="h4">With an Account</Title>
-        <Text c="dimmed" size="sm">Sign in to add your own songs, build server-saved setlists, and submit corrections to existing songs.</Text>
+        <Title order={2} size="h4">{t('about.account')}</Title>
+        <Text c="dimmed" size="sm">{t('about.accountHelp')}</Text>
       </Stack>
 
       <Group justify="center" mt="xl">
-        <Button onClick={() => navigate('auth')}>Sign in</Button>
+        <Button onClick={() => navigate('auth')}>{t('auth.signIn')}</Button>
       </Group>
     </Box>
   );

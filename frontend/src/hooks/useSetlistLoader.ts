@@ -1,3 +1,4 @@
+import { useI18n } from '../context/I18nContext';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLibraryRead } from './useLibraryRead';
 import { useSetlistEvictions } from './useSetlistEvictions';
@@ -17,6 +18,7 @@ interface SetlistLoaderOptions {
 }
 
 export function useSetlistLoader({ setlistId, isLocal, playback, entryId, navigate }: SetlistLoaderOptions) {
+  const { t } = useI18n();
   const { getSong, getSetlistForViewer } = useLibraryRead();
   const { revocation, removedSongs } = useSetlistEvictions(setlistId);
   const [loadError, setLoadError] = useState('');
@@ -39,7 +41,7 @@ export function useSetlistLoader({ setlistId, isLocal, playback, entryId, naviga
       if (isLocal) {
         const local = getLocalSetlists().find(s => s.id === setlistId);
         if (!local) {
-          toast('Local setlist not found', 'error');
+          toast(t('setlist.localMissing'), 'error');
           navigate('setlists', {}, { leave: true });
           return;
         }
@@ -52,7 +54,7 @@ export function useSetlistLoader({ setlistId, isLocal, playback, entryId, naviga
       if (active) setLoadError(errorMessage(error));
     });
     return () => { active = false; };
-  }, [setlistId, isLocal, playback, revocation, getSong, getSetlistForViewer, navigate, accept]);
+  }, [setlistId, isLocal, playback, revocation, getSong, getSetlistForViewer, navigate, accept, t]);
 
   // A denied owned setlist stays hidden until a fresh read authorizes a replacement.
   const visible = loadedAfterRemoval === revocation ? loaded : null;

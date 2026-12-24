@@ -19,7 +19,6 @@ vi.mock('../../lib/autoFit', () => ({ autoFit: () => ({ fontSize: -3, twoCol: fa
 vi.mock('../../context/OfflineContext', () => ({ useOffline: () => offline }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => apiCall }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 
 const song = (title: string): Song => ({ id: 3, title, artist: '', content: `{title: ${title}}\n[G]Grace`, visibility: 'public', username: 'someone', language: 'en' } as Song);
 const show = (navigate = vi.fn()) => render(<TestWrapper><SongView songId={3} navigate={navigate} /></TestWrapper>);

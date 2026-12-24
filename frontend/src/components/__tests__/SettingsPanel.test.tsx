@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { SettingsPanel } from '../SettingsPanel';
 
-vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 
 const props = {
   nashville: false, onNashvilleChange: vi.fn(), hideYt: false, onHideYtChange: vi.fn(),

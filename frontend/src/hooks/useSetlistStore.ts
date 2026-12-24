@@ -15,13 +15,13 @@ interface SetlistMeta { name: string; visibility: string; event_date: string }
 export function useSetlistStore(local: boolean) {
   const { setlists, getOne, create: createLocal, addEntry, removeEntry: removeLocalEntry, updateEntry, reorderEntries, rename, remove: removeLocal } = useLocalSetlists();
   const apiCall = useApi();
-  const { t } = useI18n();
+  const { t, tReplace } = useI18n();
 
   const actions = useMemo(() => ({
     async create(name: string) {
       if (!local) return String((await apiCall<{ id: number }>('POST', '/api/setlists', { name })).id);
       const sl = createLocal(name);
-      if (!sl) throw new Error(`Max ${MAX_LOCAL_SETLISTS} setlists`);
+      if (!sl) throw new Error(tReplace('setlist.localLimit', { count: MAX_LOCAL_SETLISTS }));
       return sl.id;
     },
     async addSong(setlistId: string, song: SongRef, pick?: KeyPick) {
@@ -30,7 +30,7 @@ export function useSetlistStore(local: boolean) {
         return;
       }
       const entry = { song_id: song.id, title: song.title, artist: song.artist || '', target_key: pick?.targetKey ?? null, nashville: pick?.nashville ? 1 : 0 };
-      if (!addEntry(setlistId, entry)) throw new Error('Failed to add song');
+      if (!addEntry(setlistId, entry)) throw new Error(t('setlist.addFailed'));
     },
     async removeEntry(setlistId: string, entryId: number | string, snapshot?: LocalRemovalSnapshot) {
       if (!local) {
@@ -59,7 +59,7 @@ export function useSetlistStore(local: boolean) {
       }
       if (!source || source.id !== setlistId || !reorderEntries(source, next.map((e) => previous.indexOf(e)))) throw new Error(t('setlist.reorderFailed'));
     },
-  }), [local, apiCall, t, createLocal, addEntry, removeLocalEntry, updateEntry, reorderEntries, rename, removeLocal]);
+  }), [local, apiCall, t, tReplace, createLocal, addEntry, removeLocalEntry, updateEntry, reorderEntries, rename, removeLocal]);
 
   return { setlists, getOne, ...actions };
 }

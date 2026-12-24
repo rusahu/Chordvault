@@ -5,7 +5,6 @@ import { SetlistsView } from '../SetlistsView';
 const { api, toast, auth } = vi.hoisted(() => ({ api: vi.fn(), toast: vi.fn(), auth: { user: null as { id: number } | null } }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => api }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (key: string) => ({ 'setlist.name': 'Setlist name', 'setlist.nameRequired': 'Enter a setlist name' }[key] ?? key) }) }));
 vi.mock('../../lib/notifications', () => ({ showStatusNotification: toast }));
 
 beforeEach(() => {
@@ -14,7 +13,7 @@ beforeEach(() => {
 });
 
 const create = async (name: string) => {
-  fireEvent.click(screen.getByRole('button', { name: 'setlist.newSetlist' }));
+  fireEvent.click(screen.getByRole('button', { name: 'New Setlist' }));
   const dialog = await screen.findByRole('dialog');
   fireEvent.change(within(dialog).getByLabelText('Setlist name'), { target: { value: name } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Create setlist' }));
@@ -23,7 +22,7 @@ const create = async (name: string) => {
 it('asks for the name in a dialog that refuses a blank or overlong name', async () => {
   render(<SetlistsView navigate={vi.fn()} />);
   expect(screen.queryByLabelText('Setlist name')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'setlist.newSetlist' }));
+  fireEvent.click(screen.getByRole('button', { name: 'New Setlist' }));
   const dialog = await screen.findByRole('dialog');
   const input = within(dialog).getByLabelText('Setlist name');
   await waitFor(() => expect(input).toHaveFocus());
@@ -40,7 +39,7 @@ it('creates a cloud setlist and opens it', async () => {
   await create('  Easter  ');
   await waitFor(() => expect(navigate).toHaveBeenCalledWith('setlist-edit', { id: '7' }));
   expect(api).toHaveBeenCalledWith('POST', '/api/setlists', { name: 'Easter' });
-  expect(toast).toHaveBeenCalledWith('setlist.created', 'success');
+  expect(toast).toHaveBeenCalledWith('Setlist created', 'success');
 });
 
 it('creates a local setlist when signed out', async () => {

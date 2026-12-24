@@ -13,7 +13,6 @@ const { user } = vi.hoisted(() => ({ user: { id: 1 } }));
 vi.mock('../../hooks/usePlaybackLayout', () => ({ usePlaybackLayout: () => 'tablet' }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => mockApiCall }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user }) }));
-vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 vi.mock('../../lib/notifications', () => ({ showStatusNotification: vi.fn() }));
 
 const ENTRY = {

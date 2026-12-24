@@ -39,17 +39,18 @@ interface KeyGroupProps extends KeyPickerProps {
 }
 
 export function KeyGroup({ currentKey, onPickKey, isModified, onSaveOnline, onSaveLocal, renderKey, nashville, nashvilleDisabled, onNashvilleChange, numOverridden, size = 'md', dense, keyOnly }: KeyGroupProps) {
+  const { t } = useI18n();
   const [opened, { toggle, close }] = useDisclosure(false);
   useEffect(close, [renderKey, close]);
   const closeAfter = (fn?: () => void) => fn && (() => { fn(); close(); });
 
   return (
-    <ControlGroup label="Key and notation" overridden={numOverridden}>
+    <ControlGroup label={t('display.keyGroup')} overridden={numOverridden}>
       <Popover opened={opened} onChange={(o) => { if (!o) close(); }} trapFocus returnFocus width="min(90vw, 440px)">
         <Popover.Target>
           <Button size={size} px={dense ? 'xs' : undefined} data-testid="key-display" opacity={nashville ? 0.5 : undefined} onClick={toggle}
             rightSection={<IconChevronDown size={16} aria-hidden />}>
-            <span>{keyOnly ? <VisuallyHidden>Key </VisuallyHidden> : 'Key '}<Text span inherit fw={600} c="var(--cv-chord)" ff="var(--font-chord)">{currentKey || '?'}</Text></span>
+            <span>{keyOnly ? <VisuallyHidden>{t('display.key')}</VisuallyHidden> : t('display.key')}{' '}<Text span inherit fw={600} c="var(--cv-chord)" ff="var(--font-chord)">{currentKey || '?'}</Text></span>
           </Button>
         </Popover.Target>
         <Popover.Dropdown>
@@ -58,7 +59,7 @@ export function KeyGroup({ currentKey, onPickKey, isModified, onSaveOnline, onSa
         </Popover.Dropdown>
       </Popover>
       {onNashvilleChange && (
-        <Button size={size} px={dense ? 'xs' : undefined} variant={nashville ? 'filled' : undefined} aria-label="Number notation" aria-pressed={!!nashville}
+        <Button size={size} px={dense ? 'xs' : undefined} variant={nashville ? 'filled' : undefined} aria-label={t('display.numberNotation')} aria-pressed={!!nashville}
           disabled={nashvilleDisabled} onClick={() => onNashvilleChange(!nashville)}>
           123
         </Button>
@@ -68,25 +69,27 @@ export function KeyGroup({ currentKey, onPickKey, isModified, onSaveOnline, onSa
 }
 
 export function TextSizeGroup({ onFontChange, overridden, size = 'md', dense }: { onFontChange: (delta: number) => void; overridden?: boolean; size?: ControlSize; dense?: boolean }) {
+  const { t } = useI18n();
   return (
-    <ControlGroup label="Text size" overridden={overridden}>
-      <Button size={size} px={dense ? 'xs' : undefined} aria-label="Decrease font size" onClick={() => onFontChange(-1)}>A&#8722;</Button>
-      <Button size={size} px={dense ? 'xs' : undefined} aria-label="Increase font size" onClick={() => onFontChange(1)}>A+</Button>
+    <ControlGroup label={t('display.textSize')} overridden={overridden}>
+      <Button size={size} px={dense ? 'xs' : undefined} aria-label={t('display.smaller')} onClick={() => onFontChange(-1)}>{t('display.smallerSymbol')}</Button>
+      <Button size={size} px={dense ? 'xs' : undefined} aria-label={t('display.larger')} onClick={() => onFontChange(1)}>{t('display.largerSymbol')}</Button>
     </ControlGroup>
   );
 }
 
 export function FitButton({ onAutoFit, size = 'md', dense, iconOnly }: { onAutoFit: () => void; size?: ControlSize; dense?: boolean; iconOnly?: boolean }) {
+  const { t } = useI18n();
   if (iconOnly) {
     return (
-      <ActionIcon size={`input-${size}`} variant="light" aria-label="Fit" title="Auto-fit for this screen (one-time)" onClick={onAutoFit}>
+      <ActionIcon size={`input-${size}`} variant="light" aria-label={t('display.fit')} title={t('display.fitHint')} onClick={onAutoFit}>
         <IconArrowsMaximize size={20} aria-hidden />
       </ActionIcon>
     );
   }
   return (
-    <Button size={size} px={dense ? 'xs' : undefined} onClick={onAutoFit} title="Auto-fit for this screen (one-time)" leftSection={dense ? undefined : <IconArrowsMaximize size={18} aria-hidden />}>
-      Fit
+    <Button size={size} px={dense ? 'xs' : undefined} onClick={onAutoFit} title={t('display.fitHint')} leftSection={dense ? undefined : <IconArrowsMaximize size={18} aria-hidden />}>
+      {t('display.fit')}
     </Button>
   );
 }
@@ -105,7 +108,7 @@ export function ColumnsToggle({ twoCol, canUseTwoCol, onTwoColToggle, overridden
   return (
     <OverrideDot on={canUseTwoCol && overridden}>
       <ActionIcon size={`input-${size}`} variant={twoCol ? 'filled' : 'light'} aria-label={t('display.columns')} aria-pressed={twoCol}
-        disabled={!canUseTwoCol} aria-description={hint} onClick={onTwoColToggle} title={hint ?? (twoCol ? 'Single column' : 'Multi-column')}>
+        disabled={!canUseTwoCol} aria-description={hint} onClick={onTwoColToggle} title={hint ?? (twoCol ? t('display.singleColumn') : t('display.multiColumn'))}>
         <IconLayoutColumns size={20} aria-hidden />
       </ActionIcon>
     </OverrideDot>

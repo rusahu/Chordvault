@@ -1,3 +1,4 @@
+import { t } from './i18n';
 import Dexie, { type Table } from 'dexie';
 import type { Setlist, SongListItem } from '../types';
 import type { CatalogSong, LibraryQuery, OfflineSnapshot, OfflineSong, OfflineState, RefreshTicket } from '../types/offline';
@@ -15,7 +16,7 @@ type Database = Dexie & {
   setlists: Table<Setlist, number>;
   state: Table<OfflineState, string>;
 };
-const unavailable = () => new Error('This item is not available in your downloaded library. Connect and refresh your download.');
+const unavailable = () => new Error(t('offline.itemMissing'));
 const freshState = (accountId: number): OfflineState => ({
   id: 'current', accountId, enabled: true, epoch: crypto.randomUUID(), requestSerial: 0,
   revision: null, contractVersion: null, downloadedAt: null, checkedAt: null, songCount: 0, setlistCount: 0,
@@ -183,7 +184,7 @@ export function createOfflineLibrary(name = 'chordvault-offline') {
   }
   async function replaceDownload(ticket: RefreshTicket, snapshot: unknown, revision: string) {
     validateSnapshot(snapshot, ticket.accountId);
-    if (!revision) throw new Error('Missing offline library revision');
+    if (!revision) throw new Error(t('offline.missingRevision'));
     return db.transaction('rw', tables, async () => {
       const current = await state();
       if (!current || !matches(current, ticket)) return false;
@@ -222,7 +223,7 @@ export function createOfflineLibrary(name = 'chordvault-offline') {
       const current = await state();
       if (!current?.enabled || current.accountId !== accountId || !current.revision || !await complete(current)) throw unavailable();
       if (failedWrite(accountId)) throw unavailable();
-      if (key && current.pending?.includes(key)) throw new Error('Could not load your latest changes. Connect and refresh your library.');
+      if (key && current.pending?.includes(key)) throw new Error(t('offline.latestChangesFailed'));
       return callback(current);
     });
   }

@@ -63,7 +63,7 @@ export function SetlistEntryCard({
         <CardPrimaryAction disabled={busy} onClick={() => onClick(idx)}>
           <VisuallyHidden>{idx + 1}.</VisuallyHidden>{' '}{entry.title}{' '}
           {entry.visibility === VISIBILITY.PRIVATE && (
-            <Badge component="span" ml={8} px={8} title="Private"><IconLock size={14} aria-hidden /><VisuallyHidden>Private</VisuallyHidden></Badge>
+            <Badge component="span" ml={8} px={8} title={t('common.private')}><IconLock size={14} aria-hidden /><VisuallyHidden>{t('common.private')}</VisuallyHidden></Badge>
           )}
           {' '}{!isLocal && isEditable && entry.content_override && (
             <Badge component="span" ml={8}>{t('setlist.edited')}</Badge>
@@ -83,10 +83,10 @@ export function SetlistEntryCard({
           )}
           {isEditable && (
             <>
-              <Button variant="default" size="xs" aria-label={actionLabel(t('setlist.lowerKey', 'Lower key'))} disabled={!canStep} onClick={() => onStepKey(entry.entry_id, idx, -1)}>
+              <Button variant="default" size="xs" aria-label={actionLabel(t('setlist.lowerKey'))} disabled={!canStep} onClick={() => onStepKey(entry.entry_id, idx, -1)}>
                 &#9837;
               </Button>
-              <Button variant="default" size="xs" aria-label={actionLabel(t('setlist.raiseKey', 'Raise key'))} disabled={!canStep} onClick={() => onStepKey(entry.entry_id, idx, 1)}>
+              <Button variant="default" size="xs" aria-label={actionLabel(t('setlist.raiseKey'))} disabled={!canStep} onClick={() => onStepKey(entry.entry_id, idx, 1)}>
                 &#9839;
               </Button>
             </>
@@ -97,8 +97,8 @@ export function SetlistEntryCard({
         <ActionIcon
           disabled={busy}
           size="input-xs"
-          aria-label={actionLabel(t('setlist.removeSong', 'Remove'))}
-          title={t('setlist.removeSong', 'Remove')}
+          aria-label={actionLabel(t('setlist.removeSong'))}
+          title={t('setlist.removeSong')}
           onClick={() => onRemove(entry.entry_id, idx)}
         >
           <IconX size={20} aria-hidden />

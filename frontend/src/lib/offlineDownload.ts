@@ -1,3 +1,4 @@
+import { t, tReplace } from './i18n';
 import type { User } from '../types';
 import { authHeaders, responseError } from './api';
 import { clearFailedWrite, failedWrite } from './offlineChanges';
@@ -20,7 +21,7 @@ export async function downloadOfflineLibrary(user: User, library = offlineLibrar
       continue;
     }
     if (!response.ok) {
-      const error = await responseError(response, `Library download failed (${response.status})`);
+      const error = await responseError(response, tReplace('offline.downloadStatus', { status: response.status }));
       if (signal?.aborted) throw signal.reason;
       if (!currentSession()) return false;
       if (response.status === 401 || response.status === 403) {
@@ -40,5 +41,5 @@ export async function downloadOfflineLibrary(user: User, library = offlineLibrar
     if (replaced) clearFailedWrite(user.id, failure);
     return replaced;
   }
-  throw new Error('Could not verify downloaded library. Try refreshing again.');
+  throw new Error(t('offline.verifyFailed'));
 }

@@ -34,7 +34,7 @@ export function AdminInvites({ refreshKey }: { refreshKey?: unknown }) {
   const toggleReg = (allowRegistration: boolean) => run(async () => {
     await apiCall('PUT', '/api/admin/config', { allowRegistration });
     setConfig({ allowRegistration });
-    toast(allowRegistration ? 'Registration enabled' : 'Registration disabled', 'success');
+    toast(allowRegistration ? t('admin.registrationEnabled') : t('admin.registrationDisabled'), 'success');
   });
 
   const generateInvite = () => run(async () => {
@@ -55,9 +55,9 @@ export function AdminInvites({ refreshKey }: { refreshKey?: unknown }) {
         <Box mb={14}>
           {config && (
             <>
-              <Switch mb="sm" label="Open Registration" checked={config.allowRegistration} onChange={(e) => toggleReg(e.target.checked)} disabled={disabled} />
+              <Switch mb="sm" label={t('admin.openRegistration')} checked={config.allowRegistration} onChange={(e) => toggleReg(e.target.checked)} disabled={disabled} />
               <Text fz={13} c="dimmed" mt={4}>
-                {config.allowRegistration ? 'Anyone can create an account — no email verification, so open to spam. Use invite codes instead.' : 'Registration is closed. Use invite codes to add new users.'}
+                {config.allowRegistration ? t('admin.registrationOpenHelp') : t('admin.registrationClosedHelp')}
               </Text>
             </>
           )}
@@ -73,7 +73,7 @@ export function AdminInvites({ refreshKey }: { refreshKey?: unknown }) {
               </Group>
             )}
           </Group>
-          <Text fz={13} c="dimmed" mt={8}>Generate a single-use code and share it. The person enters it on the sign-in page to create their account.</Text>
+          <Text fz={13} c="dimmed" mt={8}>{t('admin.inviteHelp')}</Text>
           {pending.length > 0 && (
             <Stack gap={6} mt={12}><Divider />
               <Text fz={12} c="dimmed" mb={6} tt="uppercase" lts="0.06em" fw={600}>{t('admin.pendingInvites')}</Text>

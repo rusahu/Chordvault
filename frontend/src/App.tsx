@@ -30,6 +30,7 @@ import { parseHash, parseSetlistId, isLocalSetlistId, routeHash, replaceHash, wr
 import type { AuthConfig, Setlist } from './types';
 
 export function App() {
+  const { t } = useI18n();
   const { user } = useAuth();
   const { setDemoMode } = useDemo();
   const { readOnly, state } = useOffline();
@@ -136,8 +137,8 @@ export function App() {
       <DemoBanner />
       {route.view !== 'setlist-play' && <Nav view={route.view} navigate={navigate} />}
       <main key={session} id="app" className={animClass}>
-        {user?.sessionId === '' && route.view !== 'auth' && <Alert mb="sm" title="Finish upgrading your account">
-          Your downloads are still here. <a href="#auth">Sign in</a> to link your account and resume syncing.
+        {user?.sessionId === '' && route.view !== 'auth' && <Alert mb="sm" title={t('auth.finishUpgradeTitle')}>
+          {t('auth.downloadsHere')} <a href="#auth">{t('auth.signIn')}</a> {t('auth.resumeSync')}
         </Alert>}
         {readOnly && <OfflineStatus playback={route.view === 'setlist-play'} />}
         {renderView()}
@@ -150,8 +151,8 @@ function OfflineStatus({ playback }: { playback: boolean }) {
   const { state, usingDownload } = useOffline();
   const { t } = useI18n();
   const layout = usePlaybackLayout();
-  if (playback) return <Badge pos="fixed" bottom={layout === 'desktop' ? 12 : 90} right={12} style={{ zIndex: 61, pointerEvents: 'none' }} role="status">{t('offline.playbackStatus', 'Offline library · viewing only')}</Badge>;
-  return <Alert py="xs" mb="sm" role="status" title={usingDownload ? t('offline.downloaded', 'Downloaded library') : t('offline.disconnected', 'Offline')}>
-    {t('offline.viewing', 'Viewing only.')} {state?.downloadedAt ? `${t('offline.updated', 'Last downloaded')} ${formatTimestamp(state.downloadedAt)}.` : t('offline.onlyDownloaded', 'Only downloaded songs are available.')} {state?.pending?.length ? t('offline.pending', 'Recent changes are waiting for a library refresh.') : ''} {t('offline.connectToEdit', 'Connect to make changes.')}
+  if (playback) return <Badge pos="fixed" bottom={layout === 'desktop' ? 12 : 90} right={12} style={{ zIndex: 61, pointerEvents: 'none' }} role="status">{t('offline.playbackStatus')}</Badge>;
+  return <Alert py="xs" mb="sm" role="status" title={usingDownload ? t('offline.downloaded') : t('offline.disconnected')}>
+    {t('offline.viewing')} {state?.downloadedAt ? `${t('offline.updated')} ${formatTimestamp(state.downloadedAt)}.` : t('offline.onlyDownloaded')} {state?.pending?.length ? t('offline.pending') : ''} {t('offline.connectToEdit')}
   </Alert>;
 }

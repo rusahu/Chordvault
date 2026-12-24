@@ -1,7 +1,6 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { Toolbar, type ToolbarProps } from '../Toolbar';
 
-vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 
 const base: ToolbarProps = {
   currentKey: 'G',

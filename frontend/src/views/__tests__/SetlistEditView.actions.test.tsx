@@ -2,7 +2,7 @@ import { useReloadOnUpdate } from '../../hooks/useReloadOnUpdate';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MAX_SETLIST_NAME_LENGTH } from '../../lib/constants';
-import en from '../../../../public/locales/en.json';
+import { t } from '../../lib/i18n';
 import { ApiError } from '../../lib/api';
 import { offlineLibrary } from '../../lib/offlineLibrary';
 import { SetlistEditView } from '../SetlistEditView';
@@ -15,10 +15,6 @@ const { api, toast, auth, offline } = vi.hoisted(() => ({
 vi.mock('../../hooks/useApi', () => ({ useApi: () => api }));
 vi.mock('../../context/OfflineContext', () => ({ useOffline: () => offline }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
-const t = (key: string) => (en as Record<string, string>)[key] ?? key;
-const tReplace = (key: string, values: Record<string, string | number>) =>
-  t(key).replace(/{(\w+)}/g, (_, name) => String(values[name]));
-vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t, tReplace }) }));
 vi.mock('../../lib/notifications', () => ({ showStatusNotification: toast }));
 vi.mock('../../components/SongPicker', () => ({
   SongPicker: ({ opened, onPick }: { opened: boolean; onPick: (song: { id: number; title: string; artist: string }) => void }) =>

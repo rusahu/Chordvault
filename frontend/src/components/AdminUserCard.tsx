@@ -28,12 +28,12 @@ export function AdminUserCard({ target, actor, busy, onSetRole, onResetPassword,
       <Group justify="space-between" gap={12}>
         <Box flex="1 1 180px" miw={0}>
           <CardTitle>@{target.username}{target.id === actor?.id && <Text span inherit c="dimmed" fz={13}> {t('admin.you')}</Text>}</CardTitle>
-          <CardMeta>{formatSongCount(target.song_count, t)} &middot; {t('admin.joined')} {formatDbDate(target.created_at)}</CardMeta>
+          <CardMeta>{formatSongCount(target.song_count, t)} · {t('admin.joined')} {formatDbDate(target.created_at)}</CardMeta>
         </Box>
         <Group gap={6}>
-          {target.role === ROLES.OWNER && <Badge>owner</Badge>}
-          {isTargetAdmin && <Badge>admin</Badge>}
-          {target.disabled && <Badge color="red">disabled</Badge>}
+          {target.role === ROLES.OWNER && <Badge>{t('admin.ownerBadge')}</Badge>}
+          {isTargetAdmin && <Badge>{t('admin.adminBadge')}</Badge>}
+          {target.disabled && <Badge color="red">{t('admin.disabledBadge')}</Badge>}
         </Group>
       </Group>
       {showActions && (

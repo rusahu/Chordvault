@@ -9,7 +9,6 @@ import { AuthProvider, useAuth } from '../../context/AuthContext';
 
 const { api, toast } = vi.hoisted(() => ({ api: vi.fn(), toast: vi.fn() }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => api }));
-vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (s: string) => s }) }));
 vi.mock('../../lib/notifications', () => ({ showStatusNotification: toast }));
 const user = { id: 1, username: 'demo', role: 'admin', sessionId: 'fake' };
 const navigate = vi.fn();
@@ -43,11 +42,11 @@ for (const { View, prefix, path } of cases) {
       await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
       api.mockRejectedValueOnce(new Error('Search failed'));
       fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'failed' } });
-      fireEvent.click(screen.getByRole('button', { name: 'songs.search' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }));
       expect(await screen.findByRole('alert')).toHaveTextContent('Search failed');
       expect(sessionStorage.getItem(`${prefix}_query`)).toBe('恩典 Grace');
       fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Holy' } });
-      fireEvent.click(screen.getByRole('button', { name: 'songs.search' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }));
       await waitFor(() => expect(sessionStorage.getItem(`${prefix}_query`)).toBe('Holy'));
       fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
       await waitFor(() => expect(sessionStorage.getItem(`${prefix}_query`)).toBe(''));
@@ -110,7 +109,7 @@ it('preserves raw language and immediate filter visibility', async () => {
   await waitFor(() => expect(api).toHaveBeenCalledWith('GET', '/api/songs/public?language=zh&page=1&limit=20'));
   fireEvent.click(screen.getByRole('button', { name: 'Filters' }));
   expect(sessionStorage.getItem('cv_browse_show_filters')).toBe('true');
-  fireEvent.change(screen.getByRole('combobox', { name: 'songs.language' }), { target: { value: 'en' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'en' } });
   await waitFor(() => expect(sessionStorage.getItem('cv_browse_lang')).toBe('en'));
 });
 
@@ -131,16 +130,16 @@ it('browse restores the saved tag filter and sends it', async () => {
   sessionStorage.setItem('cv_browse_show_filters', 'true');
   render(<AuthProvider><BrowseView navigate={navigate} /></AuthProvider>);
   await waitFor(() => expect(api).toHaveBeenCalledWith('GET', '/api/songs/public?tags=christmas%2Ckids&page=1&limit=20'));
-  expect(screen.getByRole('combobox', { name: 'songs.tags' }).parentElement).toHaveTextContent('christmaskids');
+  expect(screen.getByRole('combobox', { name: 'Tags' }).parentElement).toHaveTextContent('christmaskids');
 });
 
 it('browse saves a picked tag and keeps it when the language changes', async () => {
   sessionStorage.setItem('cv_browse_show_filters', 'true');
   render(<AuthProvider><BrowseView navigate={navigate} /></AuthProvider>);
-  await userEvent.type(screen.getByRole('combobox', { name: 'songs.tags' }), 'kids');
+  await userEvent.type(screen.getByRole('combobox', { name: 'Tags' }), 'kids');
   await userEvent.click(await screen.findByRole('option', { name: 'kids' }));
   await waitFor(() => expect(sessionStorage.getItem('cv_browse_tags')).toBe('kids'));
-  fireEvent.change(screen.getByRole('combobox', { name: 'songs.language' }), { target: { value: 'zh' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Language' }), { target: { value: 'zh' } });
   await waitFor(() => expect(api).toHaveBeenLastCalledWith('GET', '/api/songs/public?language=zh&tags=kids&page=1&limit=20'));
 });
 
@@ -155,18 +154,18 @@ it('signed out, a saved tag alone keeps the hero hidden and the Filters button f
 
 describe('empty Browse results', () => {
   const mount = () => render(<AuthProvider><BrowseView navigate={navigate} /></AuthProvider>);
-  const reset = () => screen.getByRole('button', { name: 'songs.clearSearchAndFilters' });
+  const reset = () => screen.getByRole('button', { name: 'Clear search and filters' });
 
   it.each([['query', 'quasars'], ['lang', 'zh'], ['tags', 'kids']])('offers recovery for a saved %s with filters collapsed', async (key, value) => {
     localStorage.removeItem('cv_user');
     sessionStorage.setItem(`cv_browse_${key}`, value);
     mount();
-    await screen.findByText('songs.noMatches');
+    await screen.findByText('No matching songs');
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
     expect(screen.getByRole('searchbox')).toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     fireEvent.click(reset());
-    expect(await screen.findByText('hero.tagline')).toBeInTheDocument();
+    expect(await screen.findByText('Your chord sheet library')).toBeInTheDocument();
     expect(api).toHaveBeenLastCalledWith('GET', '/api/songs/public?page=1&limit=20');
     expect(sessionStorage.getItem(`cv_browse_${key}`)).toBe('');
   });
@@ -176,9 +175,9 @@ describe('empty Browse results', () => {
     mount();
     const input = screen.getByRole('searchbox');
     fireEvent.change(input, { target: { value: 'unfinished' } });
-    await screen.findByText('songs.noPublicSongs');
+    await screen.findByText('No public songs found');
     expect(input).toHaveValue('unfinished');
-    expect(screen.queryByText('songs.clearSearchAndFilters')).not.toBeInTheDocument();
+    expect(screen.queryByText('Clear search and filters')).not.toBeInTheDocument();
     expect(sessionStorage.getItem('cv_browse_query')).toBe('');
   });
 
@@ -188,18 +187,18 @@ describe('empty Browse results', () => {
     sessionStorage.setItem('cv_browse_tags', 'kids');
     sessionStorage.setItem('cv_browse_show_filters', 'true');
     mount();
-    await screen.findByText('songs.noMatches');
+    await screen.findByText('No matching songs');
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     await waitFor(() => expect(sessionStorage.getItem('cv_browse_query')).toBe(''));
     expect(api).toHaveBeenLastCalledWith('GET', '/api/songs/public?language=zh&tags=kids&page=1&limit=20');
     fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'unfinished' } });
     api.mockClear();
     fireEvent.click(reset());
-    await screen.findByText('songs.noPublicSongs');
+    await screen.findByText('No public songs found');
     expect(api).toHaveBeenCalledExactlyOnceWith('GET', '/api/songs/public?page=1&limit=20');
     expect(screen.getByRole('searchbox')).toHaveValue('');
-    expect(screen.getByRole('combobox', { name: 'songs.language' })).toHaveValue('');
-    expect(screen.getByRole('combobox', { name: 'songs.tags' }).parentElement).not.toHaveTextContent('kids');
+    expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: 'Tags' }).parentElement).not.toHaveTextContent('kids');
     expect(sessionStorage.getItem('cv_browse_lang')).toBe('');
     expect(sessionStorage.getItem('cv_browse_tags')).toBe('');
   });
@@ -209,20 +208,20 @@ describe('empty Browse results', () => {
     sessionStorage.setItem('cv_browse_lang', 'zh');
     sessionStorage.setItem('cv_browse_tags', 'kids');
     const view = mount();
-    await screen.findByText('songs.noMatches');
+    await screen.findByText('No matching songs');
     let fail!: (error: Error) => void;
     api.mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }));
     fireEvent.click(reset());
     await waitFor(() => expect(api).toHaveBeenCalledTimes(2));
-    expect(screen.queryByText('songs.noMatches')).not.toBeInTheDocument();
-    expect(screen.queryByText('songs.noPublicSongs')).not.toBeInTheDocument();
+    expect(screen.queryByText('No matching songs')).not.toBeInTheDocument();
+    expect(screen.queryByText('No public songs found')).not.toBeInTheDocument();
     await act(async () => fail(new Error('Search failed')));
     expect(await screen.findByRole('alert')).toHaveTextContent('Search failed');
-    expect(screen.queryByText('songs.noMatches')).not.toBeInTheDocument();
-    expect(screen.queryByText('songs.noPublicSongs')).not.toBeInTheDocument();
+    expect(screen.queryByText('No matching songs')).not.toBeInTheDocument();
+    expect(screen.queryByText('No public songs found')).not.toBeInTheDocument();
     view.unmount();
     mount();
-    await screen.findByText('songs.noMatches');
+    await screen.findByText('No matching songs');
     expect(api).toHaveBeenLastCalledWith('GET', '/api/songs/public?q=quasars&language=zh&tags=kids&page=1&limit=20');
   });
 });
@@ -233,7 +232,7 @@ it('keeps unsent text visible while a local revision reloads the submitted searc
   onTestFinished(() => { context.mockRestore(); });
   sessionStorage.setItem('cv_mysongs_query', 'grace');
   const view = render(<AuthProvider><MySongsView navigate={navigate} /></AuthProvider>);
-  await screen.findByText('songs.noMatches');
+  await screen.findByText('No matching songs');
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'draft' } });
   context.mockReturnValue({ ...defaults, state: {
     id: 'current', accountId: 1, enabled: true, epoch: 'a', requestSerial: 0, revision: null, localRevision: 1,
@@ -252,7 +251,7 @@ it('filters guest setlists immediately and keeps Play local', () => {
   render(<AuthProvider><SetlistsView navigate={navigate} /></AuthProvider>);
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'prac' } });
   expect(screen.queryByText('Sunday')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'setlist.play Practice' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Play setlist Practice' }));
   expect(navigate).toHaveBeenCalledWith('setlist-play', { id: 'local_1', local: '1' });
   expect(api).not.toHaveBeenCalled();
 });
@@ -260,7 +259,7 @@ it('filters guest setlists immediately and keeps Play local', () => {
 it('shows the public owner and opens the setlist without a Play shortcut', async () => {
   render(<AuthProvider><PublicSetlistsView navigate={navigate} /></AuthProvider>);
   expect(await screen.findByText(/@demo/)).toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: /setlist.play/ })).toBeNull();
+  expect(screen.queryByRole('button', { name: /Play setlist/ })).toBeNull();
   fireEvent.click(screen.getByText('Sunday'));
   expect(navigate).toHaveBeenCalledWith('setlist-edit', { id: '1' });
 });
@@ -268,9 +267,9 @@ it('shows the public owner and opens the setlist without a Play shortcut', async
 it('offers editing only on owned Browse cards', async () => {
   api.mockResolvedValue({ ...data, songs: [{ id: 7, title: 'Grace', username: 'demo' }, { id: 8, title: 'Peace', username: 'other' }] });
   render(<AuthProvider><BrowseView navigate={navigate} /></AuthProvider>);
-  fireEvent.click(await screen.findByRole('button', { name: 'songView.edit Grace' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit Grace' }));
   expect(navigate).toHaveBeenCalledWith('song-edit', { id: '7' });
-  expect(screen.queryByRole('button', { name: 'songView.edit Peace' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Edit Peace' })).toBeNull();
   fireEvent.click(screen.getByText('Peace'));
   expect(navigate).toHaveBeenLastCalledWith('song-view', { id: '8' });
 });

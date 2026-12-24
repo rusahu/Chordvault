@@ -1,7 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { SetlistTabs } from '../SetlistTabs';
 
-vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 
 it('switches between my and public setlists', () => {
   const navigate = vi.fn();

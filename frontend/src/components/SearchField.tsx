@@ -1,3 +1,4 @@
+import { useI18n } from '../context/I18nContext';
 import { CloseButton, TextInput } from '@mantine/core';
 
 interface SearchFieldProps {
@@ -11,6 +12,7 @@ interface SearchFieldProps {
 }
 
 export function SearchField({ label, value, onChange, onSearch, onClear, modalAutoFocus }: SearchFieldProps) {
+  const { t } = useI18n();
   return (
     <TextInput aria-label={label}
       type="search"
@@ -20,7 +22,7 @@ export function SearchField({ label, value, onChange, onSearch, onClear, modalAu
       value={value}
       onChange={(e) => onChange(e.target.value)}
       onKeyDown={(e) => { if (e.key === 'Enter') onSearch(); }}
-      rightSection={value ? <CloseButton aria-label="Clear search" title="Clear search" onClick={onClear} /> : null}
+      rightSection={value ? <CloseButton aria-label={t('songs.clearSearch')} title={t('songs.clearSearch')} onClick={onClear} /> : null}
       data-autofocus={modalAutoFocus || undefined}
     />
   );

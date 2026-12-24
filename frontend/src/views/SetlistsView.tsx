@@ -64,7 +64,7 @@ export function SetlistsView({ navigate }: SetlistsViewProps) {
       <SetlistTabs value="mine" navigate={navigate} />
       {local && (
         <Text fz={13} c="dimmed" mb={16}>
-          These setlists are saved in your browser. Sign in to create server-synced setlists.
+          {t('setlist.localHelp')}
         </Text>
       )}
       <SetlistSearch filters={filters} search={search} clear={clear} refine={refine} local={local} />

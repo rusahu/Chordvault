@@ -1,3 +1,4 @@
+import { useI18n } from '../context/I18nContext';
 import { useCallback, useEffect, useState } from 'react';
 import { fitChordSheet } from '../components/ChordSheet';
 import { clampFontSize, resolveEffectivePreferences } from '../lib/displayPreferences';
@@ -6,6 +7,7 @@ import { useFontScale } from './useFontScale';
 import { useTwoCol } from './useTwoCol';
 
 export function useSongDisplay(songId: number) {
+  const { t } = useI18n();
   const { fontSize: savedFontSize, setFontSizeTo } = useFontScale();
   const { twoCol: preferredColumns, canUseTwoCol, toggleTwoCol, setTwoColTo } = useTwoCol();
   const twoCol = canUseTwoCol && preferredColumns;
@@ -19,7 +21,7 @@ export function useSongDisplay(songId: number) {
   }
 
   function onAutoFit() {
-    const result = fitChordSheet(fontSize, twoCol);
+    const result = fitChordSheet(fontSize, twoCol, t);
     // A partial fit is temporary. PDF export still uses the saved size.
     if (result.needsScroll) setTemporaryFont(result.fontSize);
     else saveFont(result.fontSize);
@@ -36,6 +38,7 @@ export function useSongDisplay(songId: number) {
 }
 
 export function useSetlistDisplay(entry: SetlistEntry | null, updateEntry: (changes: Partial<SetlistEntry>) => void) {
+  const { t } = useI18n();
   const [nashville, setNashville] = useState(false);
   const [hideYt, setHideYt] = useState(false);
   const font = useFontScale();
@@ -53,7 +56,7 @@ export function useSetlistDisplay(entry: SetlistEntry | null, updateEntry: (chan
   }, [entry, updateEntry, nashville]);
 
   function onAutoFit() {
-    const result = fitChordSheet(current.fontSize, twoCol);
+    const result = fitChordSheet(current.fontSize, twoCol, t);
     const changes: Partial<SetlistEntry> = { _font: fontOverride(result.fontSize) };
     if (canUseTwoCol) changes._twoCol = columnOverride(result.twoCol);
     updateEntry(changes);

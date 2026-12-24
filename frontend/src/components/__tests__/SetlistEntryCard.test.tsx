@@ -3,7 +3,6 @@ import { render, fireEvent } from '@testing-library/react';
 import { SetlistEntryCard } from '../SetlistEntryCard';
 import type { SetlistEntry } from '../../types';
 
-vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (key: string, fallback?: string) => fallback ?? key }) }));
 
 const ENTRY: SetlistEntry = {
   entry_id: 1,
@@ -56,7 +55,7 @@ describe('SetlistEntryCard private badge', () => {
       <SetlistEntryCard entry={{ ...ENTRY, visibility: 'private', content_override: '[D]test' } as SetlistEntry} idx={0} isEditable isLocal={false}
         onRemove={vi.fn()} onStepKey={vi.fn()} onClick={vi.fn()} />
     );
-    expect(getByRole('button', { name: /1\. Song Private setlist.edited/ })).toBeInTheDocument();
+    expect(getByRole('button', { name: /1\. Song Private Edited/ })).toBeInTheDocument();
   });
 });
 
@@ -69,7 +68,7 @@ describe('SetlistEntryCard edit song', () => {
         onRemove={vi.fn()} onStepKey={vi.fn()} onClick={onClick} onEdit={onEdit} />
     );
     expect(queryByText('♭')).toBeNull();
-    fireEvent.click(getByRole('button', { name: /songView.edit/ }));
+    fireEvent.click(getByRole('button', { name: /Edit/ }));
     expect(onEdit).toHaveBeenCalledWith(3);
     expect(onClick).not.toHaveBeenCalled();
   });
@@ -79,7 +78,7 @@ describe('SetlistEntryCard edit song', () => {
       <SetlistEntryCard entry={ENTRY} idx={0} isEditable isLocal={false}
         onRemove={vi.fn()} onStepKey={vi.fn()} onClick={vi.fn()} />
     );
-    expect(queryByRole('button', { name: /songView.edit/ })).toBeNull();
+    expect(queryByRole('button', { name: /Edit/ })).toBeNull();
   });
 });
 

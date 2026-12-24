@@ -1,3 +1,4 @@
+import { useI18n } from '../context/I18nContext';
 import { formatBpm } from '../lib/format';
 import { ActionIcon, Menu, VisuallyHidden } from '@mantine/core';
 import { IconBrandYoutube, IconCheck, IconDots, IconDownload, IconRestore } from '@tabler/icons-react';
@@ -15,20 +16,21 @@ interface PlaybackMoreMenuProps extends PlaybackEditItemsProps {
 }
 
 export function PlaybackMoreMenu({ nashville, nashvilleDisabled, onNashvilleChange, onExportPdf, onReset, canReset, bpm, youtubeUrl, onEdit, onEditEntry }: PlaybackMoreMenuProps) {
+  const { t } = useI18n();
   return (
     <Menu position="bottom-end" shadow="md" width={240}>
       <Menu.Target>
-        <ActionIcon size="input-md" aria-label="More display options"><IconDots size={22} aria-hidden /></ActionIcon>
+        <ActionIcon size="input-md" aria-label={t('display.more')}><IconDots size={22} aria-hidden /></ActionIcon>
       </Menu.Target>
       <Menu.Dropdown>
         {bpm ? <Menu.Label>{formatBpm(bpm)}</Menu.Label> : null}
         <Menu.Item disabled={nashvilleDisabled} onClick={() => onNashvilleChange(!nashville)} rightSection={nashville ? <IconCheck size={16} aria-hidden /> : null}>
-          Number notation<VisuallyHidden>{nashville ? ', on' : ', off'}</VisuallyHidden>
+          {t('display.numberNotation')}<VisuallyHidden>{nashville ? t('display.on') : t('display.off')}</VisuallyHidden>
         </Menu.Item>
-        {onExportPdf && <Menu.Item leftSection={<IconDownload size={16} aria-hidden />} onClick={onExportPdf}>Export PDF</Menu.Item>}
-        <Menu.Item leftSection={<IconRestore size={16} aria-hidden />} disabled={!canReset} onClick={onReset}>Reset text size and columns</Menu.Item>
+        {onExportPdf && <Menu.Item leftSection={<IconDownload size={16} aria-hidden />} onClick={onExportPdf}>{t('display.exportPdf')}</Menu.Item>}
+        <Menu.Item leftSection={<IconRestore size={16} aria-hidden />} disabled={!canReset} onClick={onReset}>{t('display.resetLayout')}</Menu.Item>
         <PlaybackEditItems onEdit={onEdit} onEditEntry={onEditEntry} />
-        {youtubeUrl && <Menu.Item component="a" href={youtubeUrl} target="_blank" rel="noopener" leftSection={<IconBrandYoutube size={16} aria-hidden />}>Watch on YouTube</Menu.Item>}
+        {youtubeUrl && <Menu.Item component="a" href={youtubeUrl} target="_blank" rel="noopener" leftSection={<IconBrandYoutube size={16} aria-hidden />}>{t('display.watchYoutube')}</Menu.Item>}
       </Menu.Dropdown>
     </Menu>
   );

@@ -1,3 +1,4 @@
+import { useI18n } from '../context/I18nContext';
 import { useState, useCallback } from 'react';
 import { useDebouncedCallback, useSetState } from '@mantine/hooks';
 import { SONG_FIELDS, readSongMetadata } from '../../../shared/chordpro.mjs';
@@ -10,16 +11,17 @@ type EditorFields = Record<Exclude<keyof typeof SONG_FIELDS, 'key' | 'tags'>, st
 const emptyFields: EditorFields = { title: '', artist: '', bpm: '', youtubeUrl: '', tags: [], language: '' };
 
 export function useSongEditor(initialContent: string = '') {
+  const { t } = useI18n();
   const [content, setContent] = useState(initialContent);
   const [fields, setFields] = useSetState(emptyFields);
   const [formatBadge, setFormatBadge] = useState<{ text: string; ok: boolean } | null>(null);
 
   const updateBadge = useCallback((text: string) => {
     const fmt = detectFormat(text);
-    if (fmt) setFormatBadge({ text: fmt, ok: true });
+    if (fmt) setFormatBadge({ text: fmt === 'Chords over lyrics' ? t('songEdit.chordsOverLyrics') : fmt, ok: true });
     else if (text?.trim()) setFormatBadge({ text: SONG_ERRORS.noChords, ok: false });
     else setFormatBadge(null);
-  }, []);
+  }, [t]);
 
   const syncContentToFields = useCallback((text: string) => {
     const { title, artist, bpm, youtubeUrl, tags, language } = readSongMetadata(text);
