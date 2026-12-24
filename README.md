@@ -12,38 +12,12 @@
 <p align="center">
   <a href="https://demochordvault.rudysam.com"><strong>Try the demo</strong></a> ·
   <a href="#quick-start">Install with Docker</a> ·
-  <a href="docs/USAGE.md">Musician’s guide</a> ·
-  <a href="docs/MCP.md">Connect an assistant</a>
+  <a href="#guides">Documentation</a>
 </p>
 
-![Dark-mode setlist playback with two columns of chords and lyrics, key controls and song navigation](docs/screenshots/setlist-play.png)
+**Demo login** · Username `demo` · Password `demopass123`
 
-**Try it out.** Browse the [public demo](https://demochordvault.rudysam.com) or sign in with `demo` / `demopass123` to edit sample charts. The demo is shared and resets every six hours. Keep private material out of it. MCP and account management are disabled there.
-
-<details>
-<summary><strong>More screenshots</strong></summary>
-
-**Edit a chart**
-
-See the rendered chart as you type, or use **Move chords** to position a chord over the right syllable.
-
-![ChordPro source alongside its live preview in the song editor](docs/screenshots/song-editor.png)
-
-**Prepare a setlist**
-
-Set the order and choose a key for each song without changing the library originals.
-
-![Open setlist showing song order and key controls for each entry](docs/screenshots/setlist.png)
-
-**Play on a tablet**
-
-Switch to number notation and keep navigation within reach at the bottom of the screen.
-
-<p align="center">
-  <img src="docs/screenshots/tablet-setlist-play.png" alt="Portrait tablet showing number notation and the playback controls along the bottom" width="480">
-</p>
-
-</details>
+Browse without signing in, or sign in to edit sample charts. The shared demo resets every six hours. Keep private material out of it. MCP and account management are disabled.
 
 ## Features
 
@@ -64,6 +38,37 @@ Switch to number notation and keep navigation within reach at the bottom of the 
 - Anyone can read public charts and setlists. Keep drafts private, invite team members with single-use codes or open registration from the admin panel.
 - Import ChordPro files in bulk as an admin. Signed-in users can export accessible charts as a ZIP.
 - [Connect an MCP assistant](docs/MCP.md) with OAuth or a personal access token. Ask it to find a song, save a private arrangement or build a setlist from your library.
+
+<details>
+<summary><strong>Screenshots</strong></summary>
+
+**Edit a chart**
+
+See the rendered chart as you type, or use **Move chords** to position a chord over the right syllable.
+
+![ChordPro source alongside its live preview in the song editor](docs/screenshots/song-editor.png)
+
+**Prepare a setlist**
+
+Set the order and choose a key for each song without changing the library originals.
+
+![Open setlist showing song order and key controls for each entry](docs/screenshots/setlist.png)
+
+**Play on desktop**
+
+Use **Fit** to arrange the chart in columns and the arrows to move between songs.
+
+![Dark-mode setlist playback with two columns of chords and lyrics, key controls and song navigation](docs/screenshots/setlist-play.png)
+
+**Play on a tablet**
+
+Switch to number notation and keep navigation within reach at the bottom of the screen.
+
+<p align="center">
+  <img src="docs/screenshots/tablet-setlist-play.png" alt="Portrait tablet showing number notation and the playback controls along the bottom" width="480">
+</p>
+
+</details>
 
 ## Quick start
 
