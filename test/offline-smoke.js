@@ -174,6 +174,7 @@ async function run() {
       const response = await fetch('/locales/en.json');
       return response.ok && (await response.json())['offline.enable'] === 'Keep my library offline';
     }), true);
+    await page.getByRole('status').filter({ hasText: 'Viewing only.' }).waitFor();
     assert.equal(await page.getByRole('button', { name: /Edit/ }).isDisabled(), true);
     await page.goto(`${base}/#song/127`);
     await page.getByRole('heading', { name: 'Practice 1 alternate' }).waitFor();
