@@ -1,18 +1,9 @@
-process.env.DB_PATH = ':memory:';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { db } = require('../lib/db');
-const Song = require('../lib/models/song');
+const { addUser, addSong, titles } = require('./helpers/songQuery');
 
-const insertUser = db.prepare("INSERT INTO users (username, password_hash) VALUES (?, 'x')");
-const insertSong = db.prepare(
-  "INSERT INTO songs (user_id, title, content, visibility, status) VALUES (?, ?, ?, ?, ?)"
-);
-
-const u = insertUser.run('worshipper').lastInsertRowid;
-insertSong.run(u, '主的喜樂是我力量', '{title: 主的喜樂是我力量}\n[G]a', 'public', 'active');
-
-const titles = (q) => Song.listPublic({ q }).map((r) => r.title);
+const u = addUser('worshipper');
+addSong(u, '主的喜樂是我力量', '{title: 主的喜樂是我力量}\n[G]a');
 
 test('3-char CJK substring matches (FTS baseline)', () => {
   assert.deepEqual(titles('的喜樂'), ['主的喜樂是我力量']);

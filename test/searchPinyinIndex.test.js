@@ -1,13 +1,8 @@
-process.env.DB_PATH = ':memory:';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { db } = require('../lib/db');
+const { db, addUser, addSong } = require('./helpers/songQuery');
 
-const insertUser = db.prepare("INSERT INTO users (username, password_hash) VALUES (?, 'x')");
-const insertSong = db.prepare(
-  "INSERT INTO songs (user_id, title, artist, content, visibility, status) VALUES (?, ?, ?, ?, 'public', 'active')"
-);
-const u = insertUser.run('u').lastInsertRowid;
+const u = addUser('u');
 
 test('songs_search has a pinyin column', () => {
   const cols = db.prepare('PRAGMA table_info(songs_search)').all().map((c) => c.name);
@@ -15,14 +10,14 @@ test('songs_search has a pinyin column', () => {
 });
 
 test('insert populates pinyin as space-stripped toneless lowercase (title+artist)', () => {
-  const id = insertSong.run(u, '主的喜樂', '大衛', '{title: 主的喜樂}\n[G]a').lastInsertRowid;
+  const id = addSong(u, '主的喜樂', '{title: 主的喜樂}\n[G]a', { artist: '大衛' });
   const row = db.prepare('SELECT pinyin FROM songs_search WHERE rowid = ?').get(id);
   // 主的喜樂 -> zhudexile , 大衛 -> dawei
   assert.equal(row.pinyin, 'zhudexiledawei');
 });
 
 test('update recomputes pinyin', () => {
-  const id = insertSong.run(u, '平安', '', '{title: 平安}\n[C]b').lastInsertRowid;
+  const id = addSong(u, '平安', '{title: 平安}\n[C]b');
   db.prepare("UPDATE songs SET title = '喜樂' WHERE id = ?").run(id);
   const row = db.prepare('SELECT pinyin FROM songs_search WHERE rowid = ?').get(id);
   assert.equal(row.pinyin, 'xile');

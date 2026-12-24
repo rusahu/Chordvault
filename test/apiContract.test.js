@@ -1,11 +1,6 @@
 const test = require('node:test');
 const { db, user, serve } = require('./helpers/app');
-const { createAuthRouter } = require('../routes/auth');
-const { createSongsRouter } = require('../routes/songs');
-const { createSetlistsRouter } = require('../routes/setlists');
-const { createAdminRouter } = require('../routes/admin');
-const { createSettingsRouter } = require('../routes/settings');
-const { createOfflineRouter } = require('../routes/offline');
+const { mountApiRoutes } = require('../routes');
 
 const owner = user('owner', 'owner');
 const admin = user('admin', 'admin');
@@ -60,14 +55,7 @@ const TIME = /\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?/g;
 const stable = text => text.replace(TIME, '<time>').replace(/\b[0-9a-f]{16}\b/g, '<code>');
 
 test('API responses match the recorded contract', async t => {
-  const request = await serve(t, app => {
-    app.use('/api/auth', createAuthRouter());
-    app.use('/api', createSongsRouter());
-    app.use('/api', createSetlistsRouter());
-    app.use('/api', createAdminRouter());
-    app.use('/api', createSettingsRouter());
-    app.use('/api', createOfflineRouter());
-  });
+  const request = await serve(t, mountApiRoutes);
   const results = [];
   async function call(as, path, { method = 'GET', body } = {}) {
     const res = await request(path, { method, body, token: callers[as] });

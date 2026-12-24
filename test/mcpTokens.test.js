@@ -1,6 +1,6 @@
+const { listen } = require('./helpers/http');
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { once } = require('node:events');
 const { randomUUID } = require('node:crypto');
 process.env.DB_PATH = ':memory:';
 const { db } = require('../lib/db');
@@ -31,10 +31,9 @@ test('scoped tokens are displayed once, bound to membership and revocable while 
     app.use('/api/auth', createAuthRouter());
     app.use('/api', createSettingsRouter());
   }, app => mountAccounts(app, accounts));
-  const server = app.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  t.after(() => new Promise(resolve => server.close(resolve)));
-  const base = 'http://127.0.0.1:' + server.address().port + '/api';
+  const { origin: serverOrigin, close } = await listen(app);
+  t.after(close);
+  const base = serverOrigin + '/api';
   const call = (path, headers, method = 'GET', body) => fetch(base + path, {
     method, headers: { origin, 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body),
   });

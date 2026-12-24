@@ -1,7 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createServer } = require('node:http');
-const { once } = require('node:events');
+const { listen } = require('./helpers/http');
 const { randomUUID } = require('node:crypto');
 const { Client, StreamableHTTPClientTransport } = require('@modelcontextprotocol/client');
 process.env.DB_PATH = ':memory:';
@@ -16,16 +15,13 @@ const lists = require('../lib/setlistOperations');
 test.after(() => db.close());
 
 async function fixture(t) {
-  const listener = createServer().listen(0, '127.0.0.1');
-  await once(listener, 'listening');
-  const baseURL = 'http://127.0.0.1:' + listener.address().port;
+  const { server: listener, origin: baseURL, close } = await listen();
   const accounts = await createAccounts({ baseURL, password: true, mcp: true, secret: randomUUID() + randomUUID(), logger: { disabled: true } });
   let handler;
   listener.on('request', createApp(() => {}, app => { handler = mountMcp(app, accounts); }));
   t.after(async () => {
     await handler.close();
-    listener.closeAllConnections();
-    await new Promise(resolve => listener.close(resolve));
+    await close();
   });
   const name = 'test-' + randomUUID();
   const { user } = await accounts.auth.api.signUpEmail({ body: { name, username: name, email: name + '@example.com', password: randomUUID() } });

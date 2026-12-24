@@ -5,10 +5,9 @@ const { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync } = require(
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
-const { createServer } = require('node:net');
+const { freePort, waitForServer, stop } = require('./helpers/smokeServer');
 const { createServer: createHttpsServer } = require('node:https');
 const { request: proxyRequest } = require('node:http');
-const { setTimeout: sleep } = require('node:timers/promises');
 const { webkit } = require('playwright');
 const { launchBrowser } = require('../scripts/lib/browser.mjs');
 const { createHash } = require('node:crypto');
@@ -50,10 +49,7 @@ async function run() {
   const credentials = { username: 'offline-musician', password: 'offline-test-password' };
   db.prepare('UPDATE users SET password_hash=?').run(require('bcryptjs').hashSync(credentials.password, 4));
   process.env.BETTER_AUTH_SECRET = require('node:crypto').randomUUID();
-  const portProbe = createServer();
-  await new Promise(resolve => portProbe.listen(0, '127.0.0.1', resolve));
-  const port = portProbe.address().port;
-  await new Promise(resolve => portProbe.close(resolve));
+  const port = await freePort();
   process.env.BETTER_AUTH_URL = `http://127.0.0.1:${port}`;
   let tlsServer;
   if (process.env.OFFLINE_BROWSER === 'webkit') {
@@ -77,10 +73,10 @@ async function run() {
   let browser;
   let page;
   try {
-    for (let attempt = 0; attempt < 80; attempt++) {
-      if (server.exitCode !== null) throw new Error(serverLog);
-      try { if ((await fetch(`${base}/api/auth/config`)).ok) break; } catch { /* starting */ }
-      await sleep(250);
+    try {
+      await waitForServer(server, base, 250);
+    } catch (error) {
+      throw new Error(serverLog || error.message, { cause: error });
     }
     const proof = await fetch(base + '/api/auth/login', {
       method: 'POST', headers: { Origin: process.env.BETTER_AUTH_URL, 'Content-Type': 'application/json' }, body: JSON.stringify(credentials),
@@ -411,8 +407,7 @@ async function run() {
     tlsServer?.closeAllConnections();
     if (tlsServer) await new Promise(resolve => tlsServer.close(resolve));
 
-    server.kill('SIGTERM');
-    await new Promise(resolve => server.exitCode !== null ? resolve() : server.once('exit', resolve));
+    await stop(server);
     db.close();
     rmSync(directory, { recursive: true, force: true });
   }

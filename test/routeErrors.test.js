@@ -1,22 +1,13 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { db, user, serve } = require('./helpers/app');
-const { createSongsRouter } = require('../routes/songs');
-const { createSetlistsRouter } = require('../routes/setlists');
-const { createAdminRouter } = require('../routes/admin');
-const { createSettingsRouter } = require('../routes/settings');
+const { mountApiRoutes } = require('../routes');
 const owner = user('errors-owner');
 const other = user('errors-other');
 const admin = user('errors-admin', 'admin');
 const siteOwner = user('errors-site-owner', 'owner');
 test.after(() => db.close());
 
-const mount = app => {
-  app.use('/api', createSongsRouter());
-  app.use('/api', createSetlistsRouter());
-  app.use('/api', createAdminRouter());
-  app.use('/api', createSettingsRouter());
-};
 const content = '{title: Grace}\n[C]Grace';
 const songId = Number(db.prepare("INSERT INTO songs (user_id,title,content) VALUES (?,'Grace',?)").run(owner.id, content).lastInsertRowid);
 const correctionId = Number(db.prepare("INSERT INTO songs (user_id,title,content,status,parent_id) VALUES (?,'Grace',?,'pending',?)").run(other.id, content, songId).lastInsertRowid);
@@ -30,7 +21,7 @@ async function expectError(request, path, options, status, error) {
 }
 
 test('song routes keep their id, not-found and permission errors', async t => {
-  const request = await serve(t, mount);
+  const request = await serve(t, mountApiRoutes);
   for (const [path, options, status, error] of [
     ['/api/songs/abc', {}, 400, 'Invalid song ID'],
     ['/api/songs/999999', {}, 404, 'Song not found'],
@@ -55,7 +46,7 @@ test('song routes keep their id, not-found and permission errors', async t => {
 });
 
 test('setlist routes keep their id and not-found errors', async t => {
-  const request = await serve(t, mount);
+  const request = await serve(t, mountApiRoutes);
   for (const [path, options, status, error] of [
     ['/api/setlists/public/abc', {}, 400, 'Invalid setlist ID'],
     ['/api/setlists/public/999999', {}, 404, 'Setlist not found'],
@@ -80,7 +71,7 @@ test('setlist routes keep their id and not-found errors', async t => {
 });
 
 test('admin routes keep their target, id and password errors', async t => {
-  const request = await serve(t, mount);
+  const request = await serve(t, mountApiRoutes);
   for (const [path, options, status, error] of [
     ['/api/admin/users/abc/role', { ...admin, method: 'PUT', body: { role: 'user' } }, 400, 'Invalid user ID'],
     ['/api/admin/users/999999/disabled', { ...admin, method: 'PUT', body: { disabled: true } }, 404, 'User not found'],
@@ -96,7 +87,7 @@ test('admin routes keep their target, id and password errors', async t => {
 });
 
 test('retired OCR and credential endpoints are unavailable to signed-in users', async t => {
-  const request = await serve(t, mount);
+  const request = await serve(t, mountApiRoutes);
   for (const path of ['settings/gemini-key', 'settings/ocr-model', 'settings/ocr-prompt', 'ocr/gemini', 'ocr/gemini/refine']) {
     const methods = path.startsWith('ocr/') ? ['POST'] : ['GET', 'PUT', 'DELETE'];
     for (const method of methods) {
@@ -107,7 +98,7 @@ test('retired OCR and credential endpoints are unavailable to signed-in users', 
 });
 
 test('versions and corrections require a title and a known language', async t => {
-  const request = await serve(t, mount);
+  const request = await serve(t, mountApiRoutes);
   const noTitle = '[C]Grace';
   const badLanguage = '{title: Grace}\n{x_language: zz}\n[C]Grace';
   for (const path of [`/api/songs/${songId}/version`, `/api/songs/${songId}/correction`]) {
@@ -117,7 +108,7 @@ test('versions and corrections require a title and a known language', async t =>
 });
 
 test('admin disable accepts only a boolean', async t => {
-  const request = await serve(t, mount);
+  const request = await serve(t, mountApiRoutes);
   const target = user('errors-disable-target');
   const path = `/api/admin/users/${target.id}/disabled`;
   for (const disabled of ['false', 'true', 0, 1, null, undefined]) {
@@ -131,7 +122,7 @@ test('admin disable accepts only a boolean', async t => {
 });
 
 test('every song save checks the YouTube link and title length from the song text', async t => {
-  const request = await serve(t, mount);
+  const request = await serve(t, mountApiRoutes);
   const youtubeError = 'YouTube URL must be a valid youtube.com or youtu.be link';
   const evil = '{title: Grace}\n{x_language: en}\n{x_youtube: https://evil.example/watch}\n[C]Grace';
   const longTitle = `{title: ${'T'.repeat(201)}}\n{x_language: en}\n[C]Grace`;
@@ -154,7 +145,7 @@ test('every song save checks the YouTube link and title length from the song tex
 });
 
 test('admins can use any song they can view; others cannot use a private song', async t => {
-  const request = await serve(t, mount);
+  const request = await serve(t, mountApiRoutes);
   const privateId = Number(db.prepare("INSERT INTO songs (user_id,title,content,visibility) VALUES (?,'Hidden',?,'private')").run(owner.id, content).lastInsertRowid);
   const adminSetlist = Number(db.prepare("INSERT INTO setlists (user_id,name) VALUES (?,'Admin set')").run(admin.id).lastInsertRowid);
   const otherSetlist = Number(db.prepare("INSERT INTO setlists (user_id,name) VALUES (?,'Other set')").run(other.id).lastInsertRowid);
@@ -166,7 +157,7 @@ test('admins can use any song they can view; others cannot use a private song', 
 });
 
 test('setlists reject an unknown visibility', async t => {
-  const request = await serve(t, mount);
+  const request = await serve(t, mountApiRoutes);
   const error = 'Visibility must be "public" or "private"';
   await expectError(request, '/api/setlists', { ...owner, method: 'POST', body: { name: 'Odd', visibility: 'secret' } }, 400, error);
   await expectError(request, `/api/setlists/${setlistId}`, { ...owner, method: 'PUT', body: { name: 'Odd', visibility: 'secret' } }, 400, error);

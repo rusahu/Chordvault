@@ -3,6 +3,7 @@ process.env.JWT_SECRET = 'test-secret';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
+const { listen } = require('./helpers/http');
 const jwt = require('jsonwebtoken');
 const { db } = require('../lib/db');
 const { createSetlistsRouter } = require('../routes/setlists');
@@ -25,12 +26,12 @@ app.locals.resolveSession = require('./helpers/fixtureSession').fixtureSession;
 app.use(express.json());
 app.use('/api', createSetlistsRouter());
 app.use(errorHandler);
-const server = app.listen(0);
-server.unref();
-test.after(() => server.close());
+let http;
+test.before(async () => { http = await listen(app); });
+test.after(() => http?.close());
 
 function api(method, path, body) {
-  return fetch(`http://127.0.0.1:${server.address().port}/api${path}`, {
+  return fetch(`${http.origin}/api${path}`, {
     method,
     headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
     body: body === undefined ? undefined : JSON.stringify(body),

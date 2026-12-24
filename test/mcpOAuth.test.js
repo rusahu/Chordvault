@@ -1,7 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { createServer } = require('node:http');
-const { once } = require('node:events');
+const { listen } = require('./helpers/http');
 const { randomUUID, randomBytes, createHash } = require('node:crypto');
 const { Client, StreamableHTTPClientTransport } = require('@modelcontextprotocol/client');
 process.env.DB_PATH = ':memory:';
@@ -15,9 +14,7 @@ const { createSettingsRouter } = require('../routes/settings');
 const { allScopes } = require('../shared/mcpScopes.mjs');
 
 test('independent OAuth clients register, request consent, refresh and disconnect separately', async t => {
-  const server = createServer().listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const origin = 'http://127.0.0.1:' + server.address().port;
+  const { server, origin, close } = await listen();
   const accounts = await createAccounts({ baseURL: origin, password: true, mcp: true, secret: randomUUID() + randomUUID(), logger: { disabled: true } });
   const mount = await mountOAuth(accounts);
   let handler;
@@ -31,8 +28,7 @@ test('independent OAuth clients register, request consent, refresh and disconnec
   }));
   t.after(async () => {
     await handler?.close();
-    server.closeAllConnections();
-    await new Promise(resolve => server.close(resolve));
+    await close();
     db.close();
   });
   const resource = origin + '/mcp';
