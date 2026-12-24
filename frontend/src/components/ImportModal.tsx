@@ -2,6 +2,7 @@ import { Modal, Button, FileInput, Stack, Text } from '@mantine/core';
 import { modals } from '@mantine/modals';
 import { useFocusReturn } from '@mantine/hooks';
 import { useEffect, useState } from 'react';
+import { useI18n } from '../context/I18nContext';
 import { useAuth } from '../context/AuthContext';
 import { useDemo } from '../context/DemoContext';
 import { useOffline } from '../context/OfflineContext';
@@ -27,19 +28,21 @@ interface Summary {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function ImportModal({ opened, onClose }: ImportModalProps) {
+  const { t } = useI18n();
   useFocusReturn({ opened });
   const [busy, setBusy] = useState(false);
   const stacked = useStackedModalProps({ locked: busy });
   useEffect(() => { if (!opened) setBusy(false); }, [opened]);
   const close = () => { if (!busy) onClose(); };
   return (
-    <Modal opened={opened} onClose={close} title="Import ChordPro files" returnFocus={false} {...stacked} closeButtonProps={{ disabled: busy }}>
+    <Modal opened={opened} onClose={close} title={t('import.title')} returnFocus={false} {...stacked} closeButtonProps={{ disabled: busy }}>
       {opened && <ImportContent busy={busy} setBusy={setBusy} onClose={close} />}
     </Modal>
   );
 }
 
 function ImportContent({ busy, setBusy, onClose }: Omit<ImportModalProps, 'opened'> & { busy: boolean; setBusy: (busy: boolean) => void }) {
+  const { t, tReplace } = useI18n();
   const active = useActiveRef();
   const { user } = useAuth();
   const { demoMode } = useDemo();
@@ -74,7 +77,7 @@ function ImportContent({ busy, setBusy, onClose }: Omit<ImportModalProps, 'opene
   const start = async (confirmed = false) => {
     if (busy || files.length === 0) return;
     if (!confirmed && !demoMode && files.length > IMPORT_CONFIRM_FILE_COUNT) {
-      modals.openConfirmModal({ children: `You selected ${files.length} files. Import all of them?`, labels: { confirm: 'Import', cancel: 'Cancel' }, onConfirm: () => { void start(true); } });
+      modals.openConfirmModal({ children: tReplace('import.confirm', { count: files.length }), labels: { confirm: t('import.start'), cancel: t('common.cancel') }, onConfirm: () => { void start(true); } });
       return;
     }
 
@@ -113,38 +116,38 @@ function ImportContent({ busy, setBusy, onClose }: Omit<ImportModalProps, 'opene
       {!summary && (
         <>
           <FileInput
-            label="Select ChordPro files"
+            label={t('import.select')}
             multiple
             value={files}
             onChange={handleFiles}
             accept={IMPORT_ACCEPT}
             disabled={busy}
             clearable
-            clearButtonProps={{ 'aria-label': 'Clear selected files', disabled: busy }}
-            fileInputProps={{ 'aria-label': 'ChordPro file upload' }}
+            clearButtonProps={{ 'aria-label': t('import.clear'), disabled: busy }}
+            fileInputProps={{ 'aria-label': t('import.upload') }}
           />
-          {demoMode && <Text c="dimmed" fz={13}>Demo mode: only the first {DEMO_MAX_IMPORT} songs will be imported.</Text>}
-          {files.length > 0 && <Text c="dimmed" fz={13}>{files.length} file(s) selected</Text>}
-          {busy && <Text c="dimmed" fz={13} role="status">Importing {progress} / {total}…</Text>}
+          {demoMode && <Text c="dimmed" fz={13}>{tReplace('import.demo', { count: DEMO_MAX_IMPORT })}</Text>}
+          {files.length > 0 && <Text c="dimmed" fz={13}>{tReplace('import.selected', { count: files.length })}</Text>}
+          {busy && <Text c="dimmed" fz={13} role="status">{tReplace('import.progress', { progress, total })}</Text>}
           <Button data-testid="import-start" onClick={() => start()} loading={busy} disabled={busy || files.length === 0}>
-            {busy ? 'Importing…' : 'Import'}
+            {busy ? t('import.busy') : t('import.start')}
           </Button>
         </>
       )}
       {summary && (
         <Stack gap={12} data-testid="import-summary">
           <Text>
-            <strong>{summary.imported}</strong> imported ·{' '}
-            <strong>{summary.skipped.length}</strong> already in your library ·{' '}
-            <strong>{summary.errors.length}</strong> errors
+            <strong>{summary.imported}</strong> {t('import.imported')} ·{' '}
+            <strong>{summary.skipped.length}</strong> {t('import.duplicates')} ·{' '}
+            <strong>{summary.errors.length}</strong> {t('import.errors')}
           </Text>
           {summary.errors.length > 0 && (
             <details>
-              <summary>Skipped with errors ({summary.errors.length})</summary>
+              <summary>{tReplace('import.skipped', { count: summary.errors.length })}</summary>
               <ul>{summary.errors.map((er, i) => <li key={i}>{er.filename}: {er.error}</li>)}</ul>
             </details>
           )}
-          <Button onClick={onClose}>Done</Button>
+          <Button onClick={onClose}>{t('common.done')}</Button>
         </Stack>
       )}
     </Stack>
