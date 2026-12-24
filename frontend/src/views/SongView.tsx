@@ -1,15 +1,12 @@
 import { useLibraryRead } from '../hooks/useLibraryRead';
 import { useOffline } from '../context/OfflineContext';
 import { useDisclosure } from '@mantine/hooks';
-import { Alert, Badge, Button, NativeSelect, Group, Box, Text, Divider } from '@mantine/core';
-import { SectionTitle } from '../components/SectionTitle';
+import { Alert, Badge, Button, NativeSelect, Group, Box, Text } from '@mantine/core';
 import { IconBrandYoutube, IconLock, IconPencil, IconPlus } from '@tabler/icons-react';
 import { BackButton } from '../components/BackButton';
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { useApi } from '../hooks/useApi';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
-import { showStatusNotification as toast } from '../lib/notifications';
 import { useChordRenderer } from '../hooks/useChordRenderer';
 import { useSongDisplay } from '../hooks/useDisplayPreferences';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
@@ -17,14 +14,14 @@ import { ChordSheet } from '../components/ChordSheet';
 import { Toolbar } from '../components/Toolbar';
 import { Loading } from '../components/Loading';
 import { AddToSetlistModal } from '../components/AddToSetlistModal';
-import { CorrectionReviewCard } from '../components/CorrectionReviewCard';
+import { SongCorrections } from '../components/SongCorrections';
 import { LanguageBadge } from '../components/LanguageBadge';
-import type { Song, SongVersion, Correction } from '../types';
+import type { Song, SongVersion } from '../types';
 import { TagBadges } from '../components/TagBadges';
 import { PageTitle } from '../components/PageTitle';
 import { VISIBILITY } from '../lib/constants';
 import { formatBpm, versionLabel } from '../lib/format';
-import { errorMessage, confirmAction } from '../lib/errors';
+import { errorMessage } from '../lib/errors';
 import { ApiError } from '../lib/api';
 import { usePdfExport } from '../hooks/usePdfExport';
 import type { Navigate } from '../lib/routes';
@@ -35,7 +32,6 @@ interface SongViewProps {
 }
 
 export function SongView({ songId, navigate }: SongViewProps) {
-  const apiCall = useApi();
   const { getSong, getVersions } = useLibraryRead();
   const { readOnly, state: offlineState } = useOffline();
   const revision = offlineState?.revision;
@@ -43,14 +39,10 @@ export function SongView({ songId, navigate }: SongViewProps) {
   const removed = offlineState?.removedSongs?.includes(songId);
   const shownId = useRef<number | null>(null);
   const { user, isAdmin } = useAuth();
-  const { t, tReplace } = useI18n();
+  const { t } = useI18n();
   const [loadError, setLoadError] = useState('');
   const [song, setSong] = useState<Song | null>(null);
   const [versions, setVersions] = useState<SongVersion[]>([]);
-  const [review, setReview] = useState<{ scope: string; corrections: Correction[] } | null>(null);
-  const reviewScope = user && song?.id === songId && (isAdmin || user.username === song.username)
-    ? `${songId}/${user.username}/${user.role}` : null;
-  const corrections = review && review.scope === reviewScope ? review.corrections : [];
   const [addToSetlistOpen, addToSetlist] = useDisclosure(false);
 
   // A new download re-reads the same song in place; only a different song shows the loader.
@@ -61,7 +53,7 @@ export function SongView({ songId, navigate }: SongViewProps) {
     if (removed) {
       setSong(null);
       setVersions([]);
-      setLoadError('This song is unavailable in your library.');
+      setLoadError(t('songView.unavailableMessage'));
       if (navigator.onLine === false) return;
     } else if (!sameSong) { setSong(null); setLoadError(''); }
     getSong(songId)
@@ -73,7 +65,7 @@ export function SongView({ songId, navigate }: SongViewProps) {
         setLoadError(errorMessage(e));
       });
     return () => { active = false; };
-  }, [songId, getSong, user, revision, localRevision, removed]);
+  }, [songId, getSong, user, revision, localRevision, removed, t]);
 
   useEffect(() => {
     if (!song) return;
@@ -81,15 +73,8 @@ export function SongView({ songId, navigate }: SongViewProps) {
     getVersions(songId)
       .then((v) => { if (active) setVersions((prev) => (v.length > 1 ? v : prev.length ? [] : prev)); })
       .catch(() => {});
-    if (reviewScope) {
-      apiCall<Correction[]>('GET', `/api/songs/${songId}/corrections`)
-        .then((list) => { if (active) setReview({ scope: reviewScope, corrections: list }); })
-        .catch(e => {
-          if (active && e instanceof ApiError && [401, 403, 404].includes(e.status)) setReview(null);
-        });
-    }
     return () => { active = false; };
-  }, [song, songId, getVersions, apiCall, reviewScope]);
+  }, [song, songId, getVersions]);
 
   const content = song?.content || '';
   const chord = useChordRenderer(content);
@@ -118,30 +103,12 @@ export function SongView({ songId, navigate }: SongViewProps) {
   const exportPdf = usePdfExport();
   const handleExportPdf = () => {
     if (!song) return;
-    void exportPdf('PDF exported', async () => (await import('../lib/pdf-export')).exportSongPdf(song, {
+    void exportPdf(t('songView.pdfExported'), async () => (await import('../lib/pdf-export')).exportSongPdf(song, {
       transpose: chord.transpose, nashville: chord.nashville, fontSize: savedFontSize,
     }));
   };
 
-  const removeCorrection = (id: number) => setReview(prev => prev && ({
-    ...prev, corrections: prev.corrections.filter(c => c.id !== id),
-  }));
-
-  const approveCorrection = (id: number, targetId?: number) => confirmAction('Apply this correction to the selected arrangement?', async () => {
-    await apiCall('PUT', `/api/corrections/${id}/approve`, targetId ? { target_id: targetId } : undefined);
-    removeCorrection(id);
-    toast('Correction approved', 'success');
-    if (targetId && targetId !== songId) navigate('song-view', { id: String(targetId) });
-    else setSong(await getSong(songId));
-  });
-
-  const rejectCorrection = (id: number) => confirmAction('Reject and delete this correction?', async () => {
-    await apiCall('DELETE', `/api/corrections/${id}`);
-    removeCorrection(id);
-    toast('Correction rejected', 'success');
-  });
-
-  if (loadError) return <Alert title="Song unavailable" color="red">{loadError}<Button mt="sm" display="block" onClick={() => navigate('browse', {}, { leave: true })}>Back to songs</Button></Alert>;
+  if (loadError) return <Alert title={t('songView.unavailable')} color="red">{loadError}<Button mt="sm" display="block" onClick={() => navigate('browse', {}, { leave: true })}>{t('songView.backToSongs')}</Button></Alert>;
   if (!song) return <Loading />;
 
   return (
@@ -161,7 +128,7 @@ export function SongView({ songId, navigate }: SongViewProps) {
                   {t('songEdit.createVersion')}
                 </Button>
                 <Button variant="default" size="xs" disabled={readOnly} leftSection={<IconPencil size={14} aria-hidden />} onClick={() => navigate('correction', { id: String(song.id) })}>
-                  Correction
+                  {t('songView.correction')}
                 </Button>
               </>
             )}
@@ -176,10 +143,10 @@ export function SongView({ songId, navigate }: SongViewProps) {
           {!isOwner && song.username && <span className="song-view-by">{song.display_name || '@' + song.username}</span>}
           {song.bpm && <Badge>{formatBpm(song.bpm)}</Badge>}
           {song.language && <LanguageBadge code={song.language} />}
-          {isOwner && song.visibility === VISIBILITY.PRIVATE && <Badge leftSection={<IconLock size={14} aria-hidden />}>Private</Badge>}
+          {isOwner && song.visibility === VISIBILITY.PRIVATE && <Badge leftSection={<IconLock size={14} aria-hidden />}>{t('common.private')}</Badge>}
           {versions.length > 1 && (
             <Group gap="xs" wrap="nowrap">
-              <Text component="label" htmlFor="song-version" size="xs" c="dimmed" fw={600}>Version</Text>
+              <Text component="label" htmlFor="song-version" size="xs" c="dimmed" fw={600}>{t('songView.version')}</Text>
               <NativeSelect
                 id="song-version" size="xs"
                 value={songId}
@@ -223,15 +190,12 @@ export function SongView({ songId, navigate }: SongViewProps) {
         </Group>
       )}
 
-      {/* Corrections section */}
-      {corrections.length > 0 && (
-        <Box mt={32}>
-          <Divider mb={16} />
-          <SectionTitle>{tReplace('admin.pendingCorrections', { count: corrections.length })}</SectionTitle>
-          {corrections.map((c) => (
-            <CorrectionReviewCard key={c.id} correction={c} readOnly={readOnly} approve={approveCorrection} reject={rejectCorrection} />
-          ))}
-        </Box>
+      {user && song.id === songId && (isAdmin || isOwner) && (
+        <SongCorrections key={`${songId}/${user.username}/${user.role}`} song={song} readOnly={readOnly}
+          onApprove={async targetId => {
+            if (targetId && targetId !== songId) navigate('song-view', { id: String(targetId) });
+            else setSong(await getSong(songId));
+          }} />
       )}
 
       <AddToSetlistModal

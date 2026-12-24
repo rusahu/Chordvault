@@ -1,7 +1,6 @@
 /* global indexedDB */
 const assert = require('node:assert/strict');
-const { createServer } = require('node:http');
-const { once } = require('node:events');
+const { listen } = require('./helpers/http');
 const { randomUUID, randomBytes, createHash } = require('node:crypto');
 const { Client, StreamableHTTPClientTransport } = require('@modelcontextprotocol/client');
 const { launchBrowser, newAppContext } = require('../scripts/lib/browser.mjs');
@@ -179,9 +178,7 @@ async function checkConsent(browser, base) {
 }
 
 async function run() {
-  const server = createServer().listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const base = 'http://127.0.0.1:' + server.address().port;
+  const { server, origin: base, close } = await listen();
   let browser, handler;
   try {
     const { app, mcp } = await createApplication({ baseURL: base, password: true, mcp: true, secret: randomUUID() + randomUUID(), logger: { disabled: true } });
@@ -194,8 +191,7 @@ async function run() {
   } finally {
     await browser?.close();
     await handler?.close();
-    server.closeAllConnections();
-    await new Promise(resolve => server.close(resolve));
+    await close();
     db.close();
   }
 }

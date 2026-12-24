@@ -1,7 +1,6 @@
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { mockApiCall, mockToast, serveEditorSong } from '../../test/songEditMocks';
 import { SongEditView } from '../SongEditView';
-
-// ─── Mocks ──────────────────────────────────────────────────────────
 
 vi.mock('../../components/CodeMirrorEditor', async () => {
   const { useEffect } = await import('react');
@@ -20,59 +19,14 @@ vi.mock('../../components/CodeMirrorEditor', async () => {
   };
 });
 
-// Mock EditorPreview — not needed for sync tests
-vi.mock('../../components/EditorPreview', () => ({
-  EditorPreview: () => <div data-testid="preview" />,
-}));
-
-// Mock hooks — stable references to avoid infinite re-renders from effect deps
-const mockApiCall = vi.fn().mockImplementation((_method: string, path: string) => {
-  if (path === '/api/settings/languages') return Promise.resolve({ languages: [] });
-  return Promise.resolve({});
-});
-const mockUser = { id: 1, username: 'testuser', role: 'owner', sessionId: 'fake' };
-const mockLogin = vi.fn();
-const mockLogout = vi.fn();
-const mockToast = vi.fn();
-const mockT = (key: string) => key;
-const mockTReplace = (key: string) => key;
-
-vi.mock('../../hooks/useApi', () => ({
-  useApi: () => mockApiCall,
-}));
-
-vi.mock('../../context/AuthContext', () => ({
-  useAuth: () => ({ user: mockUser, isAdmin: true, login: mockLogin, logout: mockLogout }),
-}));
-
-vi.mock('../../context/I18nContext', () => ({
-  useI18n: () => ({
-    t: mockT,
-    tReplace: mockTReplace,
-    loaded: true,
-  }),
-}));
-
-vi.mock('../../lib/notifications', () => ({
-  showStatusNotification: (...args: unknown[]) => mockToast(...args),
-}));
-
 const SONG = { id: 5, user_id: 1, title: 'It Is Well', artist: 'Horatio Spafford', content: '{title: It Is Well}\n{key: C}\n[C]When peace', visibility: 'public', bpm: null, youtube_url: null, tags: '', language: 'en' };
-
-function serve(song: typeof SONG | null) {
-  mockApiCall.mockImplementation((_method: string, path: string) => {
-    if (path === '/api/settings/languages') return Promise.resolve({ languages: [] });
-    if (song && path === `/api/songs/${song.id}`) return Promise.resolve(song);
-    return Promise.resolve({});
-  });
-}
 
 async function renderEditor(songId?: number) {
   await act(async () => { render(<SongEditView songId={songId} navigate={vi.fn()} />); });
 }
 
 describe('SongEditView action bar', () => {
-  beforeEach(() => { vi.clearAllMocks(); serve(null); });
+  beforeEach(() => { vi.clearAllMocks(); serveEditorSong(); });
 
   it('new song: Save only, unsaved once something is typed', async () => {
     await renderEditor();
@@ -93,7 +47,7 @@ describe('SongEditView action bar', () => {
   });
 
   it.each(['Edit', 'Preview'])('jumps from %s to the same chart without replacing the draft', async tab => {
-    serve(SONG);
+    serveEditorSong(SONG);
     await renderEditor(5);
     const editor = screen.getByTestId('editor');
     expect(editor).not.toHaveFocus();
@@ -110,7 +64,7 @@ describe('SongEditView action bar', () => {
   });
 
   it('own song: loads clean, the bar menu offers Save as new version and Delete', async () => {
-    serve(SONG);
+    serveEditorSong(SONG);
     await renderEditor(5);
     expect(screen.getByRole('textbox', { name: 'songEdit.chartLabel' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'songEdit.editSong' })).toBeInTheDocument());
@@ -123,7 +77,7 @@ describe('SongEditView action bar', () => {
   });
 
   it.each([true, false])('ignores late save results after leaving (success %s)', async success => {
-    serve(SONG);
+    serveEditorSong(SONG);
     const navigate = vi.fn();
     const { unmount } = render(<SongEditView songId={5} navigate={navigate} />);
     await waitFor(() => expect((screen.getByTestId('editor') as HTMLTextAreaElement).value).toContain('It Is Well'));
@@ -141,7 +95,7 @@ describe('SongEditView action bar', () => {
   });
 
   it('song stored with Windows line endings: editor gets plain newlines, so it opens clean', async () => {
-    serve({ ...SONG, content: SONG.content.replace(/\n/g, '\r\n') + '\r\n{x_language: en}' });
+    serveEditorSong({ ...SONG, content: SONG.content.replace(/\n/g, '\r\n') + '\r\n{x_language: en}' });
     await renderEditor(5);
     await waitFor(() => expect((screen.getByTestId('editor') as HTMLTextAreaElement).value).toContain('It Is Well'));
     fireEvent.click(screen.getByRole('button', { name: 'songEdit.save' }));
@@ -151,7 +105,7 @@ describe('SongEditView action bar', () => {
   });
 
   it("someone else's song: one primary Save as my version, no menu, no Delete", async () => {
-    serve({ ...SONG, user_id: 2 });
+    serveEditorSong({ ...SONG, user_id: 2 });
     await renderEditor(5);
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'songEdit.createVersion' })).toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'songEdit.saveAsMyVersion' })).toHaveAttribute('data-variant', 'filled');
@@ -167,7 +121,7 @@ describe('SongEditView opened from a setlist', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks();
-    serve({ ...SONG, content: SONG.content + '\n{x_language: en}' });
+    serveEditorSong({ ...SONG, content: SONG.content + '\n{x_language: en}' });
     await act(async () => { render(<SongEditView songId={5} returnTo={returnTo} navigate={navigate} />); });
     await waitFor(() => expect((screen.getByTestId('editor') as HTMLTextAreaElement).value).toContain('It Is Well'));
   });

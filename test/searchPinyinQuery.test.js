@@ -1,18 +1,10 @@
-process.env.DB_PATH = ':memory:';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { db } = require('../lib/db');
-const Song = require('../lib/models/song');
+const { addUser, addSong, titles } = require('./helpers/songQuery');
 
-const insertUser = db.prepare("INSERT INTO users (username, password_hash) VALUES (?, 'x')");
-const insertSong = db.prepare(
-  "INSERT INTO songs (user_id, title, artist, content, visibility, status) VALUES (?, ?, ?, ?, 'public', 'active')"
-);
-const u = insertUser.run('u').lastInsertRowid;
-insertSong.run(u, '主的喜樂', '大衛', '{title: 主的喜樂}\n[G]a');
-insertSong.run(u, 'Amazing Grace', 'Newton', '{title: Amazing Grace}\n[C]b');
-
-const titles = (q) => Song.listPublic({ q }).map((r) => r.title);
+const u = addUser('u');
+addSong(u, '主的喜樂', '{title: 主的喜樂}\n[G]a', { artist: '大衛' });
+addSong(u, 'Amazing Grace', '{title: Amazing Grace}\n[C]b', { artist: 'Newton' });
 
 test('full-syllable pinyin finds the Chinese song', () => {
   assert.deepEqual(titles('xile'), ['主的喜樂']);

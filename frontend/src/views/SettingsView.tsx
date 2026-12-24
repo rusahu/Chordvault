@@ -31,6 +31,7 @@ export function SettingsView() {
 }
 
 function GoogleSettings() {
+  const { t } = useI18n();
   const { data } = useSettingLoad(getLoginMethods);
   const { run, busy } = useBusyAction({ lockOnSuccess: true });
   const call = useApi();
@@ -40,12 +41,12 @@ function GoogleSettings() {
     location.assign(url);
   });
   if (!data?.googleStatus) return null;
-  return <SettingsSection title="Google sign-in">
+  return <SettingsSection title={t('settings.google')}>
     {data.googleStatus === 'available' ? <Stack gap="sm">
-      <Text size="sm">Use the Google account with the same email as your ChordVault account. Your library and public name stay the same.</Text>
-      <Button variant="default" onClick={link} loading={busy}>Link Google account</Button>
-    </Stack> : <Text size="sm">{data.googleStatus === 'verified' ? 'Google sign-in verified.' :
-      'Google linked. Sign out and sign in with Google once to verify access before password sign-in is turned off.'}</Text>}
+      <Text size="sm">{t('settings.googleHelp')}</Text>
+      <Button variant="default" onClick={link} loading={busy}>{t('settings.linkGoogle')}</Button>
+    </Stack> : <Text size="sm">{data.googleStatus === 'verified' ? t('settings.googleVerified') :
+      t('settings.googleLinked')}</Text>}
   </SettingsSection>;
 }
 
@@ -61,9 +62,16 @@ function AccountSettings() {
   const updateName = () => nameAction.run(async () => {
     const account = await apiCall<User>('PUT', '/api/settings/display-name', { displayName: name });
     login(account);
-    nameStatus.succeed('Display name saved');
+    nameStatus.succeed(t('settings.nameSaved'));
   }, e => nameStatus.fail(errorMessage(e)));
-  const passwordForm = useForm({ initialValues: { currentPw: '', newPw: '', confirmPw: '' }, validate: { currentPw: value => value ? null : 'All fields are required', newPw: value => value.length >= MIN_PASSWORD_LENGTH ? null : `New password must be at least ${MIN_PASSWORD_LENGTH} characters`, confirmPw: (value, values) => value === values.newPw ? null : 'New passwords do not match' } });
+  const passwordForm = useForm({
+    initialValues: { currentPw: '', newPw: '', confirmPw: '' },
+    validate: {
+      currentPw: value => value ? null : t('settings.required'),
+      newPw: value => value.length >= MIN_PASSWORD_LENGTH ? null : tReplace('settings.passwordTooShort', { count: MIN_PASSWORD_LENGTH }),
+      confirmPw: (value, values) => value === values.newPw ? null : t('settings.passwordMismatch'),
+    },
+  });
   const { currentPw, newPw } = passwordForm.values;
   const pwStatus = useStatusMessage();
   const exportStatus = useStatusMessage();
@@ -75,7 +83,7 @@ function AccountSettings() {
     pwStatus.clear();
     const account = await apiCall<User>('PUT', '/api/auth/password', { current_password: currentPw, new_password: newPw });
     if (account?.sessionId) login(account);
-    pwStatus.succeed('Password changed successfully');
+    pwStatus.succeed(t('settings.passwordChanged'));
     passwordForm.reset();
   }, (e) => pwStatus.fail(errorMessage(e)));
 
@@ -91,51 +99,51 @@ function AccountSettings() {
 
   return (
     <>
-      <Group justify="space-between" mb="lg"><PageTitle className="view-title">Settings</PageTitle></Group>
+      <Group justify="space-between" mb="lg"><PageTitle className="view-title">{t('settings.title')}</PageTitle></Group>
       <OfflineLibrarySettings />
       <Box component="fieldset" disabled={readOnly} bd={0} p={0} m={0} miw={0} mt="lg">
       <div className="settings-grid">
         {!demoMode && user && <GoogleSettings />}
         {!demoMode && user && <McpTokenSettings />}
-        {user && <SettingsSection title="Public profile">
+        {user && <SettingsSection title={t('settings.profile')}>
           <Stack gap="sm" renderRoot={props => <form {...props} onSubmit={event => { event.preventDefault(); void updateName(); }} />}>
-            <TextInput label="Display name" placeholder={user.username} maxLength={80} value={name}
-              description="Shown on songs and setlists. Leave blank to use your username."
+            <TextInput label={t('settings.displayName')} placeholder={user.username} maxLength={80} value={name}
+              description={t('settings.nameHelp')}
               onChange={event => setName(event.currentTarget.value)} />
-            <Button style={{ alignSelf: 'flex-start' }} type="submit" loading={nameAction.busy}>Save display name</Button>
+            <Button style={{ alignSelf: 'flex-start' }} type="submit" loading={nameAction.busy}>{t('settings.saveName')}</Button>
             <StatusText status={nameStatus.status} />
           </Stack>
         </SettingsSection>}
-        {user?.passwordEnabled !== false && <SettingsSection title="Change Password">
+        {user?.passwordEnabled !== false && <SettingsSection title={t('settings.changePassword')}>
           {demoMode ? (
             <Text size="sm" c="dimmed">{t('common.demoDisabled')}</Text>
           ) : (
             <Stack gap="sm" renderRoot={(props) => <form {...props} onSubmit={passwordForm.onSubmit(changePassword)} />}>
-              <PasswordInput label={<>Current Password</>} {...passwordForm.getInputProps('currentPw')} autoComplete="current-password" />
+              <PasswordInput label={t('settings.currentPassword')} {...passwordForm.getInputProps('currentPw')} autoComplete="current-password" />
               <PasswordInput
-                label={<>New Password</>}
+                label={t('settings.newPassword')}
                 description={tReplace('settings.passwordMinimum', { count: MIN_PASSWORD_LENGTH })}
                 {...passwordForm.getInputProps('newPw')}
                 autoComplete="new-password"
               />
-              <PasswordInput label={<>Confirm New Password</>} {...passwordForm.getInputProps('confirmPw')} autoComplete="new-password" />
-              <Button style={{ alignSelf: 'flex-start' }} type="submit" loading={passwordAction.busy} disabled={passwordAction.busy}>Change Password</Button>
+              <PasswordInput label={t('settings.confirmPassword')} {...passwordForm.getInputProps('confirmPw')} autoComplete="new-password" />
+              <Button style={{ alignSelf: 'flex-start' }} type="submit" loading={passwordAction.busy} disabled={passwordAction.busy}>{t('settings.changePassword')}</Button>
               <StatusText status={pwStatus.status} />
             </Stack>
           )}
         </SettingsSection>}
 
-        <SettingsSection title="My Languages">
+        <SettingsSection title={t('settings.languages')}>
           <Text size="sm" c="dimmed" mb="sm">
-            Your preferred languages appear at the top of the language picker when creating songs.
+            {t('settings.languagesHelp')}
           </Text>
           <LanguageSettings />
         </SettingsSection>
 
-        <SettingsSection title={isAdmin ? 'Import & Export' : 'Export Songs'}>
+        <SettingsSection title={isAdmin ? t('settings.importExport') : t('settings.exportSongs')}>
           <Text size="sm" c="dimmed" mb="sm">
-            Download all songs you can access as ChordPro (.cho) files in a zip.
-            {isAdmin ? ' As an admin, you can also bulk import ChordPro files into the library.' : ''}
+            {t('settings.exportHelp')}
+            {isAdmin ? ' ' + t('settings.importHelp') : ''}
           </Text>
           <Stack gap="sm">
             <Group className="action-bar">
@@ -143,7 +151,7 @@ function AccountSettings() {
                 <Button size="xs" onClick={openImport}>{t('admin.importSongs')}</Button>
               )}
               <Button size="xs" onClick={handleExport} disabled={exportAction.busy}>
-                {exportAction.busy ? 'Exporting…' : 'Export Songs'}
+                {exportAction.busy ? t('settings.exporting') : t('settings.exportSongs')}
               </Button>
             </Group>
             <StatusText status={exportStatus.status} />
@@ -166,7 +174,7 @@ function SettingLoadFeedback({ state, retry, message }: { state: 'loading' | 'er
 }
 
 function LanguageSettings() {
-  const { t } = useI18n();
+  const { t, tReplace } = useI18n();
   const setting = useSettingLoad(getLanguages);
   if (setting.state !== 'ready') {
     return <SettingLoadFeedback state={setting.state} retry={setting.retry} message={t('settings.languagesLoadError')} />;
@@ -178,14 +186,14 @@ function LanguageSettings() {
     <Group gap="xs">
       {languages.map(code => (
         <Pill key={code} size="md" withRemoveButton onRemove={() => update(languages.filter(c => c !== code))}
-          removeButtonProps={{ disabled: busy, 'aria-label': `Remove ${languageName(code)}`, 'aria-hidden': false, tabIndex: 0 }}>
+          removeButtonProps={{ disabled: busy, 'aria-label': tReplace('settings.removeLanguage', { name: languageName(code) }), 'aria-hidden': false, tabIndex: 0 }}>
           {languageName(code)}
         </Pill>
       ))}
-      {languages.length === 0 && <Text size="sm" c="dimmed">No languages set</Text>}
+      {languages.length === 0 && <Text size="sm" c="dimmed">{t('settings.noLanguages')}</Text>}
     </Group>
     {languages.length < MAX_PREFERRED_LANGUAGES && (
-      <Select searchable label="Add a language" placeholder="Search languages" value={null} disabled={busy}
+      <Select searchable label={t('settings.addLanguage')} placeholder={t('settings.searchLanguages')} value={null} disabled={busy}
         data={languageOptions(code => !languages.includes(code))}
         onChange={value => { if (value && !languages.includes(value)) void update([...languages, value]); }} />
     )}

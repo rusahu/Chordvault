@@ -1,7 +1,7 @@
 import { Button, Paper, SimpleGrid, Group, Text } from '@mantine/core';
 import { normalizeKey, ALL_KEYS, ALL_KEYS_MINOR } from '../lib/keys';
 
-interface KeyPickerProps {
+export interface KeyPickerProps {
   currentKey: string;
   onPickKey: (key: string) => void;
   isModified?: boolean;

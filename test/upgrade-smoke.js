@@ -3,26 +3,10 @@ const { join, resolve } = require('node:path');
 const { tmpdir } = require('node:os');
 const { mkdtempSync, rmSync } = require('node:fs');
 const { spawn } = require('node:child_process');
-const { createServer } = require('node:net');
-const { once } = require('node:events');
+const { freePort, waitForServer, stop } = require('./helpers/smokeServer');
 const { randomUUID } = require('node:crypto');
-const { setTimeout: sleep } = require('node:timers/promises');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
-
-async function freePort() {
-  const listener = createServer().listen(0, '127.0.0.1');
-  await once(listener, 'listening');
-  const { port } = listener.address();
-  await new Promise(resolve => listener.close(resolve));
-  return port;
-}
-
-async function stop(server) {
-  if (!server || server.exitCode !== null) return;
-  server.kill();
-  await once(server, 'exit');
-}
 
 async function login(page, credentials) {
   await page.getByLabel('Username', { exact: true }).fill(credentials.username);
@@ -46,12 +30,7 @@ async function run() {
   let server, context;
   async function start(root) {
     server = spawn(process.execPath, [join(root, 'server.js')], { env, cwd: dir, stdio: 'ignore' });
-    for (let i = 0; i < 80; i++) {
-      assert.equal(server.exitCode, null, 'Fixture server exited before startup');
-      try { if ((await fetch(base + '/api/auth/config')).ok) return; } catch { /* starting */ }
-      await sleep(100);
-    }
-    assert.fail('Fixture server did not start');
+    await waitForServer(server, base);
   }
   const open = () => chromium.launchPersistentContext(join(dir, 'browser'), { channel: process.env.PLAYWRIGHT_CHANNEL });
   try {

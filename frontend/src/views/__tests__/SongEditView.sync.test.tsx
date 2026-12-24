@@ -1,60 +1,16 @@
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
+import { mockApiCall, mockToast, serveEditorSong } from '../../test/songEditMocks';
 import { SongEditView } from '../SongEditView';
 import { SONG_ERRORS } from '../../../../shared/song-errors.mjs';
 
-// ─── Mocks ──────────────────────────────────────────────────────────
-
 vi.mock('../../components/CodeMirrorEditor', () => import('../../test/codeMirrorMock'));
-
-// Mock EditorPreview — not needed for sync tests
-vi.mock('../../components/EditorPreview', () => ({
-  EditorPreview: () => <div data-testid="preview" />,
-}));
-
-// Mock hooks — stable references to avoid infinite re-renders from effect deps
-const mockApiCall = vi.fn().mockImplementation((_method: string, path: string) => {
-  if (path === '/api/settings/languages') return Promise.resolve({ languages: [] });
-  return Promise.resolve({});
-});
-const mockUser = { id: 1, username: 'testuser', role: 'owner', sessionId: 'fake' };
-const mockLogin = vi.fn();
-const mockLogout = vi.fn();
-const mockToast = vi.fn();
-const mockT = (key: string) => key;
-const mockTReplace = (key: string) => key;
-
-vi.mock('../../hooks/useApi', () => ({
-  useApi: () => mockApiCall,
-}));
-
-vi.mock('../../context/AuthContext', () => ({
-  useAuth: () => ({ user: mockUser, isAdmin: true, login: mockLogin, logout: mockLogout }),
-}));
-
-vi.mock('../../context/I18nContext', () => ({
-  useI18n: () => ({
-    t: mockT,
-    tReplace: mockTReplace,
-    loaded: true,
-  }),
-}));
-
-vi.mock('../../lib/notifications', () => ({
-  showStatusNotification: (...args: unknown[]) => mockToast(...args),
-}));
-
-
-// ─── Tests ──────────────────────────────────────────────────────────
 
 describe('SongEditView two-way sync', () => {
   const navigate = vi.fn();
 
   beforeEach(() => {
     vi.clearAllMocks();
-    mockApiCall.mockImplementation((_method: string, path: string) => {
-      if (path === '/api/settings/languages') return Promise.resolve({ languages: [] });
-      return Promise.resolve({});
-    });
+    serveEditorSong();
   });
 
   async function renderEditor() {

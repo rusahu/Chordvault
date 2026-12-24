@@ -19,10 +19,10 @@ vi.mock('../../lib/autoFit', () => ({ autoFit: () => ({ fontSize: -3, twoCol: fa
 vi.mock('../../context/OfflineContext', () => ({ useOffline: () => offline }));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => apiCall }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (key: string) => key, tReplace: (key: string) => key }) }));
+vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 
 const song = (title: string): Song => ({ id: 3, title, artist: '', content: `{title: ${title}}\n[G]Grace`, visibility: 'public', username: 'someone', language: 'en' } as Song);
-const show = () => render(<TestWrapper><SongView songId={3} navigate={vi.fn()} /></TestWrapper>);
+const show = (navigate = vi.fn()) => render(<TestWrapper><SongView songId={3} navigate={navigate} /></TestWrapper>);
 const newDownload = (view: ReturnType<typeof show>, revision: string) => {
   offline.state = { revision };
   view.rerender(<TestWrapper><SongView songId={3} navigate={vi.fn()} /></TestWrapper>);
@@ -93,10 +93,23 @@ it('lets an admin explicitly select a legacy correction target', async () => {
   ] };
   apiCall.mockResolvedValueOnce([legacy]).mockResolvedValue({ success: true, target_id: 4 });
   vi.spyOn(modals, 'openConfirmModal').mockImplementation(options => { options.onConfirm?.(); return 'confirm'; });
-  show();
+  const navigate = vi.fn();
+  show(navigate);
   const approve = await screen.findByRole('button', { name: 'Approve' });
   expect(approve).toBeDisabled();
   fireEvent.change(screen.getByRole('combobox', { name: 'Arrangement to correct' }), { target: { value: '4' } });
   fireEvent.click(approve);
-  await waitFor(() => expect(apiCall).toHaveBeenCalledWith('PUT', '/api/corrections/42/approve', { target_id: 4 }));
+  await waitFor(() => expect(navigate).toHaveBeenCalledWith('song-view', { id: '4' }));
+  expect(apiCall).toHaveBeenCalledWith('PUT', '/api/corrections/42/approve', { target_id: 4 });
+});
+
+it('withdraws pending corrections when the viewer loses review access', async () => {
+  auth.user = { username: 'someone' };
+  reads.getSong.mockResolvedValue(song('First Title'));
+  apiCall.mockResolvedValue([{ id: 7, username: 'singer', content: '[D]Fixed' }]);
+  const view = show();
+  expect(await screen.findByRole('button', { name: 'Reject' })).toBeEnabled();
+  auth.user = { username: 'viewer' };
+  newDownload(view, 'r2');
+  expect(screen.queryByRole('button', { name: 'Reject' })).toBeNull();
 });

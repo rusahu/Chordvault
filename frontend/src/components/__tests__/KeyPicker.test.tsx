@@ -21,55 +21,29 @@ describe('KeyPicker', () => {
     expect(activeBtn).toHaveAttribute('aria-pressed', 'true');
   });
 
-  it('shows save buttons when isModified is true', () => {
-    render(
-      <KeyPicker
-        currentKey="A"
-        onPickKey={onPickKey}
-        isModified={true}
-        onSaveOnline={onSaveOnline}
-        onSaveLocal={onSaveLocal}
-      />
-    );
-    expect(screen.getByText('Save this key?')).toBeDefined();
-    expect(screen.getByText('SAVE (Online)')).toBeDefined();
-    expect(screen.getByText('Save (Local)')).toBeDefined();
+  const props = { currentKey: 'A', onPickKey };
+
+  it('shows both available save options for a modified key', () => {
+    render(<KeyPicker {...props} isModified onSaveOnline={onSaveOnline} onSaveLocal={onSaveLocal} />);
+    expect(screen.getByText('Save this key?')).toBeInTheDocument();
+    expect(screen.getByText('SAVE (Online)')).toBeInTheDocument();
+    expect(screen.getByText('Save (Local)')).toBeInTheDocument();
   });
 
-  it('calls onSaveOnline when online save button is clicked', () => {
-    render(
-      <KeyPicker
-        currentKey="A"
-        onPickKey={onPickKey}
-        isModified={true}
-        onSaveOnline={onSaveOnline}
-      />
-    );
+  it('saves online when only online saving is available', () => {
+    render(<KeyPicker {...props} isModified onSaveOnline={onSaveOnline} />);
     fireEvent.click(screen.getByText('SAVE (Online)'));
-    expect(onSaveOnline).toHaveBeenCalled();
+    expect(onSaveOnline).toHaveBeenCalledOnce();
   });
 
-  it('calls onSaveLocal when local save button is clicked', () => {
-    render(
-      <KeyPicker
-        currentKey="A"
-        onPickKey={onPickKey}
-        isModified={true}
-        onSaveLocal={onSaveLocal}
-      />
-    );
+  it('saves locally when only local saving is available', () => {
+    render(<KeyPicker {...props} isModified onSaveLocal={onSaveLocal} />);
     fireEvent.click(screen.getByText('Save (Local)'));
-    expect(onSaveLocal).toHaveBeenCalled();
+    expect(onSaveLocal).toHaveBeenCalledOnce();
   });
 
-  it('does not show save buttons when isModified is false', () => {
-    render(
-      <KeyPicker
-        currentKey="A"
-        onPickKey={onPickKey}
-        isModified={false}
-      />
-    );
+  it('hides save options for an unchanged key', () => {
+    render(<KeyPicker {...props} isModified={false} onSaveOnline={onSaveOnline} onSaveLocal={onSaveLocal} />);
     expect(screen.queryByText('Save this key?')).toBeNull();
   });
 });

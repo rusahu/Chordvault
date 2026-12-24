@@ -4,12 +4,7 @@ const path = require('path');
 const { db } = require('./lib/db');
 const { createApp } = require('./lib/app');
 const { createApiRateLimiter } = require('./lib/rateLimiter');
-const { createAuthRouter } = require('./routes/auth');
-const { createSongsRouter } = require('./routes/songs');
-const { createSetlistsRouter } = require('./routes/setlists');
-const { createAdminRouter } = require('./routes/admin');
-const { createSettingsRouter } = require('./routes/settings');
-const { createOfflineRouter } = require('./routes/offline');
+const { mountApiRoutes } = require('./routes');
 
 const { createAccounts, mountAccounts } = require('./lib/accounts');
 
@@ -19,12 +14,7 @@ async function createApplication(config) {
   let mcp;
   const app = createApp(app => {
     app.use(express.static(path.join(__dirname, 'public')));
-    app.use('/api/auth', createAuthRouter());
-    app.use('/api', createSongsRouter());
-    app.use('/api', createSetlistsRouter());
-    app.use('/api', createAdminRouter());
-    app.use('/api', createSettingsRouter());
-    app.use('/api', createOfflineRouter());
+    mountApiRoutes(app);
   }, app => {
     mountOAuth(app);
     app.use('/api', createApiRateLimiter());

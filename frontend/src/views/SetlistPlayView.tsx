@@ -2,14 +2,14 @@ import { Alert, Button, Box, Text } from '@mantine/core';
 import { IconLock } from '@tabler/icons-react';
 import { useOffline } from '../context/OfflineContext';
 import type { RequestLeave } from '../hooks/useSetlistDraftGuard';
-import { useState, useCallback, useMemo, useRef, type Ref } from 'react';
+import { useState, useCallback, useMemo, useRef } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useI18n } from '../context/I18nContext';
 import { useSwipe } from '../hooks/useSwipe';
 import { useKeyboardShortcuts } from '../hooks/useKeyboardShortcuts';
 import { useLocalStorage } from '@mantine/hooks';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { useSetlistPlayer } from '../hooks/useSetlistPlayer';
+import { useSetlistPlayer, type SetlistPlaybackProps } from '../hooks/useSetlistPlayer';
 import { ChordSheet } from '../components/ChordSheet';
 import type { ToolbarProps } from '../components/Toolbar';
 import { usePlaybackLayout } from '../hooks/usePlaybackLayout';
@@ -26,20 +26,9 @@ import { stepKey } from '../lib/keys';
 import { entryContent } from '../lib/setlistKeys';
 import { songEditFromSetlist } from '../lib/songEditRoute';
 import { usePdfExport } from '../hooks/usePdfExport';
-import type { Setlist } from '../types';
-import type { Navigate, PlaybackRouteHandler } from '../lib/routes';
 
-interface SetlistPlayViewProps {
-  playbackRoute?: Ref<PlaybackRouteHandler>;
-  setlistId: number | string;
-  isLocal?: boolean;
-  initialIndex?: number;
-  initialEntry?: string;
-  playback?: Setlist;
-  navigate: Navigate;
-}
-
-export function SetlistPlayView({ playbackRoute, setlistId, isLocal: _isLocal, initialIndex, initialEntry, playback, navigate }: SetlistPlayViewProps) {
+export function SetlistPlayView(props: SetlistPlaybackProps) {
+  const { navigate, setlistId } = props;
   const { t } = useI18n();
 
   const { readOnly } = useOffline();
@@ -55,13 +44,8 @@ export function SetlistPlayView({ playbackRoute, setlistId, isLocal: _isLocal, i
   const layout = usePlaybackLayout();
 
   const { blockHash, loadError, missingEntry, setlist, entry, index, total, prev, next, exit, updateEntry, isModified, saveOnline, saveLocal } = useSetlistPlayer({
-    setlistId,
-    isLocal: _isLocal,
-    initialIndex, initialEntry, playback, playbackRoute,
-    navigate,
-    onNavigate: () => {
-      setEditing(false);
-    },
+    ...props,
+    onNavigate: () => setEditing(false),
   });
 
   const content = entry ? entryContent(entry) : '';

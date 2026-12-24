@@ -1,7 +1,7 @@
+const { listen } = require('./helpers/http');
 const { test, after, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
-const { once } = require('node:events');
 process.env.DB_PATH = ':memory:';
 const { db } = require('../lib/db');
 const { createApp } = require('../lib/app');
@@ -22,11 +22,10 @@ async function setup(t, config = {}) {
     router.get('/api/private', requireAuth, (req, res) => res.json(req.user));
     router.post('/api/private', requireAuth, (_req, res) => res.sendStatus(204));
   }, router => mountAccounts(router, accounts));
-  const server = app.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  t.after(() => new Promise(resolve => server.close(resolve)));
+  const { origin, close } = await listen(app);
+  t.after(close);
   const request = (path, { body, cookie = '', headers = {} } = {}) =>
-    fetch('http://127.0.0.1:' + server.address().port + '/api/' + path, {
+    fetch(origin + '/api/' + path, {
       method: body ? 'POST' : 'GET', redirect: 'manual',
       headers: { cookie, origin: baseURL, 'content-type': 'application/json', ...headers },
       body: body && JSON.stringify(body),

@@ -6,7 +6,7 @@ import { useEntryKeySave } from './useEntryKeySave';
 import { setlistPlayHash, replaceHash, type Navigate, type PlaybackRouteHandler } from '../lib/routes';
 import type { Setlist, SetlistEntry } from '../types';
 
-interface UseSetlistPlayerOptions {
+export interface SetlistPlaybackProps {
   setlistId: number | string;
   isLocal?: boolean;
   initialIndex?: number;
@@ -14,7 +14,6 @@ interface UseSetlistPlayerOptions {
   playback?: Setlist;
   playbackRoute?: Ref<PlaybackRouteHandler>;
   navigate: Navigate;
-  onNavigate?: () => void;
 }
 
 export function useSetlistPlayer({
@@ -23,7 +22,7 @@ export function useSetlistPlayer({
   initialIndex, initialEntry, playback, playbackRoute,
   navigate,
   onNavigate,
-}: UseSetlistPlayerOptions) {
+}: SetlistPlaybackProps & { onNavigate?: () => void }) {
   useOfflineActivity(true);
   const [selection, setSelection] = useState({ index: initialIndex ?? 0, entry: initialEntry });
   const { setlist, setSetlist, loadError, missingEntry, savedTargetKeys, markSaved } =

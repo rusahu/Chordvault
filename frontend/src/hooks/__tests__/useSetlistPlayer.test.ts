@@ -135,19 +135,15 @@ describe('useSetlistPlayer Hook', () => {
     }
   });
 
-  it('ignores legacy font, two_col and nashville values stored on an entry', async () => {
+  async function loadPlayer() {
     mockApiCall.mockResolvedValue(mockSetlist);
+    const { result } = renderHook(() => useSetlistPlayer({ setlistId: 1, navigate }));
+    await waitFor(() => expect(result.current.entry).toBeTruthy());
+    return result;
+  }
 
-    const { result } = renderHook(() =>
-      useSetlistPlayer({
-        setlistId: 1,
-        navigate,
-      })
-    );
-
-    await waitFor(() => {
-      expect(result.current.setlist).not.toBeNull();
-    });
+  it('ignores legacy font, two_col and nashville values stored on an entry', async () => {
+    const result = await loadPlayer();
 
     const entry = result.current.setlist!.entries[0];
     const global = { nashville: false, twoCol: false, fontSize: 0, hideYt: false };
@@ -155,18 +151,7 @@ describe('useSetlistPlayer Hook', () => {
   });
 
   it('does not trigger isModified when session layout options are changed, but triggers when the key changes', async () => {
-    mockApiCall.mockResolvedValue(mockSetlist);
-
-    const { result } = renderHook(() =>
-      useSetlistPlayer({
-        setlistId: 1,
-        navigate,
-      })
-    );
-
-    await waitFor(() => {
-      expect(result.current.entry).not.toBeNull();
-    });
+    const result = await loadPlayer();
 
     expect(result.current.isModified).toBe(false);
 
@@ -203,18 +188,7 @@ describe('useSetlistPlayer Hook', () => {
   });
 
   it('saves only the target key to server during saveOnline', async () => {
-    mockApiCall.mockResolvedValue(mockSetlist);
-
-    const { result } = renderHook(() =>
-      useSetlistPlayer({
-        setlistId: 1,
-        navigate,
-      })
-    );
-
-    await waitFor(() => {
-      expect(result.current.entry).not.toBeNull();
-    });
+    const result = await loadPlayer();
 
     // Update the target key
     act(() => {
@@ -237,9 +211,7 @@ describe('useSetlistPlayer Hook', () => {
   });
 
   it('shows the server error when saving the key to the cloud fails', async () => {
-    mockApiCall.mockResolvedValue(mockSetlist);
-    const { result } = renderHook(() => useSetlistPlayer({ setlistId: 1, navigate }));
-    await waitFor(() => expect(result.current.entry).not.toBeNull());
+    const result = await loadPlayer();
     act(() => { result.current.updateEntry({ target_key: 'C' }); });
     mockApiCall.mockRejectedValueOnce(new Error('Entry not found'));
     await act(async () => { await result.current.saveOnline(); });
@@ -248,18 +220,7 @@ describe('useSetlistPlayer Hook', () => {
   });
 
   it('saves only the target key locally during saveLocal', async () => {
-    mockApiCall.mockResolvedValue(mockSetlist);
-
-    const { result } = renderHook(() =>
-      useSetlistPlayer({
-        setlistId: 1,
-        navigate,
-      })
-    );
-
-    await waitFor(() => {
-      expect(result.current.entry).not.toBeNull();
-    });
+    const result = await loadPlayer();
 
     // Update the target key and session layout
     act(() => {
@@ -282,11 +243,7 @@ describe('useSetlistPlayer Hook', () => {
     // enters the hook's state. The shift the key produces is computed at render
     // time, not here — see SetlistPlayView.key.test.tsx for that.
     it('replaces the entry target key on every update', async () => {
-      mockApiCall.mockResolvedValue(mockSetlist);
-      const { result } = renderHook(() =>
-        useSetlistPlayer({ setlistId: 1, navigate })
-      );
-      await waitFor(() => expect(result.current.setlist).toBeTruthy());
+      const result = await loadPlayer();
 
       for (const key of ['A', 'G', 'A', 'G', 'C', 'F#']) {
         act(() => { result.current.updateEntry({ target_key: key }); });
@@ -295,11 +252,7 @@ describe('useSetlistPlayer Hook', () => {
     });
 
     it('treats a null target key as an unsaved reset to as-written', async () => {
-      mockApiCall.mockResolvedValue(mockSetlist);
-      const { result } = renderHook(() =>
-        useSetlistPlayer({ setlistId: 1, navigate })
-      );
-      await waitFor(() => expect(result.current.setlist).toBeTruthy());
+      const result = await loadPlayer();
 
       act(() => { result.current.updateEntry({ target_key: null }); });
       expect(result.current.entry!.target_key).toBe(null);
@@ -308,11 +261,7 @@ describe('useSetlistPlayer Hook', () => {
 
     it('converts a legacy transpose override on load', async () => {
       mockGetOverrides.mockReturnValue({ entry_1: { transpose: 2 } });
-      mockApiCall.mockResolvedValue(mockSetlist);
-      const { result } = renderHook(() =>
-        useSetlistPlayer({ setlistId: 1, navigate })
-      );
-      await waitFor(() => expect(result.current.setlist).toBeTruthy());
+      const result = await loadPlayer();
 
       // mockSetlist entry_1 content is in C, so +2 is D
       expect(result.current.entry!.target_key).toBe('D');

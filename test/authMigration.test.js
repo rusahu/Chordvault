@@ -1,3 +1,4 @@
+const { listen } = require('./helpers/http');
 const { test, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
@@ -239,10 +240,9 @@ test('a Google session requires a current ChordVault membership before reaching 
     router.post('/api/auth/oauth2/consent', createAuthHandler(auth));
     router.get('/api/me', (req, res) => res.json(req.user));
   });
-  const server = app.listen(0, '127.0.0.1');
-  t.after(() => new Promise(resolve => server.close(resolve)));
-  await require('node:events').once(server, 'listening');
-  const endpoint = 'http://127.0.0.1:' + server.address().port + '/api/';
+  const { origin, close } = await listen(app);
+  t.after(close);
+  const endpoint = origin + '/api/';
   const request = (path, method = 'GET') => fetch(endpoint + path, { method, headers: { cookie } });
   assert.equal((await fetch(endpoint + 'me')).status, 401);
   assert.equal((await request('songs')).status, 403);

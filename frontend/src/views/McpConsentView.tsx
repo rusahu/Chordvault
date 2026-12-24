@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Button, Center, Checkbox, Group, Paper, Stack, Text, Title } from '@mantine/core';
+import { useI18n } from '../context/I18nContext';
 import { McpPermissions } from '../components/McpPermissions';
 import { useBusyAction } from '../hooks/useBusyAction';
 import { api } from '../lib/api';
@@ -16,6 +17,7 @@ interface Preview {
 }
 
 export function McpConsentView() {
+  const { t, tReplace } = useI18n();
   const [preview, setPreview] = useState<Preview>();
   const [scopes, setScopes] = useState<Scope[]>([]);
   const [offline, setOffline] = useState(false);
@@ -52,20 +54,20 @@ export function McpConsentView() {
       <Stack>
         <Text c="dimmed" fw={600}>ChordVault</Text>
         {preview ? <>
-          <Title order={2} style={{ overflowWrap: 'anywhere' }}>Connect {preview.name}?</Title>
-          <Text size="sm">The app supplied this name. Only continue if you started this connection and recognize where you’ll return.</Text>
+          <Title order={2} style={{ overflowWrap: 'anywhere' }}>{tReplace('mcp.connectTitle', { name: preview.name })}</Title>
+          <Text size="sm">{t('mcp.appWarning')}</Text>
           <Text ff="monospace" size="sm" style={{ overflowWrap: 'anywhere' }}>{preview.redirectOrigin}</Text>
-          <Text>Choose what {preview.name} can do in the library of <strong>{preview.account}</strong>.</Text>
+          <Text>{tReplace('mcp.chooseFor', { name: preview.name })} <strong>{preview.account}</strong>.</Text>
           <McpPermissions scopes={scopes} setScopes={setScopes} available={preview.requested} />
-          {preview.requested.includes('offline_access') && <Checkbox label="Stay connected until I disconnect"
-            description="Leave unchecked for one hour of access. You can disconnect this app anytime in Settings → Integrations."
+          {preview.requested.includes('offline_access') && <Checkbox label={t('mcp.stayConnected')}
+            description={t('mcp.stayConnectedHelp')}
             checked={offline} onChange={event => setOffline(event.currentTarget.checked)} />}
           <Group justify="end">
-            <Button variant="default" disabled={busy} onClick={() => respond(false)}>Cancel</Button>
-            <Button disabled={busy || !validateScopes(scopes)} onClick={() => respond(true)}>Allow</Button>
+            <Button variant="default" disabled={busy} onClick={() => respond(false)}>{t('common.cancel')}</Button>
+            <Button disabled={busy || !validateScopes(scopes)} onClick={() => respond(true)}>{t('mcp.allow')}</Button>
           </Group>
-        </> : !error && <Text>Checking connection…</Text>}
-        {error && <Text role="alert" c="red">{error} Restart the connection in your assistant.</Text>}
+        </> : !error && <Text>{t('mcp.checking')}</Text>}
+        {error && <Text role="alert" c="red">{error} {t('mcp.restart')}</Text>}
       </Stack>
     </Paper>
   </Center>;

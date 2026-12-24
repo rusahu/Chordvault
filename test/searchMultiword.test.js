@@ -1,17 +1,9 @@
-process.env.DB_PATH = ':memory:';
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { db } = require('../lib/db');
-const Song = require('../lib/models/song');
+const { addUser, addSong, titles } = require('./helpers/songQuery');
 
-const insertUser = db.prepare("INSERT INTO users (username, password_hash) VALUES (?, 'x')");
-const insertSong = db.prepare(
-  "INSERT INTO songs (user_id, title, content, visibility, status) VALUES (?, ?, ?, 'public', 'active')"
-);
-const u = insertUser.run('u').lastInsertRowid;
-insertSong.run(u, 'Amazing Grace', '{title: Amazing Grace}\n[G]a');
-
-const titles = (q) => Song.listPublic({ q }).map((r) => r.title);
+const u = addUser('u');
+addSong(u, 'Amazing Grace', '{title: Amazing Grace}\n[G]a');
 
 test('multi-word query matches regardless of word order', () => {
   assert.deepEqual(titles('grace amazing'), ['Amazing Grace']);

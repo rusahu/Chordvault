@@ -1,3 +1,4 @@
+const { listen } = require('./http');
 process.env.DB_PATH = ':memory:';
 process.env.JWT_SECRET = 'backend-cleanup-test';
 const jwt = require('jsonwebtoken');
@@ -17,11 +18,9 @@ async function serve(t, mount) {
   const { createAccounts } = require('../../lib/accounts');
   app.locals.accounts = await createAccounts({ baseURL: 'http://localhost:3100', password: true, secret: randomUUID() + randomUUID() });
   app.locals.resolveSession = req => req.headers.cookie ? app.locals.accounts.resolveSession(req) : fixtureSession(req);
-  const server = await new Promise(resolve => {
-    const listener = app.listen(0, '127.0.0.1', () => resolve(listener));
-  });
-  t.after(() => new Promise(resolve => server.close(resolve)));
-  return (path, { method = 'GET', token, body, cookie, sessionId, ip = '192.0.2.1' } = {}) => fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+  const { origin, close } = await listen(app);
+  t.after(close);
+  return (path, { method = 'GET', token, body, cookie, sessionId, ip = '192.0.2.1' } = {}) => fetch(`${origin}${path}`, {
     method,
     headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': ip, ...(cookie ? { cookie, 'x-chordvault-session': sessionId } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
     body: body === undefined ? undefined : JSON.stringify(body),

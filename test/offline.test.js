@@ -8,6 +8,7 @@ process.env.JWT_SECRET = 'offline-test-only';
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
+const { listen } = require('./helpers/http');
 const jwt = require('jsonwebtoken');
 const { db } = require('../lib/db');
 const Offline = require('../lib/models/offline');
@@ -33,15 +34,15 @@ const buildSnapshot = test.mock.fn(Offline.snapshot);
 const app = express();
 app.locals.resolveSession = require('./helpers/fixtureSession').fixtureSession;
 app.use('/api', createOfflineRouter(buildSnapshot));
-const server = app.listen(0);
-server.unref();
+let http;
+test.before(async () => { http = await listen(app); });
+test.after(() => http?.close());
 test.after(() => {
-  server.close();
   db.close();
   fs.rmSync(directory, { recursive: true });
 });
 function request(user = owner, headers = {}) {
-  return fetch(`http://127.0.0.1:${server.address().port}/api/offline-library`, {
+  return fetch(`${http.origin}/api/offline-library`, {
     headers: { ...(user ? { authorization: `Bearer ${jwt.sign({ id: user }, process.env.JWT_SECRET)}` } : {}), ...headers },
   });
 }

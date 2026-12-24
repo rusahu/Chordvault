@@ -72,59 +72,53 @@ export function AddToSetlistModal({
     }
   }, [isOpen, loadSetlists]);
 
-  const addToExisting = async (targetId: number | string, confirmed = false) => {
-    const session = openSession.current;
-    const target = userSetlists.find((sl) => sl.id === targetId);
-    if (user && !confirmed && songVisibility === VISIBILITY.PRIVATE && target?.visibility === VISIBILITY.PUBLIC) {
-      modals.openConfirmModal({ children: 'This song is private. Other viewers of this public setlist will see it as "[Private Song]". Continue?', labels: { confirm: 'Continue', cancel: 'Cancel' }, onConfirm: () => { void addToExisting(targetId, true); } });
-      return;
-    }
+  const addSong = async (session: number, target: string | Promise<string>) => {
     try {
-      await store.addSong(String(targetId), song, pick);
+      await store.addSong(await target, song, pick);
       if (session !== openSession.current) return;
       onClose();
       toast(t('setlist.songAdded'), 'success');
-    } catch (e) {
-      if (session === openSession.current) notifyError(e);
+    } catch (error) {
+      if (session === openSession.current) notifyError(error);
     }
+  };
+
+  const addToExisting = (target: SetlistListItem) => {
+    const session = openSession.current;
+    const add = () => { if (session === openSession.current) void addSong(session, String(target.id)); };
+    if (user && songVisibility === VISIBILITY.PRIVATE && target.visibility === VISIBILITY.PUBLIC) {
+      modals.openConfirmModal({
+        children: t('setlist.privateWarning'),
+        labels: { confirm: t('common.continue'), cancel: t('common.cancel') },
+        onConfirm: add,
+      });
+    } else add();
   };
 
   const createAndAdd = () => {
     const session = openSession.current;
-    openSetlistNameModal(t('setlist.enterName'), async (name) => {
-      if (session !== openSession.current) return;
-      try {
-        const id = await store.create(name);
-        await store.addSong(id, song, pick);
-        if (session !== openSession.current) return;
-        onClose();
-        toast(t('setlist.songAdded'), 'success');
-      } catch (e) {
-        if (session === openSession.current) notifyError(e);
-      }
+    openSetlistNameModal(t('setlist.enterName'), name => {
+      if (session === openSession.current) return addSong(session, store.create(name));
     });
   };
 
   return (
-    <Modal opened={isOpen} onClose={onClose} title={<>{t('setlist.addToSetlist')}</>} returnFocus={false} {...stacked}>
-
-
-        <CardGrid>
-          <ListCard title={<Group component="span" gap={6}><IconPlus size={16} aria-hidden />{t('setlist.newSetlist')}</Group>} onClick={createAndAdd} />
-          {userSetlists.map((sl) => (
-            <ListCard
-              key={sl.id}
-              title={sl.name}
-              meta={formatSongCount(sl.song_count, t)}
-              onClick={() => { void addToExisting(sl.id); }}
-            >
-              {sl.visibility === VISIBILITY.PUBLIC && (
-                <Badge size="sm">Public</Badge>
-              )}
-            </ListCard>
-          ))}
-        </CardGrid>
-
+    <Modal opened={isOpen} onClose={onClose} title={t('setlist.addToSetlist')} returnFocus={false} {...stacked}>
+      <CardGrid>
+        <ListCard title={<Group component="span" gap={6}><IconPlus size={16} aria-hidden />{t('setlist.newSetlist')}</Group>} onClick={createAndAdd} />
+        {userSetlists.map((sl) => (
+          <ListCard
+            key={sl.id}
+            title={sl.name}
+            meta={formatSongCount(sl.song_count, t)}
+            onClick={() => addToExisting(sl)}
+          >
+            {sl.visibility === VISIBILITY.PUBLIC && (
+              <Badge size="sm">{t('common.public')}</Badge>
+            )}
+          </ListCard>
+        ))}
+      </CardGrid>
     </Modal>
   );
 }
