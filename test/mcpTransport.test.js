@@ -119,7 +119,7 @@ test('all 16 tools use restricted visibility, revisions, retry receipts and atom
   await assert.rejects(onlyLists.call('get_setlist', { id: list.id, include_charts: true }), /SCOPE/);
   lists.updateSetlist(member, list.id, { name: 'REST', visibility: 'private' });
   await assert.rejects(change('reorder_setlist', renamed.revision, { entry_ids: [one] }), /REVISION_CONFLICT/);
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM mcp_write_audit').get().n, 10);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM mcp_write_audit WHERE user_id = ?').get(member.id).n, 10);
   assert.ok(!JSON.stringify(db.prepare('SELECT * FROM mcp_write_receipts').all()).includes('Verse'));
 });
 
@@ -136,4 +136,21 @@ test('a hidden source is absent from details and cannot authorize a retry', asyn
   assert.equal(detail.parent_id, null);
   assert.equal(detail.version_count, 1);
   await assert.rejects(call('create_song_version', args), /NOT_FOUND/);
+});
+
+test('setlist tools validate IDs and distinguish clearing the date from omitting it', async t => {
+  const { connect } = await fixture(t);
+  const { call } = await connect(allScopes);
+  const created = await call('create_setlist', { name: ' Service ', event_date: '2028-02-29', idempotency_key: randomUUID() });
+  const { id } = created;
+  await assert.rejects(call('get_setlist', { id: String(id) }));
+  const update = (list, patch) => call('update_setlist', { id, expected_revision: list.revision, idempotency_key: randomUUID(), ...patch });
+  await assert.rejects(update(created, { event_date: '' }));
+  const renamed = await update(created, { name: ' Weekend ' });
+  const list = await call('get_setlist', { id });
+  assert.equal(list.name, 'Weekend');
+  assert.equal(list.event_date, '2028-02-29');
+  assert.equal(list.visibility, 'private');
+  await update(renamed, { event_date: null });
+  assert.equal((await call('get_setlist', { id })).event_date, null);
 });
