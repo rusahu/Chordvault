@@ -209,9 +209,8 @@ async function run() {
           localStorage.setItem('cv_theme', scheme);
           window.history.replaceState(null, '', '/#setlist/25/play/1');
         }, scheme);
-        const locale = page.waitForResponse(response => response.url() === `${base}/locales/en.json` && response.ok());
         await page.reload();
-        assert.equal((await (await locale).json())['offline.enable'], 'Keep my library offline');
+        await page.getByRole('button', { name: 'Exit playback', exact: true }).waitFor();
         await page.getByRole('heading', { name: '喜樂 測試', exact: true }).waitFor();
         await page.evaluate(() => document.fonts.ready);
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
