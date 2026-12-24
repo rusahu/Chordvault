@@ -37,5 +37,11 @@ export function useSettingLoad<T>(load: (call: ApiCaller) => Promise<T>) {
     return true;
   }
 
-  return { ...setting, retry: () => setAttempt(value => value + 1), save, busy, feedback };
+  const retry = () => setAttempt(value => value + 1);
+  function refresh(data: T) {
+    setSetting({ state: 'loading', data });
+    retry();
+  }
+
+  return { ...setting, retry, refresh, save, busy, feedback };
 }

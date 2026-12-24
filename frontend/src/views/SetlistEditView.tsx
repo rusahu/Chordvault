@@ -1,20 +1,18 @@
-import { useDraftReloadGuard, withReloadHeld } from '../hooks/useReloadOnUpdate';
+import { useDraftReloadGuard } from '../hooks/useReloadOnUpdate';
 import { useLibraryRead } from '../hooks/useLibraryRead';
 import { useOffline } from '../context/OfflineContext';
 import { useSetlistEvictions } from '../hooks/useSetlistEvictions';
 import { useBusyAction } from '../hooks/useBusyAction';
-import { useStatusMessage } from '../hooks/useStatusMessage';
+import { useSetlistMetadataSave } from '../hooks/useSetlistMetadataSave';
 import { StatusText } from '../components/StatusText';
 import { LocalRemovalSnapshot } from '../lib/LocalRemovalSnapshot';
-import { shallowEqual } from '@mantine/hooks';
 import { useWriteLock } from '../hooks/useWriteLock';
 import { IconMusic, IconPencil } from '@tabler/icons-react';
 import { BackButton } from '../components/BackButton';
 import { Switch, Button, TextInput, Group, Box, Text, Title, Stack, Center } from '@mantine/core';
 import { useCopyNotification } from '../hooks/useCopyNotification';
-import { useForm } from '@mantine/form';
 import { useState, useEffect, useCallback, useRef, useLayoutEffect } from 'react';
-import { confirmAction, errorMessage, notifyError } from '../lib/errors';
+import { confirmAction, notifyError } from '../lib/errors';
 import { ApiError, isServerUnreachable } from '../lib/api';
 import { formatSetlistDate } from '../lib/format';
 import { stepKey } from '../lib/keys';
@@ -24,7 +22,6 @@ import { useI18n } from '../context/I18nContext';
 import { showStatusNotification as toast } from '../lib/notifications';
 import { useSetlistStore } from '../hooks/useSetlistStore';
 import { formatLocalEntry, localSetlistToSetlist, maskRemovedSongs } from '../lib/setlists';
-import { setlistNameError } from '../lib/setlistName';
 import { SongPicker } from '../components/SongPicker';
 import { Loading } from '../components/Loading';
 import { EmptyState } from '../components/EmptyState';
@@ -38,10 +35,6 @@ import { VISIBILITY } from '../lib/constants';
 interface SetlistEditViewProps {
   setlistId: number | string;
   navigate: Navigate;
-}
-
-function setlistMetadata({ name, visibility, event_date }: { name: string; visibility: boolean; event_date: string }) {
-  return { name: name.trim(), visibility: visibility ? VISIBILITY.PUBLIC : VISIBILITY.PRIVATE, event_date };
 }
 
 export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
@@ -62,34 +55,20 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   const { busy: reordering, run: runReorder } = useBusyAction();
   const focusRow = useRef<number | null>(null);
   const addSongsButton = useRef<HTMLButtonElement>(null);
-  const nameInput = useRef<HTMLInputElement>(null);
-  const { status, succeed, fail, clear } = useStatusMessage();
   const [pickerOpen, setPickerOpen] = useState(false);
-  const metadata = useForm({
-    initialValues: { name: '', visibility: false, event_date: '' },
-    validate: { name: value => setlistNameError(value, t) },
-    validateInputOnChange: ['name'],
-    onValuesChange: clear,
-  });
-  const { setValues: setMetadata, getValues: getMetadata } = metadata;
-  const queued = useRef<ReturnType<typeof setlistMetadata> | null>(null);
-  const saves = useRef<Promise<ReturnType<typeof setlistMetadata> | null>>(Promise.resolve(null));
-  const [pendingSaves, setPendingSaves] = useState(0);
-  const lastLeave = useRef(0);
-  const hasChanges = (values: typeof metadata.values) => !!setlist && (values.name !== setlist.name ||
-    (!isLocal && (values.visibility !== (setlist.visibility === VISIBILITY.PUBLIC) ||
-      values.event_date !== (setlist.event_date || ''))));
-  const dirty = hasChanges(metadata.values);
-  useDraftReloadGuard(dirty || pendingSaves > 0 || reordering);
+  const { metadata, nameInput, status, saveMeta, afterSave, saving, dirty } =
+    useSetlistMetadataSave({ setlist, setSetlist, persist: store.saveMeta, isEditable });
+  const { setValues: setMetadata } = metadata;
+  useDraftReloadGuard(dirty || saving || reordering);
 
-  const nameChanged = setlist?.name !== metadata.values.name;
-  const currentView = useRef({ id, isEditable, entries: setlist?.entries ?? [], nameChanged });
+  const preserveName = dirty || saving;
+  const currentView = useRef({ id, isEditable, entries: setlist?.entries ?? [], preserveName });
 
   const load = useCallback(async (entriesOnly = false, fallbackEntries?: Setlist['entries']) => {
     if (isLocal) {
       const sl = getOne(String(setlistId));
       if (!sl) { navigate(user ? 'setlists' : 'public-setlists', {}, { leave: true }); return; }
-      if (!entriesOnly || (!queued.current && !currentView.current.nameChanged)) {
+      if (!entriesOnly || !currentView.current.preserveName) {
         setMetadata({ name: sl.name, visibility: false, event_date: '' });
       }
       setSetlist({ ...localSetlistToSetlist(sl, sl.entries.map(formatLocalEntry)), localSource: sl });
@@ -142,8 +121,8 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   const reorderedEntries = maskRemovedSongs(orderedEntries, removedSongs);
 
   useLayoutEffect(() => {
-    currentView.current = { id, isEditable, entries: orderedEntries, nameChanged };
-  }, [id, isEditable, orderedEntries, nameChanged]);
+    currentView.current = { id, isEditable, entries: orderedEntries, preserveName };
+  }, [id, isEditable, orderedEntries, preserveName]);
 
   useEffect(() => {
     if (focusRow.current === null) return;
@@ -152,40 +131,6 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
     const button = document.querySelector<HTMLButtonElement>(`#setlist-entries [data-index="${idx}"] .card-primary-action`);
     (button ?? addSongsButton.current)?.focus();
   }, [orderedEntries]);
-
-  const saveMeta = () => {
-    if (isWriteLocked() || !setlist || metadata.validateField('name').hasError) return;
-    const values = getMetadata();
-    if (!queued.current && !hasChanges(values)) return;
-    const meta = setlistMetadata(values);
-    if (queued.current && shallowEqual(queued.current, meta)) return;
-    // Blur, date and visibility saves must reach the server in the order the user made them.
-    queued.current = meta;
-    clear();
-    setPendingSaves(count => count + 1);
-    const previous = saves.current;
-    saves.current = withReloadHeld(async () => {
-      await previous;
-      const latest = () => active.current && queued.current === meta && shallowEqual(meta, setlistMetadata(getMetadata()));
-      try {
-        await store.saveMeta(id, meta);
-        if (active.current) setSetlist(prev => prev?.id === setlist.id ? { ...prev, ...(isLocal ? { name: meta.name } : meta) } : prev);
-        if (latest()) {
-          if (getMetadata().name !== meta.name && document.activeElement !== nameInput.current) {
-            metadata.setFieldValue('name', meta.name);
-          }
-          succeed(t('setlist.saved'));
-        }
-        return meta;
-      } catch (e) {
-        if (latest()) fail(errorMessage(e, t('setlist.saveFailed')));
-        return null;
-      } finally {
-        if (queued.current === meta) queued.current = null;
-        if (active.current) setPendingSaves(count => count - 1);
-      }
-    });
-  };
 
   const deleteSetlist = () => {
     if (isWriteLocked()) return;
@@ -248,21 +193,9 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
   };
 
   const leaveWithMetadata = (leave: (sl: Setlist) => void) => {
-    if (!setlist || reordering) return;
-    if (isEditable && metadata.validateField('name').hasError) {
-      nameInput.current?.focus();
-      return;
-    }
-    if (!dirty && !pendingSaves) { leave(setlist); return; }
-    if (status?.error || !isEditable || isWriteLocked()) return;
-    saveMeta();
-    const request = ++lastLeave.current;
-    const saving = saves.current;
-    void withReloadHeld(async () => {
-      const saved = await saving;
-      if (!active.current || request !== lastLeave.current || currentView.current.entries !== orderedEntries) return;
-      if (saving !== saves.current || !saved || !shallowEqual(saved, setlistMetadata(getMetadata()))) return;
-      leave({ ...setlist, ...saved });
+    if (reordering) return;
+    afterSave(sl => {
+      if (currentView.current.entries === orderedEntries) leave(sl);
     });
   };
 
@@ -327,7 +260,7 @@ export function SetlistEditView({ setlistId, navigate }: SetlistEditViewProps) {
                     saveMeta();
                   }}>{t('setlist.restoreName')}</Button>
                 )}
-                {pendingSaves > 0 ? <Text size="sm" c="dimmed" role="status">{t('setlist.saving')}</Text> : (
+                {saving ? <Text size="sm" c="dimmed" role="status">{t('setlist.saving')}</Text> : (
                   <>
                     <StatusText status={status} />
                     {status?.error && <Button mih="var(--touch-target)" variant="default" onClick={saveMeta}>{t('common.retry')}</Button>}

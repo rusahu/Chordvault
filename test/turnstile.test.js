@@ -40,3 +40,21 @@ test('a network failure or a non JSON reply is a failed check, not a server erro
   const html = await register(request, 'turnstile-html');
   assert.deepEqual([html.status, await html.json()], [400, FAILED]);
 });
+
+test('disabled Turnstile skips verification entirely', async t => {
+  const calls = stubSiteverify(t, async () => { throw new Error('Unexpected verification'); });
+  delete process.env.TURNSTILE_SECRET_KEY;
+  const request = await serve(t, mount);
+  assert.equal((await register(request, 'turnstile-disabled')).status, 200);
+  assert.equal(calls.length, 0);
+});
+
+test('rejects missing and invalid tokens before redeeming an invitation', async t => {
+  const calls = stubSiteverify(t, async () => ({ json: async () => ({ success: false }) }));
+  const request = await serve(t, mount);
+  for (const turnstile_token of [undefined, 'rejected']) {
+    const response = await request('/api/auth/redeem-invite', { method: 'POST', body: { code: 'unused', turnstile_token } });
+    assert.deepEqual([response.status, await response.json()], [400, FAILED]);
+  }
+  assert.equal(calls.length, 1);
+});

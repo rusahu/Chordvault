@@ -1,6 +1,7 @@
 import { screen, render, fireEvent, waitFor, within } from '@testing-library/react';
 import { McpTokenSettings } from '../McpTokenSettings';
 const { api } = vi.hoisted(() => ({ api: vi.fn() }));
+vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 vi.mock('../../hooks/useApi', () => ({ useApi: () => api }));
 vi.mock('../../context/OfflineContext', () => ({ useOffline: () => ({ readOnly: false }) }));
 
@@ -150,4 +151,41 @@ it('offers OAuth and token setup without registering an app from Settings', asyn
   }
   expect(screen.queryByText('Set up Claude OAuth')).toBeNull();
   expect(api.mock.calls.every(([method]) => method === 'GET')).toBe(true);
+});
+
+it.each(['token', 'app'])('keeps a revoked %s removed when refreshing fails and allows retry', async kind => {
+  const item = { id: 'key1', name: 'Practice', scopes: ['songs:read'], origins: [], created_at: '2026-12-23' };
+  api.mockResolvedValueOnce({ enabled: true, tokens: kind === 'token' ? [item] : [] })
+    .mockResolvedValueOnce({ connections: kind === 'app' ? [item] : [] })
+    .mockResolvedValueOnce({ success: true })
+    .mockRejectedValueOnce(new Error('Offline'));
+  render(<McpTokenSettings />);
+  fireEvent.click(await screen.findByRole('button', { name: kind === 'token' ? 'Revoke' : 'Disconnect Practice' }));
+  fireEvent.click(await screen.findByRole('button', { name: kind === 'token' ? 'Confirm revoke' : 'Disconnect' }));
+  const retry = await screen.findByRole('button', { name: 'Retry' });
+  expect(screen.queryByText('Practice')).toBeNull();
+  fireEvent.click(retry);
+  await waitFor(() => expect(screen.queryByText('Retry')).toBeNull());
+  expect(api.mock.calls.filter(([method]) => method === 'DELETE')).toHaveLength(1);
+});
+
+it('keeps the token if revocation fails', async () => {
+  api.mockResolvedValueOnce({ enabled: true, tokens: [{ id: 'key1', name: 'Practice', scopes: [] }] })
+    .mockResolvedValueOnce({ connections: [] }).mockRejectedValueOnce(new Error('Denied'));
+  render(<McpTokenSettings />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Revoke' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Confirm revoke' }));
+  await waitFor(() => expect(api).toHaveBeenCalledWith('DELETE', '/api/settings/mcp-tokens/key1'));
+  expect(screen.getByText('Practice')).toBeVisible();
+});
+
+it('keeps a newly issued secret available when the next read fails', async () => {
+  render(<McpTokenSettings />);
+  fireEvent.change(await screen.findByLabelText('Token name'), { target: { value: 'Practice' } });
+  api.mockResolvedValueOnce({ secret: 'once-only' }).mockRejectedValueOnce(new Error('Offline'));
+  fireEvent.click(screen.getByRole('button', { name: 'Create token' }));
+  await screen.findByText('Could not load MCP settings.');
+  expect(screen.getByDisplayValue('once-only')).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+  expect(await screen.findByRole('button', { name: 'Retry' })).toBeVisible();
 });

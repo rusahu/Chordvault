@@ -12,6 +12,16 @@ test('dates must be real calendar dates', () => {
   for (const value of ['2026-02-31','2025-02-29','2026-13-01',{},null]) assert.equal(isValidDate(value),false);
   assert.equal(isValidDate('2024-02-29'),true);
 });
+test('setlist fields preserve trimming, length boundaries and the first error', () => {
+  const { MAX_SETLIST_NAME } = require('../lib/constants').LIMITS;
+  const name = 'a'.repeat(MAX_SETLIST_NAME);
+  assert.equal(validateSetlistInput(' ' + name + ' ', '', 'private'), null);
+  assert.equal(validateSetlistInput(name + 'a', 'bad', false), `Name too long (max ${MAX_SETLIST_NAME} characters)`);
+  assert.equal(validateSetlistInput(' ', 'bad', false), 'Name is required');
+  assert.equal(validateSetlistInput(name, '2025-02-29', false), 'Invalid date (use YYYY-MM-DD)');
+  assert.equal(validateSetlistInput(name, null, null), 'Visibility must be "public" or "private"');
+});
+
 test('validators reject malformed field types instead of throwing', () => {
   for (const value of [123,true,[],{}]) {
     assert.ok(validateUserCredentials(value,'password123'));

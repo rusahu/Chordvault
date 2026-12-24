@@ -46,6 +46,14 @@ test('malformed write fields return 400 without changing songs', async t => {
   assert.deepEqual(db.prepare('SELECT * FROM songs WHERE id=?').get(id),before);
 });
 
+test('REST accepts an empty date to clear a scheduled setlist', async t => {
+  const request = await serve(t, mount);
+  const save = event_date => request('/api/setlists/' + sl, { ...admin, method: 'PUT', body: { name: 'Service', event_date } });
+  assert.equal((await save('2028-02-29')).status, 200);
+  assert.equal((await save('')).status, 200);
+  assert.equal(db.prepare('SELECT event_date FROM setlists WHERE id = ?').get(sl).event_date, null);
+});
+
 test('invalid list query types and pagination are rejected', async t => {
   t.mock.method(console,'error',()=>{});
   const request=await serve(t,mount);
