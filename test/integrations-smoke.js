@@ -1,5 +1,6 @@
-/* global indexedDB */
+/* global window */
 const assert = require('node:assert/strict');
+const { installOfflineReader } = require('./helpers/offline-db');
 const { listen } = require('./helpers/http');
 const { randomUUID, randomBytes, createHash } = require('node:crypto');
 const { Client, StreamableHTTPClientTransport } = require('@modelcontextprotocol/client');
@@ -23,6 +24,7 @@ async function checkSettings(browser, base) {
   assert.equal(response.status, 200);
   const account = await signIn(base, credentials);
   const context = await newAppContext(browser, { account });
+  await installOfflineReader(context);
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
   step = 'create personal token';
@@ -99,18 +101,11 @@ async function checkWrite(page, url) {
     const refreshed = page.waitForResponse(r => r.url().endsWith('/api/offline-library') && r.status() === 200);
     await button(page, 'Refresh now').click();
     await refreshed;
-    await page.waitForFunction(id => new Promise(resolve => {
-      const open = indexedDB.open('chordvault-offline');
-      open.onsuccess = () => {
-        const library = open.result;
-        const request = library.transaction('setlists').objectStore('setlists').get(id);
-        request.onsuccess = () => {
-          const entry = request.result?.entries?.[0];
-          resolve(entry?.title === 'Updated 恩典' && entry?.target_key === 'A');
-          library.close();
-        };
-      };
-    }), list.id, { timeout: 8000 });
+    await page.waitForFunction(async id => {
+      const list = await window.readOfflineRecord('setlists', id);
+      const entry = list?.entries?.[0];
+      return entry?.title === 'Updated 恩典' && entry?.target_key === 'A';
+    }, list.id, { timeout: 8000 });
   } finally { await client.close(); }
   await button(page, 'Revoke').click();
   await button(page, 'Confirm revoke').click();

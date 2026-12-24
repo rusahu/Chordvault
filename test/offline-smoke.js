@@ -1,5 +1,6 @@
-/* global window, document, navigator, Event, PerformanceObserver, localStorage, indexedDB, caches */
+/* global window, document, navigator, Event, PerformanceObserver, localStorage, caches */
 const assert = require('node:assert/strict');
+const { installOfflineReader } = require('./helpers/offline-db');
 const { checkActionBar } = require('./action-bars');
 const { mkdtempSync, mkdirSync, rmSync, readFileSync, writeFileSync } = require('node:fs');
 const { tmpdir } = require('node:os');
@@ -114,6 +115,7 @@ async function run() {
         { name: 'cv_local_setlists', value: JSON.stringify([{ id: 'local_offline', name: 'Local practice', entries: [{ song_id: 125, title: 'Practice 125' }, { song_id: 999, title: 'Missing fixture' }, { song_id: 126, title: '喜樂 測試' }] }]) },
       ] }] },
     });
+    await installOfflineReader(context);
     const tlsPort = tlsServer?.address().port;
     const setDisconnected = async offline => {
       if (!tlsServer) return context.setOffline(offline);
@@ -338,18 +340,10 @@ async function run() {
     await setDisconnected(false);
     await page.goto(base + '/#settings');
     await page.getByRole('button', { name: 'Refresh now' }).click();
-    await page.waitForFunction(() => new Promise(resolve => {
-      const open = indexedDB.open('chordvault-offline');
-      open.onsuccess = () => {
-        const db = open.result;
-        const request = db.transaction('state').objectStore('state').get('current');
-        request.onsuccess = () => {
-          const state = request.result;
-          resolve(state?.checkedAt && !state.pending?.length && !state.fullRefresh);
-          db.close();
-        };
-      };
-    }));
+    await page.waitForFunction(async () => {
+      const state = await window.readOfflineRecord('state', 'current');
+      return state?.checkedAt && !state.pending?.length && !state.fullRefresh;
+    });
     await setDisconnected(true);
     const privateTab = await context.newPage();
     await privateTab.goto(`${base}/#song/124`);
@@ -371,10 +365,7 @@ async function run() {
     }
     await privateTab.close();
     await page.waitForFunction(() => localStorage.getItem('cv_user') === null);
-    await page.waitForFunction(() => new Promise(resolve => {
-      const open = indexedDB.open('chordvault-offline');
-      open.onsuccess = () => { const db = open.result; const request = db.transaction('songs').objectStore('songs').count(); request.onsuccess = () => { resolve(request.result === 0); db.close(); }; };
-    }));
+    await page.waitForFunction(async () => (await window.countOfflineRecords('songs')) === 0);
     await setDisconnected(false);
     db.prepare('UPDATE users SET password_hash=? WHERE id=?').run(require('bcryptjs').hashSync('offline-test-password', 4), other);
     await page.goto(base + '/#auth');

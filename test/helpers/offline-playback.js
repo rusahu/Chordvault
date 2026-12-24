@@ -1,4 +1,4 @@
-/* global indexedDB */
+/* global window */
 const assert = require('node:assert/strict');
 
 async function checkPlaybackSelection({ page, base, db, setDisconnected }) {
@@ -35,14 +35,10 @@ async function checkPlaybackSelection({ page, base, db, setDisconnected }) {
     remove.run(extra);
     await page.goto(base + '/#settings');
     await page.getByRole('button', { name: 'Refresh now' }).click();
-    await page.waitForFunction(({ setlist, extra }) => new Promise(resolve => {
-      const request = indexedDB.open('chordvault-offline');
-      request.onsuccess = () => {
-        const db = request.result;
-        const row = db.transaction('setlists').objectStore('setlists').get(setlist);
-        row.onsuccess = () => { resolve(row.result && !row.result.entries.some(e => e.entry_id === extra)); db.close(); };
-      };
-    }), { setlist, extra });
+    await page.waitForFunction(async ({ setlist, extra }) => {
+      const list = await window.readOfflineRecord('setlists', setlist);
+      return list && !list.entries.some(entry => entry.entry_id === extra);
+    }, { setlist, extra });
     await page.goto(address + '/play?entry=' + extra);
     await page.getByRole('button', { name: 'Back to setlist', exact: true }).click();
     await page.locator('.setlist-song-item').first().waitFor();
