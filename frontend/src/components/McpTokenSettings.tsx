@@ -1,3 +1,4 @@
+import { useI18n } from '../context/I18nContext';
 import { Button, Stack, Text } from '@mantine/core';
 import { useSettingLoad } from '../hooks/useSettingLoad';
 import { useBusyAction } from '../hooks/useBusyAction';
@@ -10,6 +11,7 @@ import { McpConnectedApps } from './McpConnectedApps';
 import { McpPersonalAccessTokens } from './McpPersonalAccessTokens';
 
 export function McpTokenSettings() {
+  const { t } = useI18n();
   const { readOnly } = useOffline();
   const call = useApi();
   const settings = useSettingLoad(getMcpSettings);
@@ -26,16 +28,16 @@ export function McpTokenSettings() {
   const data = settings.data;
   if (!data && settings.state === 'loading') return null;
   const error = settings.state === 'error' && <>
-    <Text size="sm">Could not load MCP settings.</Text><Button variant="default" onClick={settings.retry}>Retry</Button>
+    <Text size="sm">{t('mcp.loadFailed')}</Text><Button variant="default" onClick={settings.retry}>{t('common.retry')}</Button>
   </>;
-  if (!data) return <SettingsSection title="Integrations">{error}</SettingsSection>;
+  if (!data) return <SettingsSection title={t('mcp.integrations')}>{error}</SettingsSection>;
   if (!error && !data.enabled && !data.tokens.length && !data.connections.length) return null;
   const disabled = action.busy || readOnly;
-  return <SettingsSection title="Integrations">
+  return <SettingsSection title={t('mcp.integrations')}>
     <Stack gap="sm">
       {error}
       {data.enabled ? <McpClientSetup endpoint={data.endpoint} />
-        : <Text size="sm">MCP is disabled. You can still revoke access.</Text>}
+        : <Text size="sm">{t('mcp.disabled')}</Text>}
       <McpConnectedApps enabled={data.enabled} disabled={disabled} connections={data.connections}
         onDisconnect={id => perform(() => disconnectApp(call, id), {
           ...data, connections: data.connections.filter(app => app.id !== id),

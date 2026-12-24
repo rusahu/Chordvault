@@ -1,3 +1,4 @@
+import { useI18n } from '../context/I18nContext';
 import { useEditorSave } from '../hooks/useEditorSave';
 import { useOffline, useOfflineActivity } from '../context/OfflineContext';
 import { Button, Group, Title, Text, Paper } from '@mantine/core';
@@ -17,6 +18,7 @@ interface CorrectionViewProps {
 }
 
 export function CorrectionView({ songId, navigate }: CorrectionViewProps) {
+  const { t } = useI18n();
   const apiCall = useApi();
   const { readOnly } = useOffline();
   useOfflineActivity(true);
@@ -45,7 +47,7 @@ export function CorrectionView({ songId, navigate }: CorrectionViewProps) {
       const prepared = requirePreparedSong(content, { requireLanguage: false });
       await apiCall('POST', `/api/songs/${songId}/correction`, { content: prepared.content });
     }, () => {
-      toast('Correction submitted for review', 'success');
+      toast(t('correction.submitted'), 'success');
       navigate('song-view', { id: String(songId) }, { leave: true });
     });
   };
@@ -53,18 +55,18 @@ export function CorrectionView({ songId, navigate }: CorrectionViewProps) {
   return (
     <div inert={saving}>
       <Group className="action-bar" mb="lg">
-        <BackButton onClick={() => navigate('song-view', { id: String(songId) }, { leave: true })}>Cancel</BackButton>
-        <Title order={2} size="h3" flex="1 1 160px">Submit Correction</Title>
-        <Button size="xs" disabled={readOnly} onClick={submit}>Submit</Button>
+        <BackButton onClick={() => navigate('song-view', { id: String(songId) }, { leave: true })}>{t('common.cancel')}</BackButton>
+        <Title order={2} size="h3" flex="1 1 160px">{t('correction.title')}</Title>
+        <Button size="xs" disabled={readOnly} onClick={submit}>{t('correction.submit')}</Button>
       </Group>
       <Text size="sm" c="dimmed" mb="sm">
-        Edit the chords below. Your correction will be reviewed by the song owner before being applied.
+        {t('correction.instructions')}
       </Text>
       <Paper withBorder radius="md" mb="sm" style={{ overflow: 'clip' }}>
           <CodeMirrorEditor
             value={content}
             onChange={setContent}
-            placeholder="Corrected chord sheet..."
+            placeholder={t('correction.placeholder')}
           />
       </Paper>
     </div>

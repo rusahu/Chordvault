@@ -60,7 +60,7 @@ export function SetlistEntryEditor({ ref, blockHash, setlistId, entry, onSaved, 
       <Paper withBorder radius="md" style={{ overflow: 'clip' }}>
         {/* Stays mounted in Move chords mode: the move view edits through it, and its undo history survives. */}
         <div hidden={mode === 'move'}>
-          <CodeMirrorEditor value={content} onChange={setContent} ariaLabel="Setlist chord sheet" autoFocus onViewReady={setEditorView} />
+          <CodeMirrorEditor value={content} onChange={setContent} ariaLabel={t('setlist.chordSheet')} autoFocus onViewReady={setEditorView} />
         </div>
         {mode === 'move' && editorView && <MoveChordsView view={editorView} content={content} />}
       </Paper>

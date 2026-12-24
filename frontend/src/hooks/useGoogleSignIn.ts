@@ -1,3 +1,4 @@
+import { useI18n } from '../context/I18nContext';
 import { useEffect, useState } from 'react';
 import { api } from '../lib/api';
 import { errorMessage } from '../lib/errors';
@@ -12,6 +13,7 @@ interface GoogleRequest {
 }
 
 export function useGoogleSignIn(complete: (account: User) => Promise<void>, setError: (message: string) => void) {
+  const { t } = useI18n();
   const [unlinked, setUnlinked] = useState(false);
 
   useEffect(() => {
@@ -23,13 +25,13 @@ export function useGoogleSignIn(complete: (account: User) => Promise<void>, setE
       return;
     }
     if (status !== 'google') {
-      setError(status === 'cancelled' ? 'Google sign-in was cancelled.' : 'Could not complete Google sign-in. Please try again.');
+      setError(status === 'cancelled' ? t('auth.googleCancelled') : t('auth.googleFailed'));
       return;
     }
     void api<User>('GET', '/api/auth/session').then(complete).catch(e => setError(errorMessage(e)));
-  }, [complete, setError]);
+  }, [complete, setError, t]);
 
-  async function start({ tab, enrolling, username, inviteCode, turnstileToken }: GoogleRequest) {
+  async function startGoogle({ tab, enrolling, username, inviteCode, turnstileToken }: GoogleRequest) {
     const intent = enrolling ? 'enroll' : tab === 'login' ? 'login' : 'register';
     const body = intent === 'register'
       ? { intent, username, code: tab === 'invite' ? inviteCode : undefined, turnstile_token: turnstileToken }
@@ -40,5 +42,5 @@ export function useGoogleSignIn(complete: (account: User) => Promise<void>, setE
     location.assign(url);
   }
 
-  return { start, unlinked, clearUnlinked: () => setUnlinked(false) };
+  return { startGoogle, unlinked, clearUnlinked: () => setUnlinked(false) };
 }

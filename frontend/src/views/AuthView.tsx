@@ -18,7 +18,7 @@ interface AuthViewProps {
 
 export function AuthView({ navigate }: AuthViewProps) {
   const { login } = useAuth();
-  const { t } = useI18n();
+  const { t, tReplace } = useI18n();
   const [tab, setTab] = useState<'login' | 'register' | 'invite'>('login');
   const [enrolling, setEnrolling] = useState(false);
   const [email, setEmail] = useState('');
@@ -55,7 +55,7 @@ export function AuthView({ navigate }: AuthViewProps) {
     } else navigate('browse', {}, { leave: true });
   }, [login, navigate]);
 
-  const { start, unlinked, clearUnlinked } = useGoogleSignIn(complete, setError);
+  const { startGoogle, unlinked, clearUnlinked } = useGoogleSignIn(complete, setError);
   const submitAction = (action: () => Promise<void>) => run(async () => {
     setError('');
     clearUnlinked();
@@ -68,7 +68,7 @@ export function AuthView({ navigate }: AuthViewProps) {
     }
   });
 
-  const startGoogle = () => submitAction(() => start({ tab, enrolling, username, inviteCode, turnstileToken }));
+  const submitGoogle = () => submitAction(() => startGoogle({ tab, enrolling, username, inviteCode, turnstileToken }));
   const submit = () => submitAction(async () => {
     if (config.passwordEnabled === false || (enrolling && config.googleEnabled)) return;
     if (enrolling) {
@@ -107,32 +107,32 @@ export function AuthView({ navigate }: AuthViewProps) {
           <TextInput mb={14} label={<>{t('auth.inviteCode')}</>} type="text" ref={inviteRef} {...form.getInputProps('inviteCode')} placeholder={t('auth.inviteCodePlaceholder')} autoComplete="off" />
         )}
         {unlinked && tab === 'login' && <Text size="sm" role="alert" c="red" mb="md">
-          This Google account is not linked. {passwords
-            ? 'Sign in with your ChordVault username and password first, then choose Link Google.'
-            : 'Try the Google account you linked to ChordVault or contact the library owner.'}
+          {t('auth.notLinked')} {passwords
+            ? t('auth.unlinkedPassword')
+            : t('auth.unlinkedGoogle')}
         </Text>}
         {dualLogin && !unlinked && <Box mb="md">
-          <Text size="sm" fw={600}>First time linking Google?</Text>
-          <Text size="sm">Sign in with your ChordVault username and password below. Then choose <strong>Link Google</strong>.</Text>
+          <Text size="sm" fw={600}>{t('auth.firstLink')}</Text>
+          <Text size="sm">{t('auth.firstLinkHelp')} <strong>{t('auth.linkGoogle')}</strong>.</Text>
         </Box>}
         {enrolling && <Text size="sm" mb="md">
-          {config.googleEnabled ? 'Choose the Google account you want to use for future sign-ins.' : 'Add an email to finish upgrading your account.'}
-          {' '}Your songs, setlists and settings will stay with {username}. Your public name will be {username} until you change it in Settings.
+          {config.googleEnabled ? t('auth.chooseGoogle') : t('auth.addEmail')}
+          {' '}{tReplace('auth.keepLibrary', { username })}{' '}{tReplace('auth.publicName', { username })}
         </Text>}
         {!enrolling && (passwords || tab !== 'login') && <TextInput mb={14} label={<>{t('auth.username')}</>} type="text" ref={userRef} id="auth-user" {...form.getInputProps('username')} placeholder={t('auth.usernamePlaceholder')} autoComplete="username" />}
-        {showPasswordForm && (tab !== 'login' || enrolling) && <TextInput mb={14} label="Email" type="email" value={email} onChange={e => setEmail(e.currentTarget.value)} autoComplete="email" />}
+        {showPasswordForm && (tab !== 'login' || enrolling) && <TextInput mb={14} label={t('auth.email')} type="email" value={email} onChange={e => setEmail(e.currentTarget.value)} autoComplete="email" />}
         {showPasswordForm && !enrolling && <PasswordInput mb={14} label={<>{t('auth.password')}</>} {...form.getInputProps('password')} placeholder="••••••••" autoComplete={tab === 'login' ? 'current-password' : 'new-password'} />}
         {config.turnstileSiteKey && tab !== 'login' && !enrolling && (
           <Turnstile key={tab + challenge} siteKey={config.turnstileSiteKey} onTokenChange={setTurnstileToken} />
         )}
         {showPasswordForm && <Button fullWidth id="auth-submit" mt={8} type="submit" loading={submitting} disabled={submitting}>
-          {enrolling ? 'Finish upgrade' : tab === 'invite' ? t('auth.createAccount') : (tab === 'login' || !showTabs ? t('auth.signIn') : t('auth.createAccount'))}
+          {enrolling ? t('auth.finishUpgrade') : tab === 'invite' ? t('auth.createAccount') : (tab === 'login' || !showTabs ? t('auth.signIn') : t('auth.createAccount'))}
         </Button>}
-        {dualLogin && <Divider label="Already linked?" my="md" />}
-        {config.googleEnabled && <Button fullWidth variant={showPasswordForm ? 'default' : 'filled'} mt={dualLogin ? 0 : 8} type="button" loading={submitting} onClick={startGoogle}>
-          {enrolling ? 'Link Google' : 'Continue with Google'}
+        {dualLogin && <Divider label={t('auth.alreadyLinked')} my="md" />}
+        {config.googleEnabled && <Button fullWidth variant={showPasswordForm ? 'default' : 'filled'} mt={dualLogin ? 0 : 8} type="button" loading={submitting} onClick={submitGoogle}>
+          {enrolling ? t('auth.linkGoogle') : t('auth.continueGoogle')}
         </Button>}
-        {enrolling && <Button fullWidth variant="subtle" mt="xs" onClick={() => { setEnrolling(false); form.reset(); setError(''); }}>Back to sign in</Button>}
+        {enrolling && <Button fullWidth variant="subtle" mt="xs" onClick={() => { setEnrolling(false); form.reset(); setError(''); }}>{t('auth.backToLogin')}</Button>}
         {showInviteLink && (
           <Button variant="default" fullWidth mt={10} onClick={() => setTab('invite')}>{t('auth.haveInvite')}</Button>
         )}
