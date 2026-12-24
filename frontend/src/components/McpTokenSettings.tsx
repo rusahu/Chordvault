@@ -42,11 +42,11 @@ export function McpTokenSettings() {
     setAmount(defaults[next]);
   }
 
-  function perform(task: () => Promise<unknown>) {
+  function perform(task: () => Promise<unknown>, next = settings.data) {
     if (readOnly || !action.active.current) return;
     void action.run(async () => {
       await task();
-      if (action.active.current) settings.retry();
+      if (action.active.current && next) settings.refresh(next);
     });
   }
   const create = () => perform(async () => {
@@ -60,13 +60,15 @@ export function McpTokenSettings() {
   });
   const data = settings.data;
   if (!data && settings.state === 'loading') return null;
-  if (!data && settings.state === 'error') return <SettingsSection title="Integrations">
+  const error = settings.state === 'error' && <>
     <Text size="sm">Could not load MCP settings.</Text><Button variant="default" onClick={settings.retry}>Retry</Button>
-  </SettingsSection>;
-  if (!data || (!data.enabled && !data.tokens.length && !data.connections.length)) return null;
+  </>;
+  if (!data) return <SettingsSection title="Integrations">{error}</SettingsSection>;
+  if (!error && !data.enabled && !data.tokens.length && !data.connections.length) return null;
   const disabled = action.busy || readOnly;
   return <SettingsSection title="Integrations">
     <Stack gap="sm">
+      {error}
       {data.enabled ? <McpClientSetup endpoint={data.endpoint} />
         : <Text size="sm">MCP is disabled. You can still revoke access.</Text>}
       {(data.enabled || data.connections.length > 0) && <>
@@ -83,7 +85,7 @@ export function McpTokenSettings() {
           <Text size="xs">{app.scopes.filter(scope => scope !== 'offline_access').join(', ')}</Text>
           <Text size="xs">{app.expires_at ? 'Expires ' + new Date(app.expires_at).toLocaleString() : 'Until disconnected'}</Text>
           <Text size="xs" c="dimmed">Connected {new Date(app.created_at).toLocaleDateString()} · Last used {app.last_used_at ? new Date(app.last_used_at).toLocaleString() : 'never'}</Text></div>
-        <Button variant="default" aria-label={'Disconnect ' + app.name} disabled={disabled} onClick={() => confirmAction('Disconnect ' + app.name + '?', () => perform(() => disconnectApp(call, app.id)),
+        <Button variant="default" aria-label={'Disconnect ' + app.name} disabled={disabled} onClick={() => confirmAction('Disconnect ' + app.name + '?', () => perform(() => disconnectApp(call, app.id), { ...data, connections: data.connections.filter(item => item.id !== app.id) }),
           { labels: { confirm: 'Disconnect', cancel: 'Cancel' } })}>Disconnect</Button>
       </Group>)}
       {(data.enabled || data.tokens.length > 0) && <>
@@ -94,7 +96,7 @@ export function McpTokenSettings() {
       {data.tokens.map(token => <Group key={token.id} justify="space-between">
         <div><Text fw={600}>{token.name}</Text><Text size="xs">{token.scopes.join(', ')}</Text>
           <Text size="xs" c="dimmed">{token.expires_at ? 'Expires ' + new Date(token.expires_at).toLocaleDateString() : 'Never expires'} · Last used {token.last_used_at ? new Date(token.last_used_at).toLocaleString() : 'never'}</Text></div>
-        <Button color="red" variant="subtle" disabled={disabled} onClick={() => confirmAction('Revoke access for ' + token.name + '?', () => perform(() => revokeMcpToken(call, token.id)),
+        <Button color="red" variant="subtle" disabled={disabled} onClick={() => confirmAction('Revoke access for ' + token.name + '?', () => perform(() => revokeMcpToken(call, token.id), { ...data, tokens: data.tokens.filter(item => item.id !== token.id) }),
           { labels: { confirm: 'Confirm revoke', cancel: 'Cancel' } })}>Revoke</Button>
       </Group>)}
       {data.enabled && <>
