@@ -6,7 +6,16 @@
 
 <p align="center">
   A self-hosted chord sheet library for musicians and worship teams.<br>
-  Keep one chart, choose a different key for each setlist and play offline.
+  Store, transpose, and perform your chord sheets from any device, online or offline.
+</p>
+
+<p align="center">
+  <a href="https://github.com/rusahu/Chordvault/releases/latest"><img src="https://img.shields.io/github/v/release/rusahu/Chordvault?logo=github" alt="Latest release"></a>
+  <a href="https://github.com/rusahu/Chordvault/actions/workflows/ci.yml"><img src="https://github.com/rusahu/Chordvault/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI on main"></a>
+  <a href="docs/CONTRIBUTING.md#local-development"><img src="https://img.shields.io/badge/Node.js-26-339933?logo=nodedotjs&amp;logoColor=white" alt="Node.js 26"></a>
+  <a href="docs/SELF_HOSTING.md#back-up-and-upgrade"><img src="https://img.shields.io/badge/SQLite-003B57?logo=sqlite&amp;logoColor=white" alt="SQLite"></a>
+  <a href="#quick-start"><img src="https://img.shields.io/badge/Docker-2496ED?logo=docker&amp;logoColor=white" alt="Docker"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-AGPL--3.0%2B-blue" alt="AGPL-3.0 or later"></a>
 </p>
 
 <p align="center">
