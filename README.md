@@ -71,7 +71,6 @@ Offline access needs HTTPS (or localhost). The app and fonts take about 22 MB be
 - **Rich chord editor:** CodeMirror 6 with ChordPro syntax highlighting (chords, sections, and directives each colored distinctly) + live preview side-by-side on desktop, tabbed on mobile
 - **Advanced search:** find songs by title, artist, or **lyrics** using SQLite FTS5 (full-text search). Powered by a `trigram` tokenizer for excellent CJK (Chinese, Japanese, Korean) support. Search your own library on the "My Songs" page or browse public songs.
 - **Multi-format input:** paste ChordPro, chords-over-lyrics, or Ultimate Guitar. Auto-detected on save.
-- **OCR (image/PDF → chord sheet):** snap a photo, pick an image, or upload a PDF. Gemini 4 Hydrogen extracts the text by default, then you review the result and use conversational refinement to fix any mistakes before saving (e.g. "move the G chord to the next word", "verse 2 should be Am not Em"). Choose your preferred Gemini model in Settings or per-extraction in the OCR modal. Works with CJK languages (Chinese, Japanese, Korean) and other non-Latin scripts.
 - **Key picker:** tap the current key to see all 12 keys, tap any key to transpose instantly
 - **Number notation:** toggle to convert chords to numbers (1, 4, 5), independent of key
 - **Song versioning:** multiple arrangements per song, each optionally linked to a YouTube video
@@ -122,13 +121,12 @@ services:
     volumes:
       - ./data:/app/data
     environment:
-      - JWT_SECRET=${JWT_SECRET:?Set JWT_SECRET}
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET}
       - BETTER_AUTH_URL=http://localhost:3100
     restart: unless-stopped
 ```
 
-2. Set both secrets in a private `.env` file beside the Compose file. Generate each separately with `openssl rand -hex 32`. For an existing installation, first follow [Upgrading accounts](#upgrading-accounts). Then start the service.
+2. Set `BETTER_AUTH_SECRET` in a private `.env` file beside the Compose file. Generate it with `openssl rand -hex 32`. For an existing installation, first follow [Upgrading accounts](#upgrading-accounts). Then start the service.
 
 ```bash
 docker compose up -d
@@ -151,7 +149,7 @@ docker compose up -d
 git clone https://github.com/rusahu/chordvault.git
 cd chordvault
 cp .env.example .env
-# Set separate random values for JWT_SECRET and BETTER_AUTH_SECRET
+# Generate BETTER_AUTH_SECRET with openssl rand -hex 32
 docker compose up -d
 ```
 
@@ -165,7 +163,7 @@ cd chordvault
 npm install
 cd frontend && npm install && npm run build && cd ..
 cp .env.example .env
-# Set separate random values for JWT_SECRET and BETTER_AUTH_SECRET
+# Generate BETTER_AUTH_SECRET with openssl rand -hex 32
 node server.js
 ```
 
@@ -196,7 +194,6 @@ A pre-commit hook (via Husky) automatically runs lint on staged files, TypeScrip
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `JWT_SECRET` | required | Existing Gemini encryption secret. Keep it unchanged on upgrade. |
 | `BETTER_AUTH_SECRET` | required | Independent random secret of at least 32 characters |
 | `BETTER_AUTH_URL` | `http://localhost:3100` | Exact origin users visit, including the port if needed |
 | `AUTH_PASSWORD_ENABLED` | `true` | Enable username and password sign-in |
@@ -210,12 +207,10 @@ A pre-commit hook (via Husky) automatically runs lint on staged files, TypeScrip
 
 > **Registration** is disabled by default on fresh installs. The first user to register becomes the owner. After that, the owner enables registration from the admin panel or generates invite codes.
 
-> **Gemini API key** for Smart OCR is configured per-user in Settings (not an env var). Keys are stored AES-256-GCM encrypted, derived from `JWT_SECRET`. Users can also customize the OCR prompt and default Gemini model from Settings.
-
 ## Upgrading accounts
 
 1. Finish any pending edits and close old tabs. Stop writes, back up the whole data directory and the existing environment file, and keep the previous image. Use a consistent SQLite backup or stop the service before copying its files. Rehearse on a copy first.
-2. Keep `JWT_SECRET` unchanged so stored Gemini keys still decrypt. Generate a separate `BETTER_AUTH_SECRET` with `openssl rand -hex 32`. Keep it stable and back it up with the database. Changing it can invalidate sessions and make encrypted provider credentials unreadable.
+2. Keep your existing `BETTER_AUTH_SECRET`. If upgrading from v1, generate a new one with `openssl rand -hex 32`. Keep it stable and back it up with the database. Changing it can invalidate sessions and make encrypted provider credentials unreadable.
 3. Start with password sign-in enabled and MCP off. Existing users sign in with their exact username and password once. With password-only login, enter an email to finish enrollment. For dual login, enable Google first and choose **Link Google** during enrollment. Your songs, setlists, role and settings keep their existing account ID. You can change your display name in **Settings → Public profile**.
 4. For Google, create a web client with the exact redirect URI `https://music.example.org/api/auth/callback/google`, replacing the origin with your own. Set both Google credentials and enable Google sign-in. An already enrolled password user can link Google in Settings using the same verified email. Never register a second account to migrate a library.
 5. Before turning off passwords, every active account including the owner must sign out and sign back in with Google. Check the library and Google sign-in status in Settings. The server refuses Google-only startup while accounts are pending. If it refuses, restore password sign-in and restart. Keep an owner recovery method and a tested backup. Re-enabling passwords helps only accounts with a password.
@@ -345,8 +340,6 @@ C                G
 When I find myself in times of trouble
 ```
 
-**Image or PDF (via OCR):** Use the "Import from image or PDF" button in the song editor to extract text from a photo or PDF of a chord sheet. After extraction, use the built-in chat to refine the result: describe what's wrong and Gemini will fix it. Requires a Gemini API key (configured in Settings). Max file size: 18MB.
-
 A live format badge in the editor shows which format was detected. The editor itself is CodeMirror 6 with ChordPro syntax highlighting, and the right pane shows a live rendered preview that updates as you type.
 
 </details>
@@ -438,25 +431,10 @@ A live format badge in the editor shows which format was detected. The editor it
 | DELETE | `/api/setlists/:setlistId/entries/:entryId` | Yes | Remove entry |
 | PUT | `/api/setlists/:id/reorder` | Yes | Reorder entries |
 
-### OCR
-
-| Method | Endpoint | Auth | Description |
-|--------|----------|------|-------------|
-| POST | `/api/ocr/gemini` | Yes | Extract text from image/PDF via Gemini |
-| POST | `/api/ocr/gemini/refine` | Yes | Refine OCR result via multi-turn conversation |
-
 ### Settings
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
-| GET | `/api/settings/gemini-key` | Yes | Check if Gemini key is set |
-| PUT | `/api/settings/gemini-key` | Yes | Save encrypted Gemini API key |
-| DELETE | `/api/settings/gemini-key` | Yes | Remove Gemini API key |
-| GET | `/api/settings/ocr-prompt` | Yes | Get custom OCR prompt (or null) + default |
-| PUT | `/api/settings/ocr-prompt` | Yes | Save custom OCR prompt |
-| DELETE | `/api/settings/ocr-prompt` | Yes | Reset to default OCR prompt |
-| GET | `/api/settings/ocr-model` | Yes | Get preferred model + available models |
-| PUT | `/api/settings/ocr-model` | Yes | Save default OCR model preference |
 | GET | `/api/settings/languages` | Yes | Get preferred languages |
 | PUT | `/api/settings/languages` | Yes | Save preferred languages |
 
