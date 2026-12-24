@@ -134,8 +134,6 @@
 
   "settings.passwordMinimum": "At least {count} characters",
   "settings.languagesLoadError": "Could not load your languages.",
-  "settings.modelLoadError": "Could not load the OCR model.",
-  "settings.promptLoadError": "Could not load the OCR prompt.",
 
   "common.loading": "Loading...",
   "common.retry": "Retry",

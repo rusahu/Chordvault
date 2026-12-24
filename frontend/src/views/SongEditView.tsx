@@ -1,8 +1,6 @@
 import { useEditorSave } from '../hooks/useEditorSave';
-import { useOffline, useOfflineActivity } from '../context/OfflineContext';
-import { useDisclosure } from '@mantine/hooks';
 import { Badge, Tabs, Switch, Button, TextInput, SegmentedControl, SimpleGrid, Stack, Group, Text, Box, Input, NumberInput } from '@mantine/core';
-import { IconCamera, IconLock } from '@tabler/icons-react';
+import { IconLock } from '@tabler/icons-react';
 import { useState, useEffect } from 'react';
 import { flushSync } from 'react-dom';
 import { useApi } from '../hooks/useApi';
@@ -13,19 +11,17 @@ import { confirmAction, notifyError } from '../lib/errors';
 import { useSongEditor } from '../hooks/useSongEditor';
 import { TagPicker } from '../components/TagPicker';
 import { LanguagePicker } from '../components/LanguagePicker';
-import { OcrModal } from '../components/OcrModal';
 import { CodeMirrorEditor } from '../components/CodeMirrorEditor';
 import { EditorPreview } from '../components/EditorPreview';
 import { MoveChordsView } from '../components/MoveChordsView';
 import { EditorView } from '@codemirror/view';
-import { SONG_FIELDS } from '../../../shared/chordpro.mjs';
-import { extractDirective, initialSongContent, updateDirective } from '../lib/chords';
+import { initialSongContent } from '../lib/chords';
 import { createSongVersion, requirePreparedSong } from '../lib/songSubmit';
 import type { Song } from '../types';
 import { EditorActionBar } from '../components/EditorActionBar';
 import type { Destination } from '../lib/songEditRoute';
 import { VISIBILITY, MIN_BPM, MAX_BPM, normalizeVisibility, type Visibility } from '../lib/constants';
-import { getGeminiKeySaved, getLanguages } from '../lib/settingsApi';
+import { getLanguages } from '../lib/settingsApi';
 import type { Navigate } from '../lib/routes';
 
 interface SongEditViewProps {
@@ -36,15 +32,12 @@ interface SongEditViewProps {
 
 export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) {
   const apiCall = useApi();
-  const { readOnly } = useOffline();
   const { user } = useAuth();
   const { t } = useI18n();
   const [song, setSong] = useState<Song | null>(null);
   const [visibility, setVisibility] = useState<Visibility>(VISIBILITY.PUBLIC);
   const [saved, setSaved] = useState<{ content: string; visibility: Visibility }>({ content: '', visibility: VISIBILITY.PUBLIC });
   const [preferredLanguages, setPreferredLanguages] = useState<string[]>([]);
-  const [ocrOpen, ocr] = useDisclosure(false);
-  const [hasGeminiKey, setHasGeminiKey] = useState(false);
   const [editorTab, setEditorTab] = useState<'edit' | 'preview'>('edit');
   const [forceRender, setForceRender] = useState(0);
   const [editorView, setEditorView] = useState<EditorView | null>(null);
@@ -54,7 +47,6 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
 
   const dirty = state.content !== saved.content || visibility !== saved.visibility;
   const { saving, saveAndLeave, active } = useEditorSave(dirty);
-  useOfflineActivity(dirty || saving);
 
   const jumpToChart = () => {
     if (!editorView) return;
@@ -85,10 +77,7 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
   }, [active, songId, apiCall, navigate, setInitialContent]);
 
   useEffect(() => {
-    if (user) {
-      getGeminiKeySaved(apiCall).then(setHasGeminiKey).catch(() => {});
-      getLanguages(apiCall).then(setPreferredLanguages).catch(() => {});
-    }
+    if (user) getLanguages(apiCall).then(setPreferredLanguages).catch(() => {});
   }, [apiCall, user]);
 
   // Leaving the editor replaces its history entry, so Back does not reopen it.
@@ -174,11 +163,6 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
             <Text size="xs" c="dimmed" flex="1 1 220px" className="chordpro-hint" dangerouslySetInnerHTML={{ __html: t('songEdit.chordproHint') + ' You can also paste chords-over-lyrics or Ultimate Guitar format. It will be auto-converted.' }} />
             {state.formatBadge && <Badge size="md" h="auto" py={4} c="var(--mantine-color-text)" color={state.formatBadge.ok ? 'green' : 'orange'} styles={{ root: { flexShrink: state.formatBadge.ok ? 0 : 1 }, label: { whiteSpace: 'normal' } }}>{state.formatBadge.text}</Badge>}
           </Group>
-          {user && (
-            <Box mb="xs">
-              <Button variant="default" size="xs" disabled={readOnly} leftSection={<IconCamera size={14} aria-hidden />} onClick={ocr.open}>Import from image or PDF</Button>
-            </Box>
-          )}
           <Tabs value={editorTab} onChange={(value) => { if (value === 'preview') { setEditorTab('preview'); setForceRender(n => n + 1); } else setEditorTab('edit'); }} keepMounted keepMountedMode="display-none">
             <Tabs.List grow hiddenFrom="sm"><Tabs.Tab value="edit">{t('songView.edit')}</Tabs.Tab><Tabs.Tab value="preview">Preview</Tabs.Tab></Tabs.List>
             <div className="editor-split">
@@ -202,17 +186,6 @@ export function SongEditView({ songId, returnTo, navigate }: SongEditViewProps) 
           </Tabs>
         </Box>
       </Stack>
-      <OcrModal
-        opened={ocrOpen}
-        hasGeminiKey={hasGeminiKey}
-        onResult={(text, lang) => {
-          let c = text;
-          const { directive } = SONG_FIELDS.language;
-          if (lang && !extractDirective(c, directive)) c = updateDirective(c, directive, lang);
-          setInitialContent(c);
-        }}
-        onClose={ocr.close}
-      />
     </div>
   );
 }

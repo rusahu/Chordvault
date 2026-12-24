@@ -14,9 +14,7 @@ export const MIN_BPM = shared.limits.MIN_BPM;
 export const MIN_PASSWORD_LENGTH = shared.limits.PASSWORD_MIN;
 export const MAX_SETLIST_NAME_LENGTH = shared.limits.MAX_SETLIST_NAME;
 export const MAX_PREFERRED_LANGUAGES = shared.limits.MAX_PREFERRED_LANGUAGES;
-export const MAX_OCR_PROMPT = shared.limits.MAX_OCR_PROMPT;
 
-export const DEFAULT_GEMINI_MODEL = shared.DEFAULT_GEMINI_MODEL;
 export const DEMO_ACCOUNT = shared.DEMO_ACCOUNT;
 
 export const IMPORT_MAX_BATCH = shared.limits.MAX_IMPORT;

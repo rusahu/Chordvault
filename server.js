@@ -11,11 +11,6 @@ const { createAdminRouter } = require('./routes/admin');
 const { createSettingsRouter } = require('./routes/settings');
 const { createOfflineRouter } = require('./routes/offline');
 
-if (!process.env.JWT_SECRET) {
-  console.error('FATAL: JWT_SECRET environment variable is required. Set it in your .env file.');
-  process.exit(1);
-}
-
 const { createAccounts, mountAccounts } = require('./lib/accounts');
 
 async function createApplication(config) {

@@ -19,11 +19,10 @@ describe('shared browser definitions', () => {
     expect(languageName('zh')).toBe('Chinese');
     expect(languageName('qq')).toBe('QQ');
   });
-  it('uses the public limits and default without changing browser-only limits', () => {
+  it('uses the public limits without changing browser-only limits', () => {
     expect(constants.MAX_CONTENT_LENGTH).toBe(shared.limits.MAX_CONTENT);
     expect(constants.MAX_SETLIST_NAME_LENGTH).toBe(shared.limits.MAX_SETLIST_NAME);
     expect(constants.IMPORT_MAX_BATCH).toBe(shared.limits.MAX_IMPORT);
-    expect(constants.DEFAULT_GEMINI_MODEL).toBe(shared.DEFAULT_GEMINI_MODEL);
     expect(constants.IMPORT_MAX_BATCH_BYTES).toBe(12_000_000);
     expect(constants.MAX_LOCAL_ENTRIES).toBe(100);
   });

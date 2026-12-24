@@ -14,13 +14,10 @@ vi.mock('../../lib/api', async (original) => ({ ...await original<typeof import(
 afterEach(() => { auth.user = null; offline.readOnly = false; });
 vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 vi.mock('../../context/DemoContext', () => ({ useDemo: () => ({ demoMode: false }) }));
-vi.mock('../../components/GeminiKeySettings', () => ({ GeminiKeySettings: () => null }));
 const settings = {
   '/api/settings/mcp-tokens': { enabled: false, tokens: [] },
   '/api/settings/mcp-connections': { connections: [] },
   '/api/settings/languages': { languages: [] as string[] },
-  '/api/settings/ocr-model': { model: 'flash', models: [{ id: 'flash', label: 'Flash' }, { id: 'pro', label: 'Pro' }] },
-  '/api/settings/ocr-prompt': { prompt: 'Custom', defaultPrompt: 'Default' },
 };
 type SettingPath = keyof typeof settings;
 const writes = () => call.mock.calls.filter(([method]) => method !== 'GET');
@@ -121,12 +118,6 @@ it('only shows an empty language list after a successful read', async () => {
   expect(await screen.findByText('No languages set')).toBeInTheDocument();
 });
 
-it('keeps the API key link underlined at rest', async () => {
-  render(<SettingsView />);
-  await screen.findByText('No languages set');
-  expect(screen.getByRole('link', { name: 'aistudio.google.com/apikey' })).toHaveAttribute('data-underline', 'always');
-});
-
 it('retries a failed language read before allowing additions and preserves saved languages', async () => {
   let attempts = 0;
   call.mockImplementation(async (_method: string, path: SettingPath) => {
@@ -135,41 +126,15 @@ it('retries a failed language read before allowing additions and preserves saved
     return { languages: ['en'] };
   });
   render(<SettingsView />);
-  expect(await screen.findByLabelText('Prompt')).toHaveValue('Custom');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load your languages');
   expect(screen.queryByText('No languages set')).toBeNull();
   expect(screen.queryByPlaceholderText('Search languages')).toBeNull();
-  expect(screen.getByRole('alert')).toHaveTextContent('Could not load your languages');
   expect(writes()).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
   fireEvent.click(await screen.findByPlaceholderText('Search languages'));
   fireEvent.click(await screen.findByRole('option', { name: 'French (fr)' }));
   expect(await screen.findByRole('button', { name: 'Remove French' })).toBeEnabled();
   expect(writes()).toEqual([['PUT', '/api/settings/languages', { languages: ['en', 'fr'] }]]);
-  expect(call.mock.calls.filter(([, path]) => path.endsWith('/ocr-prompt'))).toHaveLength(1);
-});
-
-it.each([
-  ['/api/settings/ocr-model', 'Model', 'Prompt'],
-  ['/api/settings/ocr-prompt', 'Prompt', 'Model'],
-] as const)('isolates a failed %s read and restores controls on retry', async (failed, missing, available) => {
-  let fail = true;
-  call.mockImplementation(async (_method: string, path: SettingPath) => {
-    if (path === failed && fail) throw new ApiError('Unavailable', 503);
-    return settings[path];
-  });
-  render(<SettingsView />);
-  await screen.findByText('No languages set');
-  expect(screen.queryByLabelText(missing)).toBeNull();
-  expect(screen.getByLabelText(available)).toBeEnabled();
-  if (missing === 'Prompt') {
-    for (const name of ['Save Prompt', 'Copy Default', 'Reset to Default']) {
-      expect(screen.queryByRole('button', { name })).toBeNull();
-    }
-  }
-  expect(writes()).toEqual([]);
-  fail = false;
-  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-  expect(await screen.findByLabelText(missing)).toHaveValue(missing === 'Prompt' ? 'Custom' : 'flash');
 });
 
 it('locks pending language changes and keeps the confirmed list after a failed save', async () => {
@@ -191,61 +156,23 @@ it('locks pending language changes and keeps the confirmed list after a failed s
   expect(remove).toBeEnabled();
 });
 
-it('keeps the confirmed model and prompt after failed writes and allows recovery', async () => {
-  render(<SettingsView />);
-  await screen.findByText('No languages set');
-  const model = screen.getByLabelText('Model');
-  const prompt = screen.getByLabelText('Prompt');
-  call.mockRejectedValueOnce(new Error('Model not saved'));
-  fireEvent.change(model, { target: { value: 'pro' } });
-  await screen.findByText('Model not saved');
-  expect(model).toHaveValue('flash');
-  fireEvent.change(model, { target: { value: 'pro' } });
-  await screen.findByText('Default model saved');
-  expect(model).toHaveValue('pro');
-
-  fireEvent.change(prompt, { target: { value: 'Draft' } });
-  call.mockRejectedValueOnce(new Error('Prompt not saved'));
-  fireEvent.click(screen.getByRole('button', { name: 'Save Prompt' }));
-  await screen.findByText('Prompt not saved');
-  expect(prompt).toHaveValue('Draft');
-  const reset = screen.getByRole('button', { name: 'Reset to Default' });
-  call.mockRejectedValueOnce(new Error('Reset failed'));
-  fireEvent.click(reset);
-  await screen.findByText('Reset failed');
-  expect(prompt).toHaveValue('Draft');
-  fireEvent.click(reset);
-  await screen.findByText('Reset to default prompt');
-  expect(prompt).toHaveValue('');
-  fireEvent.click(screen.getByRole('button', { name: 'Copy Default' }));
-  expect(prompt).toHaveValue('Default');
-  fireEvent.click(screen.getByRole('button', { name: 'Save Prompt' }));
-  await screen.findByText('Custom prompt saved');
-  expect(call).toHaveBeenCalledWith('PUT', '/api/settings/ocr-prompt', { prompt: 'Default' });
-});
-
-it.each([1, 2])('clears drafts and ignores late reads and writes on a new session for user %i', async id => {
+it.each([1, 2])('clears drafts and ignores late preferences on a new session for user %i', async id => {
   let finishRead!: (value: { languages: string[] }) => void;
-  let finishWrite!: () => void;
   auth.user = { id: 1, sessionId: 'a' };
-  call.mockImplementation(async (method: string, path: SettingPath) => {
-    if (auth.user?.sessionId === 'a') {
-      if (path.endsWith('/languages')) return new Promise(resolve => { finishRead = resolve; });
-      if (method === 'PUT') return new Promise<void>(resolve => { finishWrite = resolve; });
+  call.mockImplementation(async (_method: string, path: SettingPath) => {
+    if (auth.user?.sessionId === 'a' && path.endsWith('/languages')) {
+      return new Promise(resolve => { finishRead = resolve; });
     }
     return settings[path];
   });
   const { rerender } = render(<SettingsView />);
-  fireEvent.change(await screen.findByLabelText('Prompt'), { target: { value: 'Private draft' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save Prompt' }));
+  fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Private draft' } });
   auth.user = { id, sessionId: 'b' };
   rerender(<SettingsView />);
   expect(screen.queryByDisplayValue('Private draft')).toBeNull();
   await screen.findByText('No languages set');
-  await act(async () => { finishRead({ languages: ['en'] }); finishWrite(); });
+  await act(async () => finishRead({ languages: ['en'] }));
   expect(screen.queryByText('English')).toBeNull();
-  expect(screen.queryByText('Custom prompt saved')).toBeNull();
-  expect(screen.getByLabelText('Prompt')).toHaveValue('Custom');
 });
 
 it('prevents preference writes while read-only', async () => {
@@ -253,10 +180,6 @@ it('prevents preference writes while read-only', async () => {
   render(<SettingsView />);
   await screen.findByText('No languages set');
   expect(screen.getByPlaceholderText('Search languages')).toBeDisabled();
-  for (const label of ['Model', 'Prompt']) expect(screen.getByLabelText(label)).toBeDisabled();
-  for (const name of ['Save Prompt', 'Reset to Default']) {
-    expect(screen.getByRole('button', { name })).toBeDisabled();
-  }
   expect(writes()).toEqual([]);
 });
 
@@ -283,31 +206,4 @@ it('does not report success to a draft owner that unmounted during a save', asyn
   unmount();
   finish();
   expect(await saved).toBe(false);
-});
-
-it('keeps model and prompt saves independent and blocks a reset until the prompt is saved', async () => {
-  let finish!: () => void;
-  render(<SettingsView />);
-  await screen.findByText('No languages set');
-  const prompt = screen.getByLabelText('Prompt');
-  const model = screen.getByLabelText('Model');
-  const reset = screen.getByRole('button', { name: 'Reset to Default' });
-  fireEvent.change(prompt, { target: { value: 'New prompt' } });
-  call.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
-  fireEvent.click(screen.getByRole('button', { name: 'Save Prompt' }));
-  expect(prompt).toBeDisabled();
-  expect(reset).toBeDisabled();
-  fireEvent.click(reset);
-  expect(model).toBeEnabled();
-  fireEvent.change(model, { target: { value: 'pro' } });
-  expect(model).toBeDisabled();
-  await screen.findByText('Default model saved');
-  expect(writes()).toEqual([
-    ['PUT', '/api/settings/ocr-prompt', { prompt: 'New prompt' }],
-    ['PUT', '/api/settings/ocr-model', { model: 'pro' }],
-  ]);
-  finish();
-  await screen.findByText('Custom prompt saved');
-  expect(reset).toBeEnabled();
-  expect(prompt).toHaveValue('New prompt');
 });

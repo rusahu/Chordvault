@@ -140,5 +140,4 @@ jobs:
         env:
           NODE_ENV: test
           DEMO_MODE: "true"
-          JWT_SECRET: ci-test-secret
           BETTER_AUTH_SECRET: ci-only-disposable-identity-provider-secret

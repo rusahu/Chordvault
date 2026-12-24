@@ -3,7 +3,6 @@ const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const { once } = require('node:events');
 process.env.DB_PATH = ':memory:';
-process.env.JWT_SECRET = randomUUID();
 const { db } = require('../lib/db');
 const { createApp } = require('../lib/app');
 const { createAccounts, mountAccounts } = require('../lib/accounts');

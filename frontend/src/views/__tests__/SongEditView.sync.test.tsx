@@ -11,15 +11,8 @@ vi.mock('../../components/EditorPreview', () => ({
   EditorPreview: () => <div data-testid="preview" />,
 }));
 
-let ocrText: string;
-vi.mock('../../components/OcrModal', () => ({
-  OcrModal: ({ onResult }: { onResult: (content: string, language: string) => void }) =>
-    <button onClick={() => onResult(ocrText, 'zh')}>Apply OCR</button>,
-}));
-
 // Mock hooks — stable references to avoid infinite re-renders from effect deps
 const mockApiCall = vi.fn().mockImplementation((_method: string, path: string) => {
-  if (path === '/api/settings/gemini-key') return Promise.resolve({ hasKey: false });
   if (path === '/api/settings/languages') return Promise.resolve({ languages: [] });
   return Promise.resolve({});
 });
@@ -59,7 +52,6 @@ describe('SongEditView two-way sync', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockApiCall.mockImplementation((_method: string, path: string) => {
-      if (path === '/api/settings/gemini-key') return Promise.resolve({ hasKey: false });
       if (path === '/api/settings/languages') return Promise.resolve({ languages: [] });
       return Promise.resolve({});
     });
@@ -88,14 +80,6 @@ describe('SongEditView two-way sync', () => {
   function getBpmInput(): HTMLInputElement {
     return screen.getByPlaceholderText('e.g. 120') as HTMLInputElement;
   }
-
-  it.each(['', '{x_language: en}\n'])('uses OCR language only for missing metadata (%s)', async existing => {
-    ocrText = existing + '[C]Grace';
-    await renderEditor();
-    fireEvent.click(screen.getByText('Apply OCR'));
-    expect(getEditor().value).toBe((existing || '{x_language: zh}\n') + '[C]Grace');
-    expect(screen.getByText('songEdit.unsaved')).toBeInTheDocument();
-  });
 
   it('keeps a legacy CRLF chart clean after filling metadata', async () => {
     mockApiCall.mockImplementation((_method: string, path: string) => Promise.resolve(path === '/api/songs/1'

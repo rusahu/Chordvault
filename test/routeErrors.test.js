@@ -95,26 +95,14 @@ test('admin routes keep their target, id and password errors', async t => {
   ]) await expectError(request, path, options, status, error);
 });
 
-test('settings routes keep their prompt and OCR input errors', async t => {
+test('retired OCR and credential endpoints are unavailable to signed-in users', async t => {
   const request = await serve(t, mount);
-  for (const [path, options, status, error] of [
-    ['/api/settings/ocr-prompt', { ...owner, method: 'PUT', body: { prompt: ' ' } }, 400, 'Prompt is required'],
-    ['/api/settings/ocr-prompt', { ...owner, method: 'PUT', body: { prompt: 'x'.repeat(5001) } }, 400, 'Prompt must be under 5000 characters'],
-    ['/api/ocr/gemini', { ...owner, method: 'POST', body: {} }, 400, 'Base64 image is required'],
-    ['/api/ocr/gemini', { ...owner, method: 'POST', body: { image: 'data:image/png;base64,YQ==' } }, 400, 'No Gemini API key configured. Add one in Settings.'],
-    ['/api/ocr/gemini/refine', { ...owner, method: 'POST', body: { image: 'x', history: [] } }, 400, 'image, history, and message are required'],
-    ['/api/ocr/gemini/refine', { ...owner, method: 'POST', body: { image: 'x', history: Array(21).fill({ role: 'user', text: 'x' }), message: 'x' } }, 400, 'Conversation too long. Start a new extraction.'],
-    ['/api/ocr/gemini/refine', { ...owner, method: 'POST', body: { image: 'x', history: [], message: 'x'.repeat(2001) } }, 400, 'Message too long (max 2000 chars)'],
-  ]) await expectError(request, path, options, status, error);
-  await expectError(request, '/api/ocr/gemini/refine', { ...owner, method: 'POST', body: { image: 'x', history: [], message: 'x' } }, 400, 'No Gemini API key configured. Add one in Settings.');
-});
-
-test('a stored Gemini key that no longer decrypts is a 500 on both OCR routes', async t => {
-  const request = await serve(t, mount);
-  const account = user('errors-bad-key');
-  db.prepare('UPDATE users SET gemini_api_key = ? WHERE id = ?').run('00:00:00', account.id);
-  for (const path of ['/api/ocr/gemini', '/api/ocr/gemini/refine']) {
-    await expectError(request, path, { ...account, method: 'POST', body: { image: 'data:image/png;base64,YQ==', history: [], message: 'x' } }, 500, 'Failed to decrypt API key. Try re-saving it in Settings.');
+  for (const path of ['settings/gemini-key', 'settings/ocr-model', 'settings/ocr-prompt', 'ocr/gemini', 'ocr/gemini/refine']) {
+    const methods = path.startsWith('ocr/') ? ['POST'] : ['GET', 'PUT', 'DELETE'];
+    for (const method of methods) {
+      const response = await request('/api/' + path, { ...owner, method });
+      assert.equal(response.status, 404, method + ' ' + path);
+    }
   }
 });
 
