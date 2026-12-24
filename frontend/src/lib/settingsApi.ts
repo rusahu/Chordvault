@@ -18,7 +18,7 @@ export interface McpConnection extends McpAccess { origins: string[] }
 export type TokenLifetime = { expires_in_days: number } | { expires_in_months: number } | { expires_in_years: number } | { never_expires: true };
 const tokensPath = '/api/settings/mcp-tokens';
 const appsPath = '/api/settings/mcp-connections';
-export const getMcpTokens = (call: ApiCaller) => call<{ enabled: boolean; endpoint: string; tokens: McpAccess[] }>('GET', tokensPath);
+const getMcpTokens = (call: ApiCaller) => call<{ enabled: boolean; endpoint: string; tokens: McpAccess[] }>('GET', tokensPath);
 export async function getMcpSettings(call: ApiCaller) {
   const [tokens, apps] = await Promise.all([
     getMcpTokens(call),

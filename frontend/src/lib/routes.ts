@@ -11,7 +11,7 @@ const NEW_SONG = '#song/new';
 const EDIT_RETURN_KEYS = ['back', 'setlist', 'index', 'entry'];
 
 /** Views whose address is just their name, e.g. `#settings`. Browse lives at the bare root. */
-export const PAGE_VIEWS: readonly string[] = ['my-songs', 'setlists', 'public-setlists', 'settings', 'admin', 'about', 'auth'];
+const PAGE_VIEWS: readonly string[] = ['my-songs', 'setlists', 'public-setlists', 'settings', 'admin', 'about', 'auth'];
 /** Views that are refused while writes are locked (offline), whether reached by the nav or by address. */
 export const WRITE_LOCKED_VIEWS: readonly string[] = ['song-edit', 'correction', 'admin', 'auth'];
 

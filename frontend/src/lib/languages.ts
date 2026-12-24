@@ -1,6 +1,6 @@
 import registry from '../../../shared/languages.json';
 
-export interface Language {
+interface Language {
   code: string;
   name: string;
 }
