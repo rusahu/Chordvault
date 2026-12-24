@@ -14,7 +14,7 @@ const { api, localSetlists, auth, toast } = vi.hoisted(() => ({
 vi.mock('../../hooks/useApi', () => ({ useApi: () => api }));
 vi.mock('../../hooks/useLocalSetlists', () => ({ useLocalSetlists: () => localSetlists }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => auth }));
-vi.mock('../../context/I18nContext', () => ({ useI18n: () => ({ t: (key: string) => key === 'setlist.name' ? 'Setlist name' : key, tReplace: (key: string) => key }) }));
+vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 vi.mock('../../lib/notifications', () => ({ showStatusNotification: toast }));
 
 beforeEach(() => { api.mockReset(); api.mockResolvedValue([]); auth.user = null; toast.mockReset(); localSetlists.setlists = []; localSetlists.addEntry.mockReset(); });
@@ -101,7 +101,7 @@ it.each(['{Enter}', ' '])('adds to an existing local setlist with %s exactly onc
 it('opens the new-setlist prompt from its keyboard card', async () => {
   render(<AddToSetlistModal isOpen onClose={vi.fn()} songId={7} songTitle="Song" songArtist="Artist" targetKey={null} nashville={false} />);
   await waitFor(() => expect(screen.getByRole('dialog').querySelector('.mantine-Modal-close')).toHaveFocus());
-  screen.getByRole('button', { name: 'setlist.newSetlist' }).focus();
+  screen.getByRole('button', { name: 'New Setlist' }).focus();
   await userEvent.keyboard('{Enter}');
   expect(await screen.findByLabelText('Setlist name')).toBeInTheDocument();
 });
