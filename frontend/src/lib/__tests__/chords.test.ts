@@ -115,37 +115,19 @@ describe('updateDirective', () => {
 // ─── detectFormat ───────────────────────────────────────────────────
 
 describe('detectFormat', () => {
-  it('detects ChordPro format', () => {
-    expect(detectFormat('[G]Let it [D]be')).toBe('ChordPro');
+  it.each([
+    ['[G]Let it [D]be', 'ChordPro'],
+    ['[Chorus]\n[G]Let it [D]be', 'ChordPro'],
+    ['  G        D\n  Let it be', 'Ultimate Guitar'],
+    ['', null],
+    ['   ', null],
+    ['Just some lyrics\nwithout any chords', null],
+  ])('identifies %j as %s', (content, expected) => {
+    expect(detectFormat(content)).toBe(expected);
   });
 
-  it('detects chords-over-lyrics format (UG parser picks it up)', () => {
-    const content = '  G        D\n  Let it be';
-    // UG parser matches chords-over-lyrics first — both are valid detections
-    expect(detectFormat(content)).toBe('Ultimate Guitar');
-  });
-
-  it('returns null for empty content', () => {
-    expect(detectFormat('')).toBeNull();
-    expect(detectFormat('   ')).toBeNull();
-  });
-
-  it('returns null for lyrics with no chords', () => {
-    expect(detectFormat('Just some lyrics\nwithout any chords')).toBeNull();
-  });
-
-  it('section labels alone parsed by UG parser (no real chords for ChordPro)', () => {
-    // UG parser treats [Chorus]/[Verse] as valid UG section markers
-    // The ChordPro path correctly filters them out, but UG parser picks them up
-    const result = detectFormat('[Chorus]\nJust lyrics here\n[Verse]\nMore lyrics');
-    // If UG parser detects chords in the section-labeled content, it returns 'Ultimate Guitar'
-    // If no chords detected at all, returns null
-    expect(result === 'Ultimate Guitar' || result === null).toBe(true);
-  });
-
-  it('detects ChordPro even with section labels present', () => {
-    // Has both section labels AND real chords
-    expect(detectFormat('[Chorus]\n[G]Let it [D]be')).toBe('ChordPro');
+  it('does not mistake section labels for ChordPro chords', () => {
+    expect(['Ultimate Guitar', null]).toContain(detectFormat('[Chorus]\nJust lyrics here\n[Verse]\nMore lyrics'));
   });
 });
 
