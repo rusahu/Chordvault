@@ -39,7 +39,7 @@ export function AboutView({ navigate }: AboutViewProps) {
 
       <Stack gap="xs" mb="lg">
         <Title order={2} size="h4">With an Account</Title>
-        <Text c="dimmed" size="sm">Sign in to add your own songs, build server-saved setlists, submit corrections to existing songs, and use photo-to-chords OCR.</Text>
+        <Text c="dimmed" size="sm">Sign in to add your own songs, build server-saved setlists, and submit corrections to existing songs.</Text>
       </Stack>
 
       <Group justify="center" mt="xl">

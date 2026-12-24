@@ -28,7 +28,6 @@ function forwardTo(port) {
 async function run() {
   const directory = mkdtempSync(join(tmpdir(), 'chordvault-offline-'));
   process.env.DB_PATH = join(directory, 'library.db');
-  process.env.JWT_SECRET = 'offline-browser-fixture-only';
   const { db } = require('../lib/db');
   const account = Number(db.prepare('INSERT INTO users (username,password_hash) VALUES (?,?)').run('offline-musician', 'unused').lastInsertRowid);
   const other = Number(db.prepare('INSERT INTO users (username,password_hash) VALUES (?,?)').run('other-musician', 'unused').lastInsertRowid);

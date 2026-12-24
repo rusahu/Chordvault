@@ -9,7 +9,6 @@ const { signIn } = require('../scripts/lib/session.mjs');
 const { allScopes } = require('../shared/mcpScopes.mjs');
 
 process.env.DB_PATH = ':memory:';
-process.env.JWT_SECRET = randomUUID();
 process.env.DEMO_MODE = 'false';
 const { createApplication } = require('../server');
 const { db } = require('../lib/db');

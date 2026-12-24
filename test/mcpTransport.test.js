@@ -5,7 +5,6 @@ const { once } = require('node:events');
 const { randomUUID } = require('node:crypto');
 const { Client, StreamableHTTPClientTransport } = require('@modelcontextprotocol/client');
 process.env.DB_PATH = ':memory:';
-process.env.JWT_SECRET = randomUUID();
 const { db } = require('../lib/db');
 const { createAccounts } = require('../lib/accounts');
 const { createApp } = require('../lib/app');

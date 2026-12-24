@@ -80,7 +80,7 @@ function ImportContent({ busy, setBusy, onClose }: Omit<ImportModalProps, 'opene
 
     setBusy(true);
     try {
-      const texts = await Promise.all(files.map(file => readFile(file, 'text')));
+      const texts = await Promise.all(files.map(readFile));
       if (!active.current) return;
       const songs = texts.map((t, i) => fileToSong(files[i].name, t));
       const batches = chunkSongs(songs);

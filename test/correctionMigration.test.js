@@ -20,6 +20,8 @@ test('startup preserves a pending v1.34.0 correction and requires an explicit ar
       bpm INTEGER, tags TEXT, language TEXT DEFAULT '', status TEXT DEFAULT 'active', content_hash TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME DEFAULT CURRENT_TIMESTAMP);
     INSERT INTO users (id, username, password_hash) VALUES (1, 'root', 'x'), (2, 'alternate', 'x'), (3, 'singer', 'x');
+    UPDATE users SET gemini_api_key = 'old-ciphertext', gemini_prompt = 'custom', gemini_model = 'old',
+      preferred_languages = 'en,zh' WHERE id = 1;
     INSERT INTO songs (id, user_id, title, content, parent_id, status) VALUES
       (1, 1, 'Root', '[C]Original', NULL, 'active'),
       (2, 2, 'Alternate', '[F]Alternate', 1, 'active'),
@@ -29,6 +31,10 @@ test('startup preserves a pending v1.34.0 correction and requires an explicit ar
   const { db } = require('../lib/db');
   const Song = require('../lib/models/song');
   try {
+    assert.deepEqual(db.pragma('table_info(users)').filter(c => c.name.startsWith('gemini_')), []);
+    assert.deepEqual(db.prepare('SELECT username, preferred_languages FROM users WHERE id = 1').get(),
+      { username: 'root', preferred_languages: 'en,zh' });
+    assert.deepEqual(db.pragma('foreign_key_check'), []);
     const reviewer = { id: 1, role: 'owner' };
     assert.throws(() => Song.approveCorrection(3, reviewer), { status: 409 });
     const [correction] = Song.getCorrections(1, reviewer);

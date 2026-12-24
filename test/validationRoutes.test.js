@@ -37,9 +37,6 @@ test('malformed write fields return 400 without changing songs', async t => {
     ['/setlists',{name:'Service',event_date:'2026-02-31'}],
     [`/setlists/${sl}/entries/${entry}`,{content_override:{}},'PUT'],
     [`/setlists/${sl}/reorder`,{entry_ids:[`${entry}garbage`]},'PUT'],
-    ['/ocr/gemini/refine',{image:{},message:'fix',history:[]}],
-    ['/ocr/gemini/refine',{image:'data:image/png;base64,YQ==',message:{},history:[]}],
-    ['/ocr/gemini/refine',{image:'data:image/png;base64,YQ==',message:'fix',history:[null]}],
   ];
   const before = db.prepare('SELECT * FROM songs WHERE id=?').get(id);
   for(const [path,body,method='POST'] of cases) {

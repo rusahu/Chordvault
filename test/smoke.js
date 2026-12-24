@@ -48,7 +48,7 @@ async function checkReadability(browser, baseUrl, theme) {
     localStorage.setItem('cv_theme', theme);
   }, theme);
   await page.route('**/api/songs/1', r => r.fulfill({ json: { id: 1, title: 'Test', content: '[C]Verse [G]one' } }));
-  await page.route('**/api/settings/{languages,ocr-model,ocr-prompt,gemini-key}', r => r.fulfill({ json: { languages: [], models: [], model: '', defaultPrompt: '', prompt: null, hasKey: false } }));
+  await page.route('**/api/settings/languages', r => r.fulfill({ json: { languages: [] } }));
   await page.goto(baseUrl + '/#song/1/edit');
   await page.getByRole('textbox', { name: 'Song chord chart' }).waitFor();
   await checkActionBar(page.locator('.editor-action-bar'));
@@ -56,9 +56,8 @@ async function checkReadability(browser, baseUrl, theme) {
   const badge = await textContrast(page.locator('.mantine-Badge-root').filter({ hasText: 'ChordPro' }));
   assert.ok(hint >= 4.5 && badge >= 4.5, theme + ' contrast for placeholder ' + hint + ' and ChordPro ' + badge);
   await page.goto(baseUrl + '/#settings');
-  const keyLink = page.getByRole('link', { name: 'aistudio.google.com/apikey' });
-  await keyLink.waitFor({ state: 'visible' });
-  assert.equal(await keyLink.evaluate(el => getComputedStyle(el).textDecorationLine), 'underline');
+  await page.getByText('My Languages', { exact: true }).waitFor();
+  assert.equal(await page.getByText(/Gemini|OCR:/).count(), 0);
   await page.close();
 }
 

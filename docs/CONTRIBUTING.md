@@ -17,7 +17,7 @@
 │   ├── songs.js       # Song CRUD, versions, corrections
 │   ├── setlists.js    # Setlist management and entries
 │   ├── admin.js       # Admin dashboard and user management
-│   └── settings.js    # User settings and OCR proxy
+│   └── settings.js    # User settings and MCP access
 ├── frontend/          # React + TypeScript SPA (Vite)
 │   └── src/
 │       ├── components/  # Reusable UI components
@@ -49,7 +49,7 @@ cd frontend && npm install && cd ..
 
 # Create env file
 cp .env.example .env
-# Set separate JWT_SECRET and BETTER_AUTH_SECRET values and use BETTER_AUTH_URL=http://localhost:5173 for Vite
+# Set BETTER_AUTH_SECRET and use BETTER_AUTH_URL=http://localhost:5173 for Vite
 
 # Start both backend and frontend dev servers
 npm run dev

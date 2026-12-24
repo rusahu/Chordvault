@@ -70,7 +70,7 @@ export function CodeMirrorEditor({ value, onChange, placeholder, ariaLabel, auto
     viewRef.current?.dispatch({ effects: theme.reconfigure(colorTheme(dark)) });
   }, [dark, theme]);
 
-  // Sync external value changes (OCR import, initial load) into CodeMirror
+  // Sync external value changes into CodeMirror
   useEffect(() => {
     const view = viewRef.current;
     if (!view) return;

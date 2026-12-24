@@ -25,14 +25,8 @@ vi.mock('../../components/EditorPreview', () => ({
   EditorPreview: () => <div data-testid="preview" />,
 }));
 
-// Mock OcrModal
-vi.mock('../../components/OcrModal', () => ({
-  OcrModal: () => null,
-}));
-
 // Mock hooks — stable references to avoid infinite re-renders from effect deps
 const mockApiCall = vi.fn().mockImplementation((_method: string, path: string) => {
-  if (path === '/api/settings/gemini-key') return Promise.resolve({ hasKey: false });
   if (path === '/api/settings/languages') return Promise.resolve({ languages: [] });
   return Promise.resolve({});
 });
@@ -67,7 +61,6 @@ const SONG = { id: 5, user_id: 1, title: 'It Is Well', artist: 'Horatio Spafford
 
 function serve(song: typeof SONG | null) {
   mockApiCall.mockImplementation((_method: string, path: string) => {
-    if (path === '/api/settings/gemini-key') return Promise.resolve({ hasKey: false });
     if (path === '/api/settings/languages') return Promise.resolve({ languages: [] });
     if (song && path === `/api/songs/${song.id}`) return Promise.resolve(song);
     return Promise.resolve({});
@@ -85,6 +78,8 @@ describe('SongEditView action bar', () => {
     await renderEditor();
     expect(screen.getByRole('heading', { level: 1, name: 'songEdit.newSong' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'songEdit.moreActions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /import from image or pdf/i })).toBeNull();
+    expect(mockApiCall.mock.calls.map(([, path]) => path)).not.toContain('/api/settings/gemini-key');
     expect(screen.queryByText('songEdit.jumpToChart')).toBeNull();
     expect(screen.queryByText('songEdit.unsaved')).toBeNull();
     fireEvent.change(screen.getByTestId('editor'), { target: { value: '[G]Amazing grace' } });

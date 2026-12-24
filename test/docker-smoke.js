@@ -34,7 +34,7 @@ async function check(demo, mcp) {
   try {
     const secret = require('node:crypto').randomUUID();
     const start = () => docker('run', '-d', '--name', name, '-p', '127.0.0.1::3100', '-v', `${volume}:/app/data`,
-      '-e', 'JWT_SECRET=disposable-ci-secret', '-e', 'BETTER_AUTH_SECRET=' + secret, '-e', 'NODE_ENV=production', '-e', `DEMO_MODE=${demo}`, '-e', `MCP_ENABLED=${mcp}`, image);
+      '-e', 'BETTER_AUTH_SECRET=' + secret, '-e', 'NODE_ENV=production', '-e', `DEMO_MODE=${demo}`, '-e', `MCP_ENABLED=${mcp}`, image);
     start();
     const { base, config } = await waitForReady(name);
     assert.equal(config.demoMode, demo);

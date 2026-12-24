@@ -9,9 +9,7 @@ const { getMigrations } = require('better-auth/db/migration');
 
 const directory = mkdtempSync(join(tmpdir(), 'chordvault-auth-'));
 process.env.DB_PATH = join(directory, 'library.db');
-process.env.JWT_SECRET = randomUUID();
 const Setlist = require('../lib/models/setlist');
-const { encryptApiKey, decryptApiKey } = require('../lib/geminiKey');
 const { db } = require('../lib/db');
 const User = require('../lib/models/user');
 const { createIdentityProvider } = require('../lib/betterAuth');
@@ -27,14 +25,12 @@ after(() => {
 async function seedMember(username, role, language) {
   const password = randomUUID();
   const { id } = User.create(username, await hashPassword(password), role);
-  const apiKey = randomUUID();
-  User.updateGeminiApiKey(id, encryptApiKey(apiKey));
   User.updatePreferredLanguages(id, JSON.stringify([language]));
   const song = db.prepare("INSERT INTO songs(user_id, title, content, visibility) VALUES (?, ?, '[C]', 'private')")
     .run(id, username).lastInsertRowid;
   const list = Setlist.create(id, username, 'private', null).lastInsertRowid;
   for (const targetKey of ['D', 'F']) Setlist.addSongEntry(list, song, { targetKey, nashville: 0 });
-  return { id, username, password, apiKey };
+  return { id, username, password };
 }
 
 function librarySnapshot(database) {
@@ -63,7 +59,7 @@ async function linkSampleMember(t, database, claims, member) {
   return user.id;
 }
 
-test('two independent upgrades keep both libraries and encrypted settings after reopen', async t => {
+test('two independent upgrades keep both libraries and language preferences after reopen', async t => {
   const members = [await seedMember('Worship 團', 'owner', 'en'), await seedMember('worship 團', 'user', 'zh')];
   const disabled = User.create('Disabled', await hashPassword('disabled-password'), 'user');
   User.updateDisabled(disabled.id, true);
@@ -90,7 +86,7 @@ test('two independent upgrades keep both libraries and encrypted settings after 
       assert.deepEqual(librarySnapshot(reopened), original);
       assert.deepEqual(reopened.pragma('foreign_key_check'), []);
       assert.equal(claims.resolve(disabled.id), undefined);
-      for (const { id, password, apiKey } of members) {
+      for (const { id, password } of members) {
         const email = 'member-' + id + '@example.com';
         const { user } = await auth.api.signInEmail({ body: { email, password } });
         assert.equal(user.id, identities.get(id));
@@ -99,8 +95,6 @@ test('two independent upgrades keep both libraries and encrypted settings after 
         const session = await google.api.getSession({ headers: { cookie } });
         assert.equal(session.user.id, user.id);
         assert.equal(claims.resolve(id), user.id);
-        const stored = reopened.prepare('SELECT gemini_api_key FROM users WHERE id = ?').get(id);
-        assert.ok(decryptApiKey(stored.gemini_api_key) === apiKey);
       }
     } finally {
       reopened.close();
@@ -252,7 +246,7 @@ test('a Google session requires a current ChordVault membership before reaching 
   const request = (path, method = 'GET') => fetch(endpoint + path, { method, headers: { cookie } });
   assert.equal((await fetch(endpoint + 'me')).status, 401);
   assert.equal((await request('songs')).status, 403);
-  assert.equal((await request('settings/gemini-key')).status, 403);
+  assert.equal((await request('settings/languages')).status, 403);
   assert.equal((await request('register', 'POST')).status, 403);
   assert.equal((await request('auth/oauth2/consent', 'POST')).status, 403);
   assert.equal(claims.finish(await claims.begin('Pending', password), session.user), true);

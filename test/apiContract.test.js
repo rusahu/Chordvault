@@ -6,7 +6,6 @@ const { createSetlistsRouter } = require('../routes/setlists');
 const { createAdminRouter } = require('../routes/admin');
 const { createSettingsRouter } = require('../routes/settings');
 const { createOfflineRouter } = require('../routes/offline');
-const { encryptApiKey } = require('../lib/geminiKey');
 
 const owner = user('owner', 'owner');
 const admin = user('admin', 'admin');
@@ -44,8 +43,6 @@ insertEntry.run(sunday, bobSong, 3, null, 0, '{title: Morning}\n[D]Override');
 insertEntry.run(bobList, secret, 1, null, 0, null);
 insertEntry.run(bobList, bobSong, 1, null, 0, null);
 
-db.prepare('UPDATE users SET gemini_api_key = ?, gemini_prompt = ? WHERE id = ?').run(encryptApiKey('k'.repeat(30)), 'Custom prompt', alice.id);
-db.prepare('UPDATE users SET gemini_api_key = ? WHERE id = ?').run(encryptApiKey('k'.repeat(30)), bob.id);
 // Rows written during the test get CURRENT_TIMESTAMP; pin them so list order never depends on the wall clock.
 const pinClock = () => {
   for (const table of ['users', 'songs', 'setlists']) {
@@ -57,15 +54,7 @@ const pinClock = () => {
 };
 db.prepare("UPDATE users SET created_at = datetime('2026-01-01', '+' || id || ' seconds')").run();
 
-const realFetch = globalThis.fetch;
-const geminiCalls = [];
-let geminiReply = '';
-globalThis.fetch = async (url, init) => {
-  if (!String(url).startsWith('https://generativelanguage.googleapis.com/')) return realFetch(url, init);
-  geminiCalls.push({ url: String(url), body: JSON.parse(init.body) });
-  return globalThis.Response.json({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: geminiReply }] } }] });
-};
-test.after(() => { globalThis.fetch = realFetch; db.close(); });
+test.after(() => db.close());
 
 const TIME = /\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?/g;
 const stable = text => text.replace(TIME, '<time>').replace(/\b[0-9a-f]{16}\b/g, '<code>');
@@ -110,7 +99,7 @@ test('API responses match the recorded contract', async t => {
     '/api/setlists/public', '/api/setlists/public?q=night', '/api/setlists/public?date_to=2026-02-15',
     ...[sunday, rehearsal, bobList].flatMap(id => [`/api/setlists/${id}`, `/api/setlists/public/${id}`]), '/api/setlists/x',
     ...['stats', 'users', 'invites', 'corrections', 'config', 'tags'].map(p => `/api/admin/${p}`),
-    ...['gemini-key', 'ocr-prompt', 'languages', 'ocr-model'].map(p => `/api/settings/${p}`),
+    '/api/settings/languages',
     '/api/offline-library',
   ];
   for (const path of reads) await everyone(path);
@@ -248,24 +237,10 @@ test('API responses match the recorded contract', async t => {
   await call('admin', '/api/admin/songs/99999', { method: 'DELETE' });
   t.assert.snapshot(results.splice(0));
 
-  geminiReply = 'DETECTED_LANGUAGE: en\n```\n{title: Scan}\n[C]Hello\n```';
-  await call('alice', '/api/ocr/gemini', { method: 'POST', body: { image: 'data:image/png;base64,AAAA' } });
-  geminiReply = 'not json';
-  await call('bob', '/api/ocr/gemini', { method: 'POST', body: { image: 'AAAA', model: 'gemini-2.5-flash' } });
-  geminiReply = '```\n{title: Scan}\n[D]Fixed\n```';
-  await call('alice', '/api/ocr/gemini/refine', { method: 'POST', body: { image: 'data:image/png;base64,AAAA', history: [{ role: 'model', text: '{title: Scan}' }, { role: 'user', text: 'fix' }], message: 'Use D' } });
-  await call('admin', '/api/ocr/gemini', { method: 'POST', body: { image: 'AAAA' } });
   await call('alice', '/api/settings/languages', { method: 'PUT', body: { languages: ['en', 'zh'] } });
   await call('alice', '/api/settings/languages', { method: 'PUT', body: { languages: ['qq'] } });
   await call('alice', '/api/settings/languages');
-  await call('alice', '/api/settings/ocr-model', { method: 'PUT', body: { model: 'gemini-3.8-flash' } });
-  await call('alice', '/api/settings/ocr-model', { method: 'PUT', body: { model: 'gemini-2.5-flash' } });
-  await call('alice', '/api/settings/ocr-prompt', { method: 'PUT', body: { prompt: '  Read it  ' } });
-  await call('alice', '/api/settings/ocr-prompt');
-  await call('alice', '/api/settings/ocr-prompt', { method: 'DELETE' });
-  await call('alice', '/api/settings/gemini-key', { method: 'PUT', body: { api_key: 'short' } });
-  await call('alice', '/api/settings/gemini-key', { method: 'DELETE' });
-  t.assert.snapshot({ responses: results.splice(0), geminiCalls });
+  t.assert.snapshot(results.splice(0));
 
   await call('admin', `/api/admin/songs/${bobPrivate}`, { method: 'DELETE' });
   pinClock();
