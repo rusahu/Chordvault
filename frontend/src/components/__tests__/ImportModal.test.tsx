@@ -9,6 +9,7 @@ vi.mock('../../lib/constants', async (original) => ({
   ...await original<typeof import('../../lib/constants')>(), IMPORT_CONFIRM_FILE_COUNT: 2,
 }));
 
+vi.mock('../../context/I18nContext', () => import('../../test/i18nMock'));
 vi.mock('../../lib/api', () => ({
   importSongs: vi.fn(async () => ({ imported: 1, skipped: [{ index: 1, reason: 'already_exists' }], errors: [] })),
   ApiError: class extends Error { status = 0; },
@@ -73,11 +74,16 @@ describe('ImportModal', () => {
     expect(vi.mocked(importSongs).mock.calls[0][0]).toEqual([{ content: text }]);
   });
 
-  it('Escape dismisses only the bulk confirmation and performs no import', async () => {
+  async function openBulkConfirmation() {
     const onClose = vi.fn();
     render(<ImportModal opened onClose={onClose} />);
     await userEvent.upload(screen.getByLabelText('ChordPro file upload'), [file('A.cho', '[G]a'), file('B.cho', '[G]b'), file('C.cho', '[G]c')]);
     await userEvent.click(screen.getByTestId('import-start'));
+    return onClose;
+  }
+
+  it('Escape dismisses only the bulk confirmation and performs no import', async () => {
+    const onClose = await openBulkConfirmation();
     expect(await screen.findByText('You selected 3 files. Import all of them?')).toBeInTheDocument();
     fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
     await waitFor(() => expect(screen.queryByText('You selected 3 files. Import all of them?')).not.toBeInTheDocument());
@@ -87,10 +93,7 @@ describe('ImportModal', () => {
   });
 
   it('Cancel performs no import and a pending import cannot be repeated or dismissed', async () => {
-    const onClose = vi.fn();
-    render(<ImportModal opened onClose={onClose} />);
-    await userEvent.upload(screen.getByLabelText('ChordPro file upload'), [file('A.cho', '[G]a'), file('B.cho', '[G]b'), file('C.cho', '[G]c')]);
-    await userEvent.click(screen.getByTestId('import-start'));
+    const onClose = await openBulkConfirmation();
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(importSongs).not.toHaveBeenCalled();
     vi.mocked(importSongs).mockImplementationOnce(() => new Promise(() => {}));

@@ -4,7 +4,7 @@ import { IconArrowsMaximize, IconChevronDown, IconLayoutColumns } from '@tabler/
 import { useEffect, type ReactNode } from 'react';
 import { useI18n } from '../context/I18nContext';
 import { TWO_COL_MIN_WIDTH } from '../lib/displayPreferences';
-import { KeyPicker } from './KeyPicker';
+import { KeyPicker, type KeyPickerProps } from './KeyPicker';
 
 type ControlSize = Extract<MantineSize, 'md' | 'lg'>;
 
@@ -26,12 +26,7 @@ function ControlGroup({ label, overridden, children }: { label: string; overridd
   );
 }
 
-interface KeyGroupProps {
-  currentKey: string;
-  onPickKey: (key: string) => void;
-  isModified?: boolean;
-  onSaveOnline?: () => void;
-  onSaveLocal?: () => void;
+interface KeyGroupProps extends KeyPickerProps {
   renderKey?: number | string;
   nashville?: boolean;
   nashvilleDisabled?: boolean;
