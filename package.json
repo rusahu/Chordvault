@@ -48,7 +48,7 @@
     "eslint": "^10.17.0",
     "husky": "^9.1.7",
     "jsonwebtoken": "^9.0.3",
-    "lint-staged": "^17.7.0",
+    "lint-staged": "^17.7.1",
     "playwright": "^1.66.1",
     "prettier": "^3.10.3"
   },
