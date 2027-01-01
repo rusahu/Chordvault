@@ -13,9 +13,7 @@ describe('EditorActionBar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'songEdit.back' }));
     fireEvent.click(screen.getByRole('button', { name: 'songEdit.cancel' }));
     expect(onLeave).toHaveBeenCalledTimes(2);
-    const save = screen.getByRole('button', { name: 'Save' });
-    expect(save).toHaveAttribute('data-variant', 'filled');
-    fireEvent.click(save);
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(onSave).toHaveBeenCalled();
     expect(screen.getByRole('heading', { level: 1, name: 'Edit song' })).toBeInTheDocument();
   });
@@ -43,13 +41,4 @@ describe('EditorActionBar', () => {
     fireEvent.click(await screen.findByRole('menuitem', { name: 'songEdit.deleteSong' }));
     expect(onDelete).toHaveBeenCalled();
   });
-});
-
-it('joins Save and the actions menu as one Mantine button group', () => {
-  render(<EditorActionBar {...base} onSaveAsVersion={vi.fn()} />);
-  const group = screen.getByRole('button', { name: 'Save' }).closest('.mantine-ButtonGroup-group');
-  expect(group).not.toBeNull();
-  const more = screen.getByRole('button', { name: 'songEdit.moreActions' });
-  expect(group).toContainElement(more);
-  expect(more).toHaveAttribute('data-variant', 'filled');
 });

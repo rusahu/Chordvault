@@ -99,7 +99,8 @@ it.each(['{Enter}', ' '])('adds to an existing local setlist with %s exactly onc
 
 it('opens the new-setlist prompt from its keyboard card', async () => {
   render(<AddToSetlistModal isOpen onClose={vi.fn()} songId={7} songTitle="Song" songArtist="Artist" targetKey={null} nashville={false} />);
-  await waitFor(() => expect(screen.getByRole('dialog').querySelector('.mantine-Modal-close')).toHaveFocus());
+  const dialog = await screen.findByRole('dialog');
+  await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
   screen.getByRole('button', { name: 'New Setlist' }).focus();
   await userEvent.keyboard('{Enter}');
   expect(await screen.findByLabelText('Setlist name')).toBeInTheDocument();

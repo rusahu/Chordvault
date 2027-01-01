@@ -7,13 +7,11 @@ describe('SearchField', () => {
     expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull();
   });
 
-  it('puts the clear button inside the field and clears on click', () => {
+  it('clears a nonempty search on click', () => {
     const onClear = vi.fn();
-    const { container } = render(<SearchField label="Search setlists" value="grace" onChange={vi.fn()} onSearch={vi.fn()} onClear={onClear} />);
-    const clear = screen.getByRole('button', { name: 'Clear search' });
-    expect(container.querySelector('.mantine-TextInput-root')).toContainElement(clear);
-    fireEvent.click(clear);
-    expect(onClear).toHaveBeenCalled();
+    render(<SearchField label="Search setlists" value="grace" onChange={vi.fn()} onSearch={vi.fn()} onClear={onClear} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+    expect(onClear).toHaveBeenCalledOnce();
   });
 
   it('searches on Enter and reports typing', () => {

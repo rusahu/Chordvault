@@ -20,9 +20,8 @@ it('offers the admin tags in your language, searchable by label, and sends store
 
 it('keeps a picked tag that is no longer on the admin list, and it can be removed', async () => {
   const onChange = vi.fn();
-  render(<TagFilter value={['advent', 'kids']} onChange={onChange} />);
-  expect(input().parentElement).toHaveTextContent('adventkids');
-  // Pill remove buttons are aria-hidden with tabindex -1, so role queries cannot reach them; the first belongs to 'advent'.
-  await userEvent.click(input().parentElement!.querySelector('button')!);
+  render(<TagFilter value={['kids', 'advent']} onChange={onChange} />);
+  expect(screen.getByText('advent')).toBeVisible();
+  await userEvent.type(input(), '{Backspace}');
   expect(onChange).toHaveBeenLastCalledWith(['kids']);
 });

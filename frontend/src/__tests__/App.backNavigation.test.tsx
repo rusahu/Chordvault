@@ -111,6 +111,7 @@ it('Browse gets its own history entry, so Back returns to the page before it', a
   expect(history.length).toBe(entries + 1);
   await followHashChange('#my-songs', () => history.back());
   await screen.findByText('My Songs view');
+  expect(location.hash).toBe('#my-songs');
 });
 
 it('a write-locked page reached by address while offline falls back to Browse', async () => {
