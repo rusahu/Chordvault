@@ -16,13 +16,19 @@ describe('enharmonic spelling coverage', () => {
     const found = new Set<string>();
     const content = `{key: ${key}}\n${body}`;
     for (let t = -11; t <= 11; t++) {
+      let count = 0;
+      let slashCount = 0;
       for (const m of renderChordPro(content, t).matchAll(/class="chord"[^>]*>([^<]*)</g)) {
         const chord = m[1].trim();
         if (!chord) continue;
+        count++;
+        if (chord.includes('/')) slashCount++;
         for (const part of chord.split('/')) {
           if (AWKWARD.test(part) || DOUBLE.test(part)) found.add(part);
         }
       }
+      expect(count, `shift ${t}`).toBe(ROOTS.length * (QUALITIES.length + 1));
+      expect(slashCount, `slash chords at shift ${t}`).toBe(ROOTS.length);
     }
     expect([...found].sort()).toEqual([]);
   });

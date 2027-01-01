@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { expectTools, readTools, allTools } = require('./helpers/mcpTools');
 const { listen } = require('./helpers/http');
 const { randomUUID } = require('node:crypto');
 const { Client, StreamableHTTPClientTransport } = require('@modelcontextprotocol/client');
@@ -49,7 +50,7 @@ test('transport validates origin, bearer and size and hides unavailable tools on
   assert.equal((await fetch(endpoint, { headers: { origin: 'https://other.invalid' } })).status, 403);
   assert.equal((await fetch(endpoint + '?access_token=no')).status, 401);
   const { client, headers, call, id } = await connect(['songs:read', 'setlists:read']);
-  assert.equal((await client.listTools()).tools.length, 6);
+  await expectTools(client, readTools);
   assert.equal((await fetch(endpoint, { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ data: 'a'.repeat(1048576) }) })).status, 413);
   await assert.rejects(call('create_song', { content: '[A]' }));
   assert.ok((await call('list_tags')).tags.length);
@@ -59,10 +60,10 @@ test('transport validates origin, bearer and size and hides unavailable tools on
   assert.equal((await fetch(endpoint, { headers })).status, 404);
 });
 
-test('all 16 tools use restricted visibility, revisions, retry receipts and atomic playlist workflows', async t => {
+test('all tools use restricted visibility, revisions, retry receipts and atomic playlist workflows', async t => {
   const { connect, member } = await fixture(t);
   const { client, call } = await connect(allScopes, null);
-  assert.equal((await client.listTools()).tools.length, 16);
+  await expectTools(client, allTools);
   const body = { idempotency_key: randomUUID(), content: '{title: Amazing Grace 恩典}\n{key: C}\n[C]Verse' };
   const chart = await call('create_song', body);
   assert.equal(chart.visibility, 'private');
