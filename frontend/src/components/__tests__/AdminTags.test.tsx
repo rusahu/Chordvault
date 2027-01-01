@@ -109,11 +109,12 @@ it('does not save when nothing changed', async () => {
   const field = screen.getByDisplayValue('hymn');
   await userEvent.clear(field);
   await userEvent.type(field, 'Hymn {Enter}');
+  await waitFor(() => expect(field).not.toBeInTheDocument());
   const rows = screen.getAllByTestId('admin-tag-row');
   fireEvent.mouseDown(screen.getAllByTitle('admin.dragToReorder')[0]);
   fireEvent.dragStart(rows[0]);
   fireEvent.dragEnd(rows[0]);
-  await new Promise(resolve => setTimeout(resolve, 50));
+  expect(rowNames()).toEqual(['worship', 'hymn', 'kids']);
   expect(puts()).toEqual([]);
   expect(toast).not.toHaveBeenCalled();
 });

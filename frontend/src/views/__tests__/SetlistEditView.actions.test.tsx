@@ -1,7 +1,7 @@
 import { useReloadOnUpdate } from '../../hooks/useReloadOnUpdate';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MAX_SETLIST_NAME_LENGTH } from '../../lib/constants';
+import { MAX_LOCAL_ENTRIES, MAX_SETLIST_NAME_LENGTH } from '../../lib/constants';
 import { t } from '../../lib/i18n';
 import { ApiError } from '../../lib/api';
 import { offlineLibrary } from '../../lib/offlineLibrary';
@@ -33,9 +33,11 @@ beforeEach(() => {
   localStorage.clear();
   auth.user = null;
   offline.readOnly = false;
-  api.mockImplementation((method: string) => Promise.resolve(method === 'GET' ? cloudSetlist() : {}));
+  api.mockReset().mockImplementation((method: string) => Promise.resolve(method === 'GET' ? cloudSetlist() : {}));
   localStorage.setItem('cv_local_setlists', JSON.stringify([{ id: 'local_1', name: 'Mine', entries: [grace] }]));
 });
+
+afterEach(() => vi.restoreAllMocks());
 
 const open = async (setlistId: number | string, name: string) => {
   const navigate = vi.fn();
@@ -57,7 +59,8 @@ const confirmDelete = async () => {
   fireEvent.click(await screen.findByRole('button', { name: 'Confirm' }));
 };
 
-const remove = (idx = 0) => fireEvent.click(screen.getAllByRole('button', { name: /^Remove/ })[idx]);
+const rowButton = (name: string) => screen.findByRole('button', { name });
+const remove = async (entry = 'Grace (1)') => fireEvent.click(await rowButton(`Remove ${entry}`));
 const confirmRemoval = async () => {
   fireEvent.click(within(await screen.findByRole('dialog', { name: t('setlist.removeTitle') })).getByRole('button', { name: 'Remove' }));
 };
@@ -86,7 +89,7 @@ describe('cloud setlist', () => {
 
   it.each(['Cancel', 'Escape'])('keeps the occurrence when dismissed with %s', async how => {
     await open(1, 'Sunday');
-    remove();
+    await remove();
     expect(api).not.toHaveBeenCalledWith('DELETE', expect.anything());
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByRole('button', { name: '' })).toBeNull();
@@ -104,7 +107,7 @@ describe('cloud setlist', () => {
     const first = { ...sl.entries[0], content_override: '{key: G}\n[G]First', target_key: 'A' };
     api.mockResolvedValueOnce({ ...sl, entries: [first, { ...sl.entries[0], entry_id: 12 }] });
     const navigate = await open(1, 'Sunday');
-    remove(1);
+    await remove('Grace (2)');
     expect(api).not.toHaveBeenCalledWith('DELETE', expect.anything());
     const dialog = await screen.findByRole('dialog');
     expect(dialog).toHaveTextContent(/Grace.*2/);
@@ -126,9 +129,9 @@ describe('cloud setlist', () => {
     const navigate = await open(1, 'Sunday');
     let finish!: () => void;
     api.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
-    fireEvent.click(screen.getByRole('button', { name: 'Raise key Second (2)' }));
+    fireEvent.click(await rowButton('Raise key Second (2)'));
     expect(api).toHaveBeenCalledWith('PUT', '/api/setlists/1/entries/12', { target_key: 'C' });
-    remove();
+    await remove();
     await confirmRemoval();
     await waitFor(() => expect(screen.queryByText('Grace')).toBeNull());
     await act(async () => finish());
@@ -141,7 +144,7 @@ describe('cloud setlist', () => {
     const navigate = vi.fn();
     const { rerender } = render(<SetlistEditView setlistId={1} navigate={navigate} />);
     await screen.findByDisplayValue('Sunday');
-    remove();
+    await remove();
     offline.readOnly = true;
     rerender(<SetlistEditView setlistId={1} navigate={navigate} />);
     await confirmRemoval();
@@ -154,11 +157,11 @@ describe('cloud setlist', () => {
     await open(1, 'Sunday');
     let finish!: () => void;
     api.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
-    remove();
+    await remove();
     await confirmRemoval();
     await waitFor(() => expect(finish).toBeTypeOf('function'));
     expect(screen.getByText('Grace')).toBeVisible();
-    remove();
+    await remove();
     expect(screen.queryByRole('dialog')).toBeNull();
     await act(async () => finish());
     expect(screen.queryByText('Grace')).toBeNull();
@@ -173,7 +176,7 @@ describe('cloud setlist', () => {
     api.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
     rename('Sunday', 'Easter');
     play();
-    fireEvent.click(screen.getByText('Other'));
+    fireEvent.click(await rowButton('2. Other'));
     await waitFor(() => expect(finish).toBeTypeOf('function'));
     expect(navigate).not.toHaveBeenCalled();
     await act(async () => finish());
@@ -187,7 +190,7 @@ describe('cloud setlist', () => {
     const navigate = await open(1, 'Sunday');
     const input = screen.getByRole('textbox', { name: 'Setlist name' });
     fireEvent.change(input, { target: { value: name } });
-    for (const control of [screen.getByRole('button', { name: 'Play setlist' }), screen.getByText('Grace'), screen.getByRole('button', { name: /^Edit/ })]) {
+    for (const control of [screen.getByRole('button', { name: 'Play setlist' }), await rowButton('1. Grace'), await rowButton('Edit Grace (1)')]) {
       fireEvent.click(control);
       expect(input).toHaveFocus();
       expect(input).toHaveAttribute('aria-invalid', 'true');
@@ -320,7 +323,7 @@ describe('cloud setlist', () => {
       finish = () => success ? resolve() : reject(new Error('Rename failed'));
     }));
     rename('Sunday', 'Christmas');
-    fireEvent.click(screen.getByText('Grace'));
+    fireEvent.click(await rowButton('1. Grace'));
     await waitFor(() => expect(finish).toBeTypeOf('function'));
     expect(navigate).not.toHaveBeenCalled();
     await act(async () => finish());
@@ -344,7 +347,7 @@ describe('cloud setlist', () => {
   it('reports a failed write with the server message', async () => {
     api.mockImplementation((method: string) => method === 'GET' ? Promise.resolve(cloudSetlist()) : Promise.reject(new Error('Setlist not found')));
     await open(1, 'Sunday');
-    remove();
+    await remove();
     await confirmRemoval();
     await waitFor(() => expect(toast).toHaveBeenCalledWith('Setlist not found', 'error'));
     expect(toast).toHaveBeenCalledOnce();
@@ -364,7 +367,7 @@ describe('local setlist', () => {
     const list = { ...stored()[0], entries: [grace, grace] };
     localStorage.setItem('cv_local_setlists', JSON.stringify([list]));
     const navigate = await open('local_1', 'Mine');
-    remove(1);
+    await remove('Grace (2)');
     localStorage.setItem('cv_local_setlists', JSON.stringify([{ ...list, name: 'From another tab' }]));
     await confirmRemoval();
     await waitFor(() => expect(stored()[0].entries).toHaveLength(1));
@@ -376,7 +379,7 @@ describe('local setlist', () => {
 
   it('removes an entry by position', async () => {
     await open('local_1', 'Mine');
-    remove();
+    await remove();
     await confirmRemoval();
     await waitFor(() => expect(stored()[0].entries).toEqual([]));
     await waitFor(() => expect(screen.getByRole('button', { name: t('setlist.addSongs') })).toHaveFocus());
@@ -389,13 +392,13 @@ describe('local setlist', () => {
     seed([first, second]);
     await open('local_1', 'Mine');
     if (when === 'before') seed([second, first]);
-    remove(1);
+    await remove('Grace (2)');
     if (when === 'during') seed([second, first]);
     await confirmRemoval();
     await waitFor(() => expect(toast).toHaveBeenCalledWith(t('setlist.removeFailed'), 'error'));
     expect(stored()[0].entries).toEqual([second, first]);
     expect(toast).toHaveBeenCalledOnce();
-    remove(1);
+    await remove('Grace (2)');
     await confirmRemoval();
     await waitFor(() => expect(stored()[0].entries).toEqual([second]));
   });
@@ -416,12 +419,14 @@ describe('local setlist', () => {
     await waitFor(() => expect(stored()[0].name).toBe('Renamed'));
   });
 
-  it('reports a full setlist as Failed to add song', async () => {
-    localStorage.setItem('cv_local_setlists', JSON.stringify([{ id: 'local_1', name: 'Mine', entries: Array(100).fill(grace) }]));
+  it('reports a failed add when another tab fills the setlist', async () => {
     await open('local_1', 'Mine');
+    const full = [{ ...stored()[0], entries: Array(MAX_LOCAL_ENTRIES).fill(grace) }];
+    localStorage.setItem('cv_local_setlists', JSON.stringify(full));
     pickSong();
     await waitFor(() => expect(toast).toHaveBeenCalledWith('Failed to add song', 'error'));
-  }, 15_000); // renders 100 entries; near 5s on CI runners
+    expect(stored()).toEqual(full);
+  });
 
   it.each<[{ id: number } | null, string]>([[null, 'public-setlists'], [{ id: 1 }, 'setlists']])(
     'deletes and, with user %o, returns to %s (owner decision 4)', async (user, view) => {
@@ -439,7 +444,6 @@ it('edits the server copy of a cloud setlist, not an older download', async () =
   vi.spyOn(offlineLibrary, 'getSetlist').mockResolvedValue({ ...cloudSetlist(), name: 'Old name' } as never);
   await open(1, 'Sunday');
   expect(api).toHaveBeenCalledWith('GET', '/api/setlists/1');
-  vi.restoreAllMocks();
 });
 
 it('moves a repeated song by ID, locks pending changes and focuses the new position', async () => {
@@ -450,7 +454,7 @@ it('moves a repeated song by ID, locks pending changes and focuses the new posit
   const navigate = await open(1, 'Sunday');
   let finish!: () => void;
   api.mockImplementationOnce(() => new Promise<void>(resolve => { finish = resolve; }));
-  const grip = screen.getByRole('button', { name: 'Move Grace (2)' });
+  const grip = await rowButton('Move Grace (2)');
   grip.focus();
   await userEvent.keyboard('{Enter}');
   expect(await screen.findByRole('menuitem', { name: 'Move down' })).toBeDisabled();
@@ -481,7 +485,7 @@ const startCloudMove = async () => {
   let finish!: () => void;
   let reject!: (error: Error) => void;
   api.mockImplementationOnce(() => new Promise<void>((resolve, fail) => { finish = resolve; reject = fail; }));
-  await userEvent.click(screen.getByRole('button', { name: 'Move Grace (1)' }));
+  await userEvent.click(await rowButton('Move Grace (1)'));
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Move down' }));
   return { finish, reject, navigate, input: screen.getByDisplayValue('Sunday') };
 };
@@ -523,7 +527,7 @@ it('restores the original order after a rejected move and keeps the name draft',
   api.mockResolvedValueOnce(list).mockRejectedValueOnce(new Error('Move failed')).mockReturnValueOnce(recovery);
   await open(1, 'Sunday');
   fireEvent.change(screen.getByDisplayValue('Sunday'), { target: { value: 'New draft' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Move Grace (1)' }));
+  fireEvent.click(await rowButton('Move Grace (1)'));
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Move down' }));
   await waitFor(() => expect(api).toHaveBeenCalledTimes(3));
   expect(screen.getByRole('button', { name: 'Remove Other (1)' })).toBeDisabled();
@@ -537,11 +541,11 @@ it('restores the original order after a rejected move and keeps the name draft',
 it('returns focus to a locally moved occurrence and clears its announcement on removal', async () => {
   localStorage.setItem('cv_local_setlists', JSON.stringify([{ id: 'local_1', name: 'Mine', entries: [grace, { ...grace, title: 'Other' }] }]));
   await open('local_1', 'Mine');
-  await userEvent.click(screen.getByRole('button', { name: 'Move Other (2)' }));
+  await userEvent.click(await rowButton('Move Other (2)'));
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Move up' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Move Other (1)' })).toHaveFocus());
   expect(screen.getByText('Other moved to position 1 of 2')).toBeInTheDocument();
-  remove();
+  await remove('Other (1)');
   await userEvent.click(await screen.findByRole('button', { name: 'Remove' }));
   await waitFor(() => expect(stored()[0].entries).toEqual([grace]));
   expect(screen.queryByText(/moved to position/)).toBeNull();

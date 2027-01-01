@@ -32,6 +32,7 @@ describe('ListCard', () => {
     expect(primary).toHaveFocus();
     await user.keyboard('{Enter} ');
     await user.tab();
+    expect(screen.getByRole('button', { name: 'Edit' })).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(onClick).toHaveBeenCalledTimes(2);
     expect(edit).toHaveBeenCalledOnce();
