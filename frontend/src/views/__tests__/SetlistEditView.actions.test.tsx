@@ -1,7 +1,7 @@
 import { useReloadOnUpdate } from '../../hooks/useReloadOnUpdate';
 import { act, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MAX_SETLIST_NAME_LENGTH } from '../../lib/constants';
+import { MAX_LOCAL_ENTRIES, MAX_SETLIST_NAME_LENGTH } from '../../lib/constants';
 import { t } from '../../lib/i18n';
 import { ApiError } from '../../lib/api';
 import { offlineLibrary } from '../../lib/offlineLibrary';
@@ -419,12 +419,14 @@ describe('local setlist', () => {
     await waitFor(() => expect(stored()[0].name).toBe('Renamed'));
   });
 
-  it('reports a full setlist as Failed to add song', async () => {
-    localStorage.setItem('cv_local_setlists', JSON.stringify([{ id: 'local_1', name: 'Mine', entries: Array(100).fill(grace) }]));
+  it('reports a failed add when another tab fills the setlist', async () => {
     await open('local_1', 'Mine');
+    const full = [{ ...stored()[0], entries: Array(MAX_LOCAL_ENTRIES).fill(grace) }];
+    localStorage.setItem('cv_local_setlists', JSON.stringify(full));
     pickSong();
     await waitFor(() => expect(toast).toHaveBeenCalledWith('Failed to add song', 'error'));
-  }, 15_000); // renders 100 entries; near 5s on CI runners
+    expect(stored()).toEqual(full);
+  });
 
   it.each<[{ id: number } | null, string]>([[null, 'public-setlists'], [{ id: 1 }, 'setlists']])(
     'deletes and, with user %o, returns to %s (owner decision 4)', async (user, view) => {
