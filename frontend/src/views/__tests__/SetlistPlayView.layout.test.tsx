@@ -61,9 +61,7 @@ describe('playback layouts', () => {
     render(<SetlistPlayView setlistId={1} navigate={vi.fn()} />);
     const fit = screen.getByRole('button', { name: 'Fit' });
     expect(fit).not.toHaveTextContent('Fit');
-    const key = screen.getByTestId('key-display');
-    expect(key.querySelector('.mantine-VisuallyHidden-root')).toHaveTextContent('Key');
-    expect(key).toHaveTextContent(/^Key\s*\S/);
+    expect(screen.getByRole('button', { name: 'Key G' })).toBeEnabled();
   });
 
   it('tablet: dock includes the columns toggle', () => {
@@ -146,14 +144,17 @@ describe('playback layouts', () => {
     expect(await screen.findByRole('menuitem', { name: 'Reset text size and columns' })).toHaveAttribute('data-disabled', 'true');
   });
 
-  it('shows the full title and position without truncating', () => {
+  it('includes the full title and position', () => {
     render(<SetlistPlayView setlistId={1} navigate={vi.fn()} />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(LONG);
     expect(screen.getByText('1 of 4, Sunday worship')).toBeInTheDocument();
   });
 
-  it('keeps the exit hook the smoke test uses', () => {
-    const { container } = render(<SetlistPlayView setlistId={1} navigate={vi.fn()} />);
-    expect(container.querySelector('button.btn-exit')).not.toBeNull();
+  it.each([[widths.phone, 'Exit playback'], [widths.desktop, 'Exit']] as const)('exits playback at %i px', (width, name) => {
+    resize(width);
+    const { exit } = (useSetlistPlayer as Mock)();
+    render(<SetlistPlayView setlistId={1} navigate={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(exit).toHaveBeenCalledOnce();
   });
 });

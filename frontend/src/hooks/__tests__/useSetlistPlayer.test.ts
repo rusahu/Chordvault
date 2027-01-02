@@ -90,16 +90,27 @@ describe('useSetlistPlayer Hook', () => {
     expect(result.current.setlist).toBeNull();
   });
 
-  it('does not scroll after unmounting during a song change', async () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('scrolls on a song change unless the player unmounts first', async () => {
     const entries = [0, 1].map(i => ({ ...mockSetlist.entries[0], entry_id: `entry_${i}` }));
     mockApiCall.mockResolvedValue({ ...mockSetlist, entries });
     const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     const { result, unmount } = renderHook(() => useSetlistPlayer({ setlistId: 1, navigate }));
     await waitFor(() => expect(result.current.setlist).not.toBeNull());
-    scrollTo.mockClear();
+    vi.useFakeTimers();
     act(() => result.current.next());
+    act(() => { vi.runOnlyPendingTimers(); });
+    expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
+
+    scrollTo.mockClear();
+    act(() => result.current.prev());
+    expect(result.current.index).toBe(0);
     unmount();
-    await new Promise(resolve => setTimeout(resolve, 80));
+    vi.runOnlyPendingTimers();
     expect(scrollTo).not.toHaveBeenCalled();
   });
 

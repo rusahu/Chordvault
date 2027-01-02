@@ -130,7 +130,9 @@ it('browse restores the saved tag filter and sends it', async () => {
   sessionStorage.setItem('cv_browse_show_filters', 'true');
   render(<AuthProvider><BrowseView navigate={navigate} /></AuthProvider>);
   await waitFor(() => expect(api).toHaveBeenCalledWith('GET', '/api/songs/public?tags=christmas%2Ckids&page=1&limit=20'));
-  expect(screen.getByRole('combobox', { name: 'Tags' }).parentElement).toHaveTextContent('christmaskids');
+  for (const tag of ['christmas', 'kids']) {
+    expect(screen.getByText(tag, { ignore: '[role="listbox"] *' })).toBeVisible();
+  }
 });
 
 it('browse saves a picked tag and keeps it when the language changes', async () => {
@@ -198,7 +200,7 @@ describe('empty Browse results', () => {
     expect(api).toHaveBeenCalledExactlyOnceWith('GET', '/api/songs/public?page=1&limit=20');
     expect(screen.getByRole('searchbox')).toHaveValue('');
     expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('');
-    expect(screen.getByRole('combobox', { name: 'Tags' }).parentElement).not.toHaveTextContent('kids');
+    expect(screen.getByRole('combobox', { name: 'Tags' })).toHaveAttribute('placeholder', 'All tags');
     expect(sessionStorage.getItem('cv_browse_lang')).toBe('');
     expect(sessionStorage.getItem('cv_browse_tags')).toBe('');
   });

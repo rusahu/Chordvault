@@ -1,5 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { expectTools, songReads, allTools } = require('./helpers/mcpTools');
 const { listen } = require('./helpers/http');
 const { randomUUID, randomBytes, createHash } = require('node:crypto');
 const { Client, StreamableHTTPClientTransport } = require('@modelcontextprotocol/client');
@@ -125,7 +126,7 @@ test('independent OAuth clients register, request consent, refresh and disconnec
     return client;
   };
   const first = await connect(tokens.access_token);
-  assert.equal((await first.listTools()).tools.length, 16);
+  await expectTools(first, allTools);
   const write = { name: 'create_song', arguments: { idempotency_key: randomUUID(), content: '{title: Test}\n[D]Verse' } };
   const original = await first.callTool(write);
   assert.ok(original.structuredContent?.id);
@@ -154,7 +155,7 @@ test('independent OAuth clients register, request consent, refresh and disconnec
     assert.equal(renewed.status, 200);
     const next = await renewed.json();
     assert.ok(next.refresh_token && next.refresh_token !== rotated.refresh_token);
-    assert.equal((await (await connect(next.access_token)).listTools()).tools.length, 16);
+    await expectTools(await connect(next.access_token), allTools);
     rotated = next;
   });
   const pending = await authorize();
@@ -187,6 +188,6 @@ test('independent OAuth clients register, request consent, refresh and disconnec
   assert.equal((await token({ grant_type: 'refresh_token', refresh_token: rotated.refresh_token })).status, 400);
   const remaining = await (await fetch(settings, { headers })).json();
   assert.deepEqual(remaining.connections.map(app => app.name), ['Practice web']);
-  const tools = (await web.listTools()).tools;
-  assert.ok(tools.length && tools.every(tool => tool.annotations.readOnlyHint));
+  const tools = await expectTools(web, songReads);
+  assert.ok(tools.every(tool => tool.annotations.readOnlyHint));
 });

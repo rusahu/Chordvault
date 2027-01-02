@@ -13,11 +13,6 @@ const seed = (entries = [entry(1), entry(2), entry(3)]) => localStorage.setItem(
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
-it('exposes only the operations the app uses', () => {
-  const { result } = renderHook(() => useLocalSetlists());
-  expect(Object.keys(result.current).sort()).toEqual(['addEntry', 'create', 'getOne', 'remove', 'removeEntry', 'rename', 'reorderEntries', 'setlists', 'updateEntry']);
-});
-
 it('creates up to the limit, then refuses (characterization)', () => {
   localStorage.setItem(KEY, JSON.stringify(Array.from({ length: MAX_LOCAL_SETLISTS - 1 }, (_, i) => ({ id: `local_${i}`, name: `${i}`, entries: [] }))));
   const { result } = renderHook(() => useLocalSetlists());

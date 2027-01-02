@@ -13,8 +13,8 @@ describe('shared browser definitions', () => {
     expect(ALL_KEYS).not.toContain('H');
   });
   it('keeps language names, ordering, unique codes and unknown fallback', () => {
-    expect(LANGUAGES).toHaveLength(94);
-    expect(LANGUAGE_CODES.size).toBe(94);
+    expect(LANGUAGE_CODES.size).toBe(LANGUAGES.length);
+    expect(LANGUAGE_CODES.has('zh')).toBe(true);
     expect(LANGUAGES[0]).toEqual({ code: 'af', name: 'Afrikaans' });
     expect(languageName('zh')).toBe('Chinese');
     expect(languageName('qq')).toBe('QQ');

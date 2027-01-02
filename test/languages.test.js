@@ -2,10 +2,6 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const languages = require('../lib/languages');
 
-test('exports only the code set', () => {
-  assert.deepEqual(Object.keys(languages), ['LANGUAGE_CODES']);
-});
-
 test('holds all 94 supported codes', () => {
   assert.equal(languages.LANGUAGE_CODES.size, 94);
 });

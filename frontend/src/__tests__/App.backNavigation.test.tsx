@@ -41,7 +41,18 @@ vi.mock('../views/PublicSetlistsView', () => ({ PublicSetlistsView: () => <p>Pub
 
 const renderApp = () => render(<App />, { wrapper: ({ children }: { children: ReactNode }) => <MantineProvider><I18nProvider>{children}</I18nProvider></MantineProvider> });
 
-// Browsers run navigate's rAF route update before the hashchange task; jsdom's timer-based rAF runs it after.
+async function followHashChange(hash: string, action: () => void | Promise<void>) {
+  const changed = vi.fn();
+  const newURL = new URL(hash, location.href).href;
+  window.addEventListener('hashchange', changed);
+  try {
+    await action();
+    await waitFor(() => expect(changed).toHaveBeenCalledWith(expect.objectContaining({ newURL })));
+  } finally {
+    window.removeEventListener('hashchange', changed);
+  }
+}
+
 beforeEach(() => {
   vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   vi.spyOn(window, 'requestAnimationFrame').mockImplementation(cb => { cb(0); return 0; });
@@ -52,9 +63,9 @@ it('song page Back from My Songs lands on My Songs', async () => {
   auth.user = { id: 1, sessionId: 'test' };
   history.replaceState(null, '', '#song/1');
   renderApp();
-  await userEvent.click(await screen.findByRole('button', { name: /back/i }));
+  const button = await screen.findByRole('button', { name: /back/i });
+  await followHashChange('#my-songs', () => userEvent.click(button));
   await screen.findByText('My Songs view');
-  await new Promise(r => setTimeout(r, 50));
   expect(screen.queryByText('Browse view')).toBeNull();
   expect(location.hash).toBe('#my-songs');
 });
@@ -63,9 +74,9 @@ it('deleting a local setlist while signed out lands on Public Setlists', async (
   localStorage.setItem('cv_local_setlists', JSON.stringify([{ id: 'local_1', name: 'Sunday', entries: [] }]));
   history.replaceState(null, '', '#setlist/local_1');
   renderApp();
-  await userEvent.click(await screen.findByRole('button', { name: /delete/i }));
+  const button = await screen.findByRole('button', { name: /delete/i });
+  await followHashChange('#public-setlists', () => userEvent.click(button));
   await screen.findByText('Public Setlists view');
-  await new Promise(r => setTimeout(r, 50));
   expect(screen.queryByText('Browse view')).toBeNull();
   expect(location.hash).toBe('#public-setlists');
 });
@@ -98,8 +109,9 @@ it('Browse gets its own history entry, so Back returns to the page before it', a
   await screen.findByText('Browse view');
   expect(location.hash).toBe('');
   expect(history.length).toBe(entries + 1);
-  await act(async () => { history.back(); await new Promise(r => setTimeout(r, 50)); });
+  await followHashChange('#my-songs', () => history.back());
   await screen.findByText('My Songs view');
+  expect(location.hash).toBe('#my-songs');
 });
 
 it('a write-locked page reached by address while offline falls back to Browse', async () => {
@@ -110,7 +122,7 @@ it('a write-locked page reached by address while offline falls back to Browse', 
   await screen.findByText('Browse view');
   expect(screen.queryByText('Admin view')).toBeNull();
   expect(location.hash).toBe('');
-  await act(async () => { location.hash = '#song/1/edit'; await new Promise(r => setTimeout(r, 20)); });
+  await followHashChange('#song/1/edit', () => { location.hash = '#song/1/edit'; });
   expect(location.hash).toBe('');
   expect(screen.getByText('Browse view')).toBeInTheDocument();
 });
